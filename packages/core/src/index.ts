@@ -19,19 +19,53 @@ import { call, dual } from "./internal.ts"
 // §1 Result shape
 // ---------------------------------------------------------------------------
 
+/**
+ * The success member of a {@link Result}: plain data `{ ok: true, value }`, no class and no
+ * prototype, so it survives `structuredClone`, RSC payloads and `JSON.stringify` unchanged
+ * (Design Report §3.1). Narrow with `if (r.ok)` — the cheapest discriminant, and the reason
+ * the union carries a boolean instead of a `_tag` that would clash with the error's own tag.
+ */
 export interface Ok<out T> {
   readonly ok: true
   readonly value: T
 }
 
+/**
+ * The failure member of a {@link Result}: plain data `{ ok: false, error }` whose `error` is a
+ * tagged error (or any value the app chose) — an EXPECTED failure, never a defect. Defects are
+ * thrown as `Panic`, not stored in `E` (Design Report §3.3). Build one with {@link err}.
+ */
 export interface Err<out E> {
   readonly ok: false
   readonly error: E
 }
 
-/** `E` defaults to `never`; error unions grow by `|` only (through `andThen` / `orElse`). */
+/**
+ * The plain-data union `{ ok: true, value } | { ok: false, error }` this whole suite exchanges —
+ * no third member, because defects are thrown, not values (Design Report §3.1). `E` defaults to
+ * `never`; error unions grow by `|` only (through `andThen` / `orElse`).
+ *
+ * @example
+ * ```ts
+ * import { err, ok, type Result } from "@friday-friday/core"
+ *
+ * const parsePort = (raw: string): Result<number, "InvalidPort"> => {
+ *   const n = Number(raw)
+ *   return Number.isInteger(n) && n > 0 && n < 65536 ? ok(n) : err("InvalidPort")
+ * }
+ *
+ * parsePort("8080") // => { ok: true, value: 8080 }
+ * parsePort("0") // => { ok: false, error: "InvalidPort" }
+ * ```
+ */
 export type Result<T, E = never> = Ok<T> | Err<E>
 
+/**
+ * `Promise<Result<T, E>>` — what every `/async` helper and `/gen`'s `genAsync` returns; the sync
+ * surface and `gen` return `Result` directly. The promise REJECTS only for a defect (`Panic`) or
+ * a framework sentinel; an expected failure resolves as `Err`, so awaiting never needs a
+ * try/catch (Design Report §3.1, RFC-0001 §1, §3).
+ */
 export type AsyncResult<T, E = never> = Promise<Result<T, E>>
 
 /** The `T` of a `Result` (or `Ok`) type; `never` for `Err`. */
@@ -40,8 +74,37 @@ export type InferOk<R> = R extends Ok<infer T> ? T : never
 /** The `E` of a `Result` (or `Err`) type; `never` for `Ok`. */
 export type InferErr<R> = R extends Err<infer E> ? E : never
 
+/**
+ * Build an `Ok`: wrap a success value as plain data (Design Report §3.1). The twin of
+ * {@link err}; when a function can fail, type the failure path first — the error channel is
+ * what this library exists to make explicit.
+ *
+ * @example
+ * ```ts
+ * import { err, ok, type Result } from "@friday-friday/core"
+ *
+ * const divide = (n: number, d: number): Result<number, "DivideByZero"> =>
+ *   d === 0 ? err("DivideByZero") : ok(n / d)
+ *
+ * divide(6, 3) // => { ok: true, value: 2 }
+ * divide(6, 0) // => { ok: false, error: "DivideByZero" }
+ * ```
+ */
 export const ok = <T>(value: T): Ok<T> => ({ ok: true, value })
 
+/**
+ * Build an `Err`: an expected failure as plain data, carrying a tagged error (or any
+ * app-chosen value) in `error` (Design Report §3.1). Return it instead of throwing — a throw
+ * that crosses a combinator becomes a defect (`Panic`), which no `E` can type.
+ *
+ * @example
+ * ```ts
+ * import { err } from "@friday-friday/core"
+ *
+ * err({ _tag: "NotFound", id: "9" }) // => { ok: false, error: { _tag: "NotFound", id: "9" } }
+ * err("boom") // any value is allowed, but prefer tagged errors so matchTag can dispatch
+ * ```
+ */
 export const err = <E>(error: E): Err<E> => ({ ok: false, error })
 
 /** Structural guard: `{ ok: true, value }` or `{ ok: false, error }` — arrays, `null`, `{ ok: "x" }` are rejected. */
@@ -53,11 +116,25 @@ export const isResult = (u: unknown): u is Result<unknown, unknown> =>
 // §2 Error taxonomy — plain data with a literal `_tag`
 // ---------------------------------------------------------------------------
 
+/**
+ * The shape every tagged error guarantees: a literal `_tag` plus an optional `message` (Design
+ * Report §3.2). Any other prop comes from the error's own props type — optional on fixed tags
+ * (ADR-0005) — and is expected to stay JSON-safe; sanitizers drop anything else before a
+ * boundary (RFC-0001 §5).
+ */
 export interface TaggedError<Tag extends string> {
   readonly _tag: Tag
   readonly message?: string
 }
 
+/**
+ * What {@link taggedError} returns: a factory that builds tagged errors of one tag and carries
+ * the `.tag` literal plus the structural `.is()` guard — check errors with `factory.is(u)`,
+ * never `instanceof`, which breaks across duplicate module copies and wire round-trips (Design
+ * Report §3.2). Calling it accepts `message` and `cause` on top of `P`; `cause` stays
+ * server-side and sanitizers strip it before any boundary. Core's fixed vocabulary exports
+ * ready-made factories ({@link NotFound}, {@link Timeout}, …).
+ */
 export interface ErrorFactory<Tag extends string, P extends object> {
   /** `_tag?: never`: the factory owns its tag, so a `_tag` prop (even one spread in) is a type error. */
   (props: P & { message?: string; cause?: unknown; _tag?: never }): TaggedError<Tag> & Readonly<P>
@@ -141,8 +218,8 @@ type Ruling<Violations> = [keyof Violations] extends [never] ? object : { readon
  *
  * `cause` is kept on the object at runtime (server-side only) but is not part of the
  * public type: sanitizers strip it before any boundary (RFC-0001 §5).
- */
-/** First overload: a FIXED tag (ADR-0005). The rule holds in `P`'s constraint (#92). An omitted or
+ *
+ * First overload: a FIXED tag (ADR-0005). The rule holds in `P`'s constraint (#92). An omitted or
  * empty `P` is swapped for the tag's required props in the RESULT, so the factory still demands
  * them (the `issues` of `ValidationFailure`; #123 — TS never checks a default against its
  * constraint at a call site, and TS2558 never fires for zero type arguments). The swap is
@@ -317,6 +394,7 @@ export interface TryOptions<E> {
   readonly signal?: AbortSignal
 }
 
+/** The signature of {@link trySync} — the sync half of boundary triage (RFC-0001 §3, Design Report §3.3). */
 export interface TrySync {
   <T, E>(fn: () => T, opts: TryOptions<E>): Result<T, E>
 }
@@ -341,11 +419,42 @@ export const trySync: TrySync = /*#__PURE__*/ <T, E>(fn: () => T, opts: TryOptio
 // §4 Combinators — pure, pipeable, dual, separate `/*#__PURE__*/` exports
 // ---------------------------------------------------------------------------
 
+/**
+ * Transform the Ok value; an Err passes through untouched (the same envelope object, Design
+ * Report §3.4). Dual: data-first `map(r, f)` or data-last `map(f)` in `pipe`. Use it when `f`
+ * cannot fail; when `f` returns a Result use {@link andThen}, and to work on the error channel
+ * use {@link mapErr}. A throwing `f` is a defect: rethrown as `Panic` with the original as
+ * `cause`, never captured in `E` (RFC-0001 §3).
+ *
+ * @example
+ * ```ts
+ * import { err, map, ok, pipe, type Result } from "@friday-friday/core"
+ *
+ * const e: Result<number, string> = err("boom")
+ *
+ * pipe(ok(2), map((n: number) => n * 10)) // => { ok: true, value: 20 }
+ * map(e, (n: number) => n * 10) // => { ok: false, error: "boom" }
+ * ```
+ */
 export const map: {
   <T, U>(f: (value: T) => U): <E = never>(r: Result<T, E>) => Result<U, E>
   <T, U, E = never>(r: Result<T, E>, f: (value: T) => U): Result<U, E>
 } = /*#__PURE__*/ dual((r: Result<unknown, unknown>, f: (value: unknown) => unknown) => r.ok ? ok(call(f, r.value)) : r)
 
+/**
+ * Transform the error inside an Err, keeping it an Err; an Ok passes through untouched (Design
+ * Report §3.4). Reach for it to add context to a failure ("which id was missing?"); reach for
+ * {@link orElse} instead when the failure can be RECOVERED from — that callback returns a whole
+ * new Result and may succeed. Dual: data-first `mapErr(r, f)` or data-last `mapErr(f)`.
+ *
+ * @example
+ * ```ts
+ * import { err, mapErr, ok, pipe } from "@friday-friday/core"
+ *
+ * pipe(err("no-file"), mapErr((e: string) => `load failed: ${e}`)) // => { ok: false, error: "load failed: no-file" }
+ * pipe(ok(3), mapErr(() => "never runs")) // => { ok: true, value: 3 }
+ * ```
+ */
 export const mapErr: {
   <E, F>(f: (error: E) => F): <T>(r: Result<T, E>) => Result<T, F>
   <T, E, F>(r: Result<T, E>, f: (error: E) => F): Result<T, F>
@@ -353,11 +462,34 @@ export const mapErr: {
   r.ok ? r : err(call(f, r.error))
 )
 
+/**
+ * Chain the next fallible step: run `f` on the Ok value and return its Result directly, so the
+ * error union grows by `|` (`E | F`) instead of nesting (Design Report §3.4). Use {@link map}
+ * when `f` returns a plain value. The first Err short-circuits and comes back as the same
+ * envelope object — later steps never run.
+ *
+ * @example
+ * ```ts
+ * import { andThen, err, ok, pipe } from "@friday-friday/core"
+ *
+ * const positive = (n: number) => n > 0 ? ok(n) : err("Negative")
+ *
+ * pipe(ok(3), andThen(positive)) // => { ok: true, value: 3 }
+ * pipe(ok(-1), andThen(positive)) // => { ok: false, error: "Negative" }
+ * pipe(err("first"), andThen(positive)) // => { ok: false, error: "first" }
+ * ```
+ */
 export const andThen: {
   <T, U, F = never>(f: (value: T) => Result<U, F>): <E = never>(r: Result<T, E>) => Result<U, E | F>
   <T, U, E = never, F = never>(r: Result<T, E>, f: (value: T) => Result<U, F>): Result<U, E | F>
 } = /*#__PURE__*/ dual((r: Result<unknown, unknown>, f: (value: unknown) => unknown) => r.ok ? call(f, r.value) : r)
 
+/**
+ * Recover from an Err: run `f` on the error and return its Result — which may succeed, so this
+ * is the combinator for fallbacks and alternative lookups (Design Report §3.4). Use
+ * {@link mapErr} instead to only relabel the failure. An Ok passes through untouched.
+ * Dual: data-first `orElse(r, f)` or data-last `orElse(f)` in `pipe`.
+ */
 export const orElse: {
   <E, U, F = never>(f: (error: E) => Result<U, F>): <T>(r: Result<T, E>) => Result<T | U, F>
   <T, E, U, F = never>(r: Result<T, E>, f: (error: E) => Result<U, F>): Result<T | U, F>
@@ -381,16 +513,41 @@ export const tapErr: {
   return r
 })
 
+/**
+ * Extract the value, falling back when the Result is an Err — the one-liner for "I just need
+ * a number out of this". Use {@link match} instead when the Err path must compute something
+ * from the error or the two paths need different types. Dual: `unwrapOr(r, fallback)` or
+ * `unwrapOr(fallback)` in `pipe`; the fallback is returned as-is on Err.
+ */
 export const unwrapOr: {
   <D>(fallback: D): <T, E = never>(r: Result<T, E>) => T | D
   <T, D, E = never>(r: Result<T, E>, fallback: D): T | D
 } = /*#__PURE__*/ dual((r: Result<unknown, unknown>, fallback: unknown) => r.ok ? r.value : fallback)
 
+/** The `{ ok, err }` handler object {@link match} dispatches on — both required, so no path falls through. */
 export interface MatchHandlers<T, E, A, B> {
   readonly ok: (value: T) => A
   readonly err: (error: E) => B
 }
 
+/**
+ * Consume both paths at once: run the `ok` handler on the value or the `err` handler on the
+ * error, yielding one value (Design Report §3.4). This is the terminal step when a Result's
+ * lane must end in a single value (a response, a render state); {@link unwrapOr} when only the
+ * Ok side matters, {@link matchTag} when the error is tagged and each tag needs its own branch.
+ * Dual: data-first `match(r, handlers)` or data-last `match(handlers)` in `pipe`.
+ *
+ * @example
+ * ```ts
+ * import { err, match, ok, type Result } from "@friday-friday/core"
+ *
+ * const label = (r: Result<number, string>) =>
+ *   match(r, { ok: (n: number) => `got ${n}`, err: (e: string) => `failed: ${e}` })
+ *
+ * label(ok(2)) // => "got 2"
+ * label(err("timeout")) // => "failed: timeout"
+ * ```
+ */
 export const match: {
   <T, E, A, B>(handlers: MatchHandlers<T, E, A, B>): (r: Result<T, E>) => A | B
   <T, E, A, B>(r: Result<T, E>, handlers: MatchHandlers<T, E, A, B>): A | B
@@ -398,6 +555,11 @@ export const match: {
   r.ok ? call(h.ok, r.value) : call(h.err, r.error)
 )
 
+/**
+ * The minimal shape {@link matchTag} requires of an error: anything with a string `_tag`.
+ * Fixed-vocabulary errors satisfy it structurally — there is no base class, so wire-decoded
+ * errors (plain JSON objects) dispatch exactly like in-process ones (Design Report §3.2).
+ */
 export interface Tagged {
   readonly _tag: string
 }
@@ -407,6 +569,29 @@ export type TagHandlers<T, E extends Tagged> =
   & { readonly ok: (value: T) => unknown }
   & { readonly [K in E["_tag"]]: (error: Extract<E, { readonly _tag: K }>) => unknown }
 
+/**
+ * Dispatch on a tagged error's `_tag`: one handler per tag in `E` plus the `ok` handler,
+ * exhaustive by construction — adding a tag to the union breaks compilation until its handler
+ * lands (Design Report §3.2, §3.4). Dispatch is structural, never `instanceof`, so
+ * wire-decoded errors work; a runtime tag with NO handler (data rebuilt from the wire outside
+ * `E`) throws `Panic` — a defect, not a silent miss (#60). Dual: data-first or data-last in
+ * `pipe`.
+ *
+ * @example
+ * ```ts
+ * import { err, matchTag, NotFound, ok, type Result } from "@friday-friday/core"
+ *
+ * function page(r: Result<string, ReturnType<typeof NotFound>>): string {
+ *   return matchTag(r, {
+ *     ok: (html) => html,
+ *     NotFound: (e) => `missing ${e.id ?? "resource"}`
+ *   })
+ * }
+ *
+ * page(ok("<h1>hi</h1>")) // => "<h1>hi</h1>"
+ * page(err(NotFound({ id: "42" }))) // => "missing 42"
+ * ```
+ */
 export const matchTag: {
   /** Data-first: `T`/`E` come from `r`; `NoInfer` keeps the handlers from polluting inference.
    * `E = never` default: a bare `Ok<number>` argument matches only the `Ok` branch, leaving `E`
@@ -488,6 +673,7 @@ export const all: All = /*#__PURE__*/ (
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- see comment above
 }
 
+/** The signature of {@link partition}: `[values, errors]`, each array keeping input order. */
 export interface Partition {
   <T, E>(results: ReadonlyArray<Result<T, E>>): [Array<T>, Array<E>]
 }
@@ -509,6 +695,28 @@ export const partition: Partition = /*#__PURE__*/ <T, E>(
 // pipe / flow — explicit overloads, no recursive types
 // ---------------------------------------------------------------------------
 
+/**
+ * Thread a value through functions left to right — the style the dual combinators' data-last
+ * forms are built for: `pipe(r, map(f), andThen(g))` reads top-to-bottom like the data flow
+ * (Design Report §3.4). Explicit overloads up to 16 functions, never recursive types, so pipes
+ * cannot trigger TS2589 instantiation-depth errors. Use {@link flow} instead to compose a
+ * REUSABLE function before any value exists, or when the first step takes several arguments.
+ *
+ * @example
+ * ```ts
+ * import { andThen, err, map, ok, pipe } from "@friday-friday/core"
+ *
+ * const score = pipe(
+ *   ok(2),
+ *   map((n: number) => n * 10),
+ *   andThen((n: number) => n > 15 ? ok(n) : err("too-low"))
+ * )
+ * score // => { ok: true, value: 20 }
+ *
+ * pipe(ok(1), map((n: number) => n * 10), andThen((n: number) => n > 15 ? ok(n) : err("too-low")))
+ * // => { ok: false, error: "too-low" } — the same pipe, Err path
+ * ```
+ */
 export function pipe<A>(a: A): A
 export function pipe<A, B>(a: A, ab: (a: A) => B): B
 export function pipe<A, B, C>(a: A, ab: (a: A) => B, bc: (b: B) => C): C
@@ -680,6 +888,26 @@ export function pipe(a: unknown, ...fns: Array<(x: unknown) => unknown>): unknow
   return fns.reduce((x, f) => f(x), a)
 }
 
+/**
+ * Compose functions left to right into one reusable function: `flow(f, g)(x)` is `g(f(x))`;
+ * the first function may take several arguments, the rest are unary (Design Report §3.4).
+ * Explicit overloads up to 12 functions — no recursive types. Use {@link pipe} when you
+ * already hold the value and want each step applied immediately; `flow` builds the pipeline
+ * first (a module-level transform, an argument to another combinator).
+ *
+ * @example
+ * ```ts
+ * import { err, flow, ok, type Result } from "@friday-friday/core"
+ *
+ * const halve = flow(
+ *   (n: number): Result<number, "odd"> => n % 2 === 0 ? ok(n / 2) : err("odd"),
+ *   (r: Result<number, "odd">) => (r.ok ? `half: ${r.value}` : `refused: ${r.error}`)
+ * )
+ *
+ * halve(10) // => "half: 5"
+ * halve(5) // => "refused: odd"
+ * ```
+ */
 export function flow<A extends ReadonlyArray<unknown>, B>(ab: (...a: A) => B): (...a: A) => B
 export function flow<A extends ReadonlyArray<unknown>, B, C>(ab: (...a: A) => B, bc: (b: B) => C): (...a: A) => C
 export function flow<A extends ReadonlyArray<unknown>, B, C, D>(
