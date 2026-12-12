@@ -36,15 +36,31 @@
  * DEBUG: v.optional(v.pipe(v.picklist(["true", "false", "1", "0"]), v.transform((s) => s === "true" || s === "1")), "false")  // Valibot
  * ```
  *
- * **@t3-oss/env interop** (report: interop, don't compete): t3-env owns the *shape
- * definition* UX (client/server splitting, per-environment schema selection). Use
- * `parseEnv` inside a t3-env validator lambda when you want Result field errors instead
- * of t3-env's throw-on-first-error (a fragment of `createEnv`'s options object — `ignore` as above):
+ * **T3 Env interop** (report: interop, don't compete): T3 Env (`@t3-oss/env-core`) owns the
+ * *shape definition* UX (client/server splitting, per-environment schema selection). Checked
+ * against its docs and source at 0.13.11: `createEnv` has no `validation` option, and a failed
+ * validation logs every raw vendor issue (which can echo a value) and throws
+ * `Error("Invalid environment variables")`. To validate through `parseEnv` instead, return a
+ * Standard Schema from its `createFinalSchema` option and throw from `onValidationError`, which
+ * then receives variable names only. T3 Env calls `createFinalSchema` on the client as well, where
+ * the server variables are absent: branch on the `isServer` argument it is given, or keep the
+ * hook in a server-only module. A fragment of `createEnv`'s options object; `ignore`, as above,
+ * and because `@t3-oss/env-core` is not a dependency of this package:
  * ```ts ignore
- * server: { DATABASE_URL: z.string().url() },
- * validation: (env) => {
- *   const r = parseEnv(EnvSchema, env)
- *   if (!r.ok) throw new Error(JSON.stringify(r.error.issues))  // names and "missing"/"invalid" only
+ * server: { DATABASE_URL: z.string().url() }, // the shape: which variables exist, and where
+ * runtimeEnv: process.env,
+ * createFinalSchema: (): StandardSchemaV1<EnvLike, { DATABASE_URL: string }> => ({
+ *   "~standard": {
+ *     version: 1,
+ *     vendor: "friday-friday",
+ *     validate: (value) => {
+ *       const r = parseEnv(EnvSchema, value as EnvLike) // it is the runtimeEnv record
+ *       return r.ok ? { value: r.value } : { issues: r.error.issues }
+ *     }
+ *   }
+ * }),
+ * onValidationError: (issues) => {
+ *   throw new Error(`Invalid environment variables: ${JSON.stringify(issues)}`)
  * }
  * ```
  * For everything else, `parseEnv(schema)` at module load is the whole story: the Result is

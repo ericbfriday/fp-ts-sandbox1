@@ -75,7 +75,7 @@ No vendor peer: any Standard Schema V1 implementation works. Zod ^4.6.7, Valibot
 - Vendor behavior stays vendor behavior: coercion, transforms, defaults and the vendors' own rich error objects are yours to configure; schema adds only the Result boundary and the projection.
 - Need a vendor's "why" (`expected >= 1024`, a custom `refine` message)? The projection keeps the vendor-authored `message` verbatim, but adapters like `@friday-friday/env` deliberately discard it — run `parse` locally instead.
 - Environment variables specifically: `@friday-friday/env` wraps this package with value-free messages and blank-as-unset.
-- Client/server env-splitting UX: `@t3-oss/env` owns it; `parseEnv` documents interop rather than competing.
+- Client/server env-splitting UX: T3 Env (`@t3-oss/env-core`) owns it; `parseEnv` documents interop rather than competing.
 - A vendor `validate` that throws is a defect, and defects are core's business: schema throws `Panic(cause)`; boundary triage (`trySync`/`tryAsync`) lives in `@friday-friday/core`, not here.
 - Want the Result primitives themselves (`ok`, `err`, `pipe`, `match`)? They live in `@friday-friday/core`; no adapter or support package re-exports them (#44 decision 6).
 

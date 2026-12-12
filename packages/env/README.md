@@ -61,7 +61,7 @@ No vendor peer: any Standard Schema V1 schema works (Node >= 24 per `engines`). 
 
 ## When not to use this
 
-- Client/server splitting and per-environment schema selection: `@t3-oss/env` owns that UX. Put `parseEnv` inside a t3-env validator lambda when you want Result field errors instead of a thrown error (how t3-env reports failures was not checked against its docs here — U) — interop is documented, not competed (Design Report §5.9).
+- Client/server splitting and per-environment schema selection: T3 Env owns that — `@t3-oss/env-core`, or `@t3-oss/env-nextjs`; its `clientPrefix` is enforced at a type level and at runtime. How it reports failures (checked against its docs and source at 0.13.11): every raw vendor issue is written with `console.error`, then `Error("Invalid environment variables")` is thrown — the issues reach the log, not the error, and vendor issue text can echo a value (the first trap below). `createEnv` has no `validation` option: to validate through `parseEnv`, return a Standard Schema from its `createFinalSchema` option whose `validate` calls `parseEnv`, and throw from `onValidationError` — the issues it receives are then built from variable names only (the module doc shows the options). T3 Env calls `createFinalSchema` on the client too, where the server variables are absent, so branch on the `isServer` argument it is given or keep the hook in a server-only module (T3 Env's own default validates only the client and shared variables there). Interop is documented, not competed (Design Report §5.9).
 - Need the vendor's why (`expected >= 1024`, a custom `refine` message) while debugging: `parseEnv` deliberately discards vendor text; run the schema through `parse` from `@friday-friday/schema` locally, and give cross-field checks a field path so the failure names a variable.
 - Config beyond env-shaped records: nothing here is a config framework — bring your own schema and record.
 - Blank-as-unset would be wrong for a variable that may legitimately be empty: use `.default("")` (or `.default(" ")`) so an unset still lands on a value.
@@ -74,7 +74,7 @@ No vendor peer: any Standard Schema V1 schema works (Node >= 24 per `engines`). 
 - Edge runtimes have no `process` global: the default source is `{}`, never a `TypeError` (#34).
 - `z.coerce.boolean()` is JS truthiness (`"false"` becomes `true`): strict-boolean recipes (`z.stringbool()`, a Valibot picklist+transform) are documented in the module header and tested (#34).
 - The Result is plain data, so a bad env can be surfaced, logged, or defaulted at startup without a throw at import time (Design Report §5.9).
-- The record you pass is never mutated: blank values are filtered into a copy, so a test fixture keeps its `FOO: ""` (tested).
+- The record you pass is never mutated: blank values are filtered into a copy, so a test fixture keeps its `FOO: ""` (tested). T3 Env's `emptyStringAsUndefined` goes the other way: off by default, and when on it deletes exact `""` from the record itself and leaves whitespace as a value (0.13.11, probed).
 - Redacting normalized copies of each value was tried and rejected: transforms are open-ended (base64, split, slice), so no list of derived forms is complete and each form costs bytes — building the message from the name alone is the only closed-form answer (#49 → #56; module header).
 
 ## Further
