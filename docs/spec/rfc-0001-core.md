@@ -100,6 +100,9 @@ Pure, pipeable, **dual** (data-first/data-last via `arguments.length`), separate
 `/async` subpath: `mapAsync, andThenAsync, allAsync, retry, timeout, mapConcurrent` — all accept `{ signal }`.
 
 > **Errata (2026-11-16, PR #12 review):** cancellation-capable helpers (`allAsync`, `mapConcurrent`, `retry`, `timeout`, `tryAsync`) take `{ signal }` and FORWARD it into the user callback/thunk so underlying work can observe cancellation. The pure duals (`mapAsync`, `andThenAsync`, `orElseAsync`, `tapAsync`, `tapErrAsync`) perform no cancellation of their own — callers bind their signal in the callback closure; they extend the named inventory, mirroring the sync surface. See `docs/decisions/2026-11-16-async-signal-handling.md`.
+
+> **Errata (2026-12-12):** `/*#__PURE__*/` does its work only directly before a call, so it sits before each `dual(...)` call and each `taggedError(...)` factory call. `all`, `partition` and the `/async` helpers are plain function exports and carry none: their annotations used to sit before function expressions, where they marked nothing (Rolldown reported each one as `[INVALID_ANNOTATION]`, and `dist` is byte-identical without them). Unused exports tree-shake as before.
+
 `/gen` subpath (opt-in): `gen`, `genAsync` with a `$()` wrapper so Results stay pure data.
 
 ## 5. Wire envelope

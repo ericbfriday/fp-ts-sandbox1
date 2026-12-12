@@ -54,8 +54,7 @@ export interface ToQueryFn {
  */
 export const toQueryFn: ToQueryFn =
   // oxlint-disable-next-line no-unsafe-type-assertion -- deliberate concrete-impl idiom
-  /*#__PURE__*/ ((fn: (signal: AbortSignal) => Promise<Result<unknown, unknown>>) =>
-  async (ctx: QueryContext): Promise<unknown> => {
+  ((fn: (signal: AbortSignal) => Promise<Result<unknown, unknown>>) => async (ctx: QueryContext): Promise<unknown> => {
     const r = await fn(ctx.signal)
     if (!r.ok) throw r.error
     // Ok(undefined) is TanStack's "failed query" sentinel — normalize to null.

@@ -404,7 +404,7 @@ export interface TrySync {
  * `rethrow` runs first so framework sentinels propagate untouched; then `catch` maps the
  * cause to a domain error — returning `undefined` means "defect", rethrown as `Panic`.
  */
-export const trySync: TrySync = /*#__PURE__*/ <T, E>(fn: () => T, opts: TryOptions<E>): Result<T, E> => {
+export const trySync: TrySync = <T, E>(fn: () => T, opts: TryOptions<E>): Result<T, E> => {
   try {
     return ok(fn())
   } catch (cause) {
@@ -659,7 +659,7 @@ export interface All {
  * Re-checked 2026-12-12 (#115): const-param mangling not reproducible on 7.0.2/7.1.0-beta/7.1.1-rc
  * (original observation was narrowed inputs, see fda81cd); overloads kept for the 7.1 stable re-check.
  */
-export const all: All = /*#__PURE__*/ (
+export const all: All = (
   results: ReadonlyArray<Result<unknown, unknown>>
 ): Result<Array<unknown>, unknown> => {
   const values: Array<unknown> = []
@@ -679,7 +679,7 @@ export interface Partition {
 }
 
 /** Split into `[values, errors]`, each in input order. */
-export const partition: Partition = /*#__PURE__*/ <T, E>(
+export const partition: Partition = <T, E>(
   results: ReadonlyArray<Result<T, E>>
 ): [Array<T>, Array<E>] => {
   const values: Array<T> = []

@@ -22,7 +22,7 @@ Thanks for contributing to `@friday-friday/*`. This repo has one rule above all 
 
 - ESM-only, TypeScript 7, **erasable syntax only** (`no enum`, `namespace`, parameter properties). `isolatedDeclarations`-clean: explicit types on every export.
 - Plain data over classes. Tagged errors via the `taggedError` factory with structural `.is()` — never `instanceof` (the lint rule enforces it).
-- Dual combinators dispatch on `arguments.length`; separate named exports with `/*#__PURE__*/` so unused ones tree-shake.
+- Dual combinators dispatch on `arguments.length`; separate named exports with `/*#__PURE__*/` so unused ones tree-shake. It belongs before the `dual(...)` call: before a function expression (`trySync`, `retry`) Rolldown ignores it and reports `[INVALID_ANNOTATION]`, so such exports carry none.
 - Error unions grow by `|` only; `E` defaults to `never`.
 - Every async helper that can cancel takes `{ signal }` and forwards it into user callbacks. Abort semantics are documented per function — see `packages/core/src/async.ts`.
 - Boundary sanitation is non-negotiable: `cause` and non-JSON-safe props never cross a wire boundary.

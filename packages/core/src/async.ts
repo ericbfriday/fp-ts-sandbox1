@@ -216,7 +216,7 @@ export interface AllAsync {
  * r // => Err("second failed") — the first Err in INPUT order, even if it settles last
  * ```
  */
-export const allAsync: AllAsync = /*#__PURE__*/ async <T, E>(
+export const allAsync: AllAsync = async <T, E>(
   thunks: ReadonlyArray<(signal?: AbortSignal) => AsyncResult<T, E>>,
   opts?: SignalOptions
 ): Promise<Result<Array<T>, E>> => {
@@ -279,7 +279,7 @@ export interface MapConcurrent {
  * e // => { ok: false, error: "second failed" } — the first Err in INPUT order
  * ```
  */
-export const mapConcurrent: MapConcurrent = /*#__PURE__*/ async <T, U, E>(
+export const mapConcurrent: MapConcurrent = async <T, U, E>(
   inputs: ReadonlyArray<T>,
   mapper: (input: T, index: number, signal?: AbortSignal) => AsyncResult<U, E>,
   opts: MapConcurrentOptions
@@ -354,7 +354,7 @@ export interface Retry {
  * r // => { ok: true, value: "data" } — 3 calls total; `times: 5` would allow 6
  * ```
  */
-export const retry: Retry = /*#__PURE__*/ async <T, E>(
+export const retry: Retry = async <T, E>(
   fn: (signal?: AbortSignal) => AsyncResult<T, E>,
   opts: RetryOptions<E>
 ): Promise<Result<T, E>> => {
@@ -453,7 +453,7 @@ export interface TimeoutFn {
  * r // => Err(Timeout({ ms: 20 }))
  * ```
  */
-export const timeout: TimeoutFn = /*#__PURE__*/ async <T, E>(
+export const timeout: TimeoutFn = async <T, E>(
   thunk: (signal?: AbortSignal) => AsyncResult<T, E>,
   ms: number,
   opts?: TimeoutOptions
