@@ -1,13 +1,13 @@
 /**
  * Without `parserOptions`, typescript-eslint's parser supplies parserServices whose
  * `program` is `null` — not `undefined` — and the nullish case must mean "no type
- * information", not a crash: `services()` once let the null through and both type-aware
+ * information", not a crash: `services()` once let the null through and the type-aware
  * rules died with `TypeError: Cannot read properties of null (reading 'getTypeChecker')`
  * at the first type query (ESLint exits 2). The repo's own config always supplies a
  * program through `projectService`, so only a consumer without `parserOptions` hit it.
  * `no-try-around-redirect` reads imports and scope, not types, so it still reports with
  * no program at all. ESLint's `Linter` (RuleTester cannot express a configured parser
- * without `parserOptions`) pins all three behaviors.
+ * without `parserOptions`) pins all four behaviors.
  */
 import plugin from "@friday-friday/eslint-plugin"
 import { Linter } from "eslint"
@@ -25,7 +25,8 @@ const config: Array<Linter.Config> = [
     rules: {
       "@friday-friday/must-use-result": "error",
       "@friday-friday/no-try-around-redirect": "error",
-      "@friday-friday/no-instanceof-tagged-error": "error"
+      "@friday-friday/no-instanceof-tagged-error": "error",
+      "@friday-friday/no-inferred-required-error-props": "error"
     }
   }
 ]
@@ -39,6 +40,15 @@ describe("the rules under a parser with no program", () => {
   it("no-instanceof-tagged-error reports nothing for instanceof against a factory instead of crashing", () => {
     const messages = linter.verify(
       "import { NotFound } from \"@friday-friday/core\"\ndeclare const e: unknown\nif (e instanceof NotFound) {}\n",
+      config,
+      "no-program.ts"
+    )
+    expect(messages).toEqual([])
+  })
+
+  it("no-inferred-required-error-props reports nothing for a props-less build instead of crashing", () => {
+    const messages = linter.verify(
+      "import { taggedError } from \"@friday-friday/core\"\ntaggedError(\"ValidationFailure\")()\n",
       config,
       "no-program.ts"
     )
