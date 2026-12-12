@@ -58,7 +58,7 @@ Other tags pass through unchanged (`orNotFound(err(Conflict(...)))` returns the 
 pnpm add @friday-friday/next next react @friday-friday/core @friday-friday/schema
 ```
 
-Core and schema are peers of every adapter (ADR-0006), so an app installs one copy of each.
+Core is a peer of every adapter, and schema is a peer of this one (ADR-0006), so an app installs one copy of each.
 
 ## Compatibility
 

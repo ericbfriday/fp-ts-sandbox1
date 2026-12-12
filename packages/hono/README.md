@@ -36,7 +36,7 @@ const app = new Hono().get(
 pnpm add @friday-friday/hono hono @friday-friday/core @friday-friday/schema
 ```
 
-Core and schema are peers of every adapter (ADR-0006), so an app installs one copy of each.
+Core is a peer of every adapter, and schema is a peer of this one (ADR-0006), so an app installs one copy of each.
 
 ## Compatibility
 

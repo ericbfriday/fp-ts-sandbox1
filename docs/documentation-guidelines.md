@@ -121,8 +121,8 @@ type-level payoff as an inferred-type comment. ≤ ~20 lines, runs as written.>
 ## Install
 
 <One line, peers included — e.g. `pnpm add @friday-friday/hono hono
-@friday-friday/core @friday-friday/schema` (ADR-0006: core/schema are peers of every
-adapter). Vendors-in-tests-are-devDeps is a repo fact, not a README topic.>
+@friday-friday/core @friday-friday/schema` (ADR-0006: core is a peer of every adapter;
+schema is a peer of the adapters that import it — name it only when the package does). Vendors-in-tests-are-devDeps is a repo fact, not a README topic.>
 
 ## Compatibility
 

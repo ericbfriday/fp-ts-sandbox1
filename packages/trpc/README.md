@@ -101,7 +101,7 @@ const formFlow = t.procedure.input(z.object({ name: z.string() })).mutation(({ i
 pnpm add @friday-friday/trpc @trpc/server @friday-friday/core @friday-friday/schema
 ```
 
-Core and schema are peers of every adapter (ADR-0006). Not on npm yet — 0.x, unpublished.
+Core is a peer of every adapter, and schema is a peer of this one too (ADR-0006). Not on npm yet — 0.x, unpublished.
 Calling over HTTP? Add `@trpc/client`.
 
 ## Compatibility
