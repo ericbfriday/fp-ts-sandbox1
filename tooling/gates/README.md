@@ -39,8 +39,8 @@ has a `test/smoke.mjs` that imports every dist export entry; every built export 
 `repository.directory` and a `publishConfig.exports` that matches `stripSource(exports)`; framework
 peer ranges have no `||` and a CI `peer-floor` row at their lower bound; the root scripts and the CI
 workflow run each gate in the documented order; every tooling directory is either shipped
-(`shippedTooling`) or listed in `notShipped` with a reason; and the AGENTS.md package map names every
-package and public subpath.
+(`shippedTooling`) or listed in `notShipped` with a reason; the AGENTS.md package map names every
+package and public subpath; and `llms.txt` lists every workspace.
 
 A failure here is the point: you added a package or subpath and skipped a step of
 [Adding a package](#adding-a-package) below. The assertion message names the missing wiring.
@@ -196,8 +196,9 @@ the dist output behaves differently there.
 2. `test/smoke.mjs` importing every dist export entry, with `scripts.smoke` = `node test/smoke.mjs`
    (dist-smoke gate tests; also what the runtime matrix runs).
 3. A `.size-limit.json` entry per built export target, ignoring the package's peers (gate test).
-4. A line in the AGENTS.md package map naming the package and each public subpath (gate test), and a
-   row in the root README table (house rule, not gate-enforced).
+4. A line in the AGENTS.md package map naming the package and each public subpath (gate test), a
+   ``- `<name>` —`` line in `llms.txt` (the package name or the directory; gate test), and a row
+   in the root README table (house rule, not gate-enforced).
 5. A doc comment on every export, and working `` ```ts `` examples (both gates run inside
    `pnpm test`).
 6. New `tooling/` directory? It must join `shippedTooling` or `notShipped` with a reason

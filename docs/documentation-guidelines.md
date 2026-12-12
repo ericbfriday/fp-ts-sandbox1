@@ -382,7 +382,9 @@ budgets and smokes):
   `// r: Result<…>` comment still passes — so expected outputs are run against the real code
   when they are written.
 - **llms.txt derived, not hand-maintained** — generated from package READMEs (pitch lines)
-  and the package map, so it cannot lag again. Still open (P2).
+  and the package map, so it cannot lag again. Still open (P2). Since 2026-12-12 a gate test
+  requires an entry for every workspace (`tooling/gates/test/gates.test.ts`); the content of the
+  entries is still hand-kept.
 
 ## 11. Rollout order
 
