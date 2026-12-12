@@ -1,9 +1,15 @@
 /**
- * Doc coverage (docs/documentation-guidelines.md §5, §10): the export scanner on a fixture, and
- * the files it scans.
+ * Doc coverage (docs/documentation-guidelines.md §5, §10): the export scanner on a fixture, the
+ * files it scans, and — the gate — that every export of the real tree has a doc comment, so an
+ * export that lands without one fails `pnpm test`.
  */
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { defaultSources, exportsOf, undocumented } from "../src/doc-coverage.ts"
+import { workspaces } from "../src/doc-snippets.ts"
+
+const root = join(import.meta.dirname, "..", "..", "..")
 
 const fixture = [
   "/** One line. */", // 1
@@ -81,5 +87,20 @@ describe("doc coverage", () => {
     expect(sources).toContain("tooling/eslint-plugin/src/index.ts")
     expect(sources.filter((file) => file.startsWith("examples/"))).toEqual([])
     expect(sources.every((file) => /^(packages|tooling)\/[^/]+\/src\/.*\.tsx?$/.test(file))).toBe(true)
+    // No workspace can drop out of the list silently: the directories scanned are exactly every
+    // non-example workspace that has a `src` (the pin the snippet gate has one file over).
+    const scanned = sources.map((file) => file.split("/").slice(0, 2).join("/"))
+    expect([...new Set(scanned)].toSorted()).toEqual(
+      workspaces()
+        .filter((dir) => !dir.startsWith("examples/") && existsSync(join(root, dir, "src")))
+        .toSorted()
+    )
+  })
+
+  it("has a doc comment on every export of every packages/* and tooling/* workspace", () => {
+    const missing = defaultSources().flatMap((file) =>
+      undocumented(readFileSync(join(root, file), "utf8")).map((e) => `${file}:${e.line}  ${e.name}`)
+    )
+    expect(missing).toEqual([])
   })
 })

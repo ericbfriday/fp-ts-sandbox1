@@ -23,7 +23,7 @@ Two halves:
 | publish gate               | `pnpm run pack:check`                              | `pnpm run ci`; CI `publish-check` job                                                                             |
 | runtime matrix (Bun, Deno) | `pnpm run smoke:bun`, `pnpm run smoke:deno`        | CI `runtime-matrix` job only — non-blocking (`continue-on-error: true`) and not in `pnpm run ci`                  |
 | doc snippets               | `pnpm run docs:check [<file>…]`                    | the CLI is for authoring; the same check over the real tree runs inside `pnpm test` (`test/doc-snippets.test.ts`) |
-| doc coverage               | `pnpm run docs:coverage`                           | nothing yet: currently exits 1 (72 undocumented exports) and is not in `pnpm run ci`                              |
+| doc coverage               | `pnpm run docs:coverage [<file>…]`                 | the same check over the real tree runs inside `pnpm test` (`test/doc-coverage.test.ts`)                           |
 
 The "blocks where" column is read from `package.json#scripts` and `.github/workflows/ci.yml` — and
 the gate-coverage tests hold both files to it, so renaming a script or dropping a workflow step fails
@@ -148,15 +148,14 @@ compile, mark the fence `` ```ts ignore `` and say why in the surrounding prose)
 Scans every `src` file of every `packages/*` and `tooling/*` workspace and reports each export whose
 first declaration has no `/** … */` block comment directly above it (lint directives may sit in
 between; a group of overloads or a value-plus-twin-type is documented once, on the first; a comment
-holding only `@` tags counts as missing). Honesty note: the gate exists and works, but the repo is
-not clean yet and the CLI is wired into neither `pnpm run ci` nor the CI workflow — today it is
-advisory, and this is its real current state:
+holding only `@` tags counts as missing). The same check over the real tree runs inside
+`pnpm test` (`test/doc-coverage.test.ts`), so an export that lands without a doc comment fails CI.
+A failure names each export and its line:
 
 ```text
-packages/tanstack-start/src/index.ts:70  LoaderResultOptions
-packages/trpc/src/index.ts:61  TRPCTransportError
-...
-doc-coverage: FAIL — 72 of 190 exports have no doc comment
+packages/<pkg>/src/index.ts:61  SomeExport
+
+doc-coverage: FAIL — 1 of <total> exports have no doc comment
 ```
 
 Fix per line: add a doc comment with at least one line of prose above the named export
@@ -199,8 +198,8 @@ the dist output behaves differently there.
 3. A `.size-limit.json` entry per built export target, ignoring the package's peers (gate test).
 4. A line in the AGENTS.md package map naming the package and each public subpath (gate test), and a
    row in the root README table (house rule, not gate-enforced).
-5. A doc comment on every export (doc-coverage, currently advisory), and working `` ```ts ``
-   examples (docs:check via `pnpm test`).
+5. A doc comment on every export, and working `` ```ts `` examples (both gates run inside
+   `pnpm test`).
 6. New `tooling/` directory? It must join `shippedTooling` or `notShipped` with a reason
    (`test/gates.test.ts`), and if it has a `package.json` but doesn't ship, `private: true`.
 7. Then `pnpm run build && pnpm run ci`.
