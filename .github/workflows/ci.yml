@@ -4,6 +4,8 @@
 # `next build` of the example; and, as its own job, the publish gate (#65: build -> pack every
 # package -> publint --strict + attw --profile esm-only on each tarball). `pnpm run ci` runs the
 # same gates locally (typecheck on TS 7 only; the peer-floor matrix is CI-only).
+# The runtime-matrix job (#119) additionally runs the dist smokes under Bun and Deno; it is
+# non-blocking (continue-on-error) until stable.
 # Publishing is intentionally absent: never publish to npm from CI without Eric.
 name: CI
 
@@ -163,3 +165,34 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
       - run: pnpm run pack:check
+
+  runtime-matrix:
+    # #119 / IDEA §8 runtime matrix: every package's dist smoke under the matrix's other runtimes,
+    # via the same runner as `pnpm run smoke` (tooling/gates). The runner skips
+    # @friday-friday/next (its smoke needs Node's module.registerHooks; next targets Node). Not in
+    # `pnpm run ci` because bun/deno are not installed everywhere; non-blocking until stable.
+    name: runtime matrix (${{ matrix.runtime.name }})
+    runs-on: ubuntu-latest
+    continue-on-error: true # non-blocking until stable (#119)
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime:
+          - { name: "bun", script: "smoke:bun" }
+          - { name: "deno", script: "smoke:deno" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - name: Set up Bun
+        if: matrix.runtime.name == 'bun'
+        uses: oven-sh/setup-bun@v2
+      - name: Set up Deno
+        if: matrix.runtime.name == 'deno'
+        uses: denoland/setup-deno@v2
+      - run: pnpm run ${{ matrix.runtime.script }}

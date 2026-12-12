@@ -10,6 +10,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { notShipped, repository, shippedTooling, stripSource } from "../src/publish-gate.ts"
+import { excluded as runtimeSmokeExcluded } from "../src/runtime-smoke.ts"
 import { excluded as sourceSmokeExcluded } from "../src/source-smoke.ts"
 
 const root = join(import.meta.dirname, "..", "..", "..")
@@ -353,6 +354,45 @@ describe("publish gate (#65, #51 story 22)", () => {
       }
     }
   )
+})
+
+describe("runtime-matrix smoke (#119, ADR-0004)", () => {
+  // oxlint-disable-next-line no-unsafe-type-assertion -- package.json is the shape npm defines
+  const rootScripts = (readJson("package.json") as Manifest).scripts ?? {}
+  const workflow = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")
+  const names = packages.map((p) => p.manifest.name)
+
+  it("root package.json wires smoke:bun / smoke:deno to the runner, outside `ci` (bun/deno are not everywhere)", () => {
+    expect(rootScripts["smoke:bun"]).toBe("node tooling/gates/src/runtime-smoke.ts bun")
+    expect(rootScripts["smoke:deno"]).toBe("node tooling/gates/src/runtime-smoke.ts deno run -A")
+    expect((rootScripts["ci"] ?? "").split(" && ")).not.toContain("pnpm run smoke:bun")
+  })
+
+  it.each(packages.map((p) => [p.manifest.name, p] as const))(
+    "%s has a test/smoke.mjs or is excluded from the runtime matrix",
+    (name, p) => {
+      expect(existsSync(join(root, p.dir, "test", "smoke.mjs")) || name in runtimeSmokeExcluded).toBe(true)
+    }
+  )
+
+  it.each(Object.entries(runtimeSmokeExcluded))("runtime-excluded %s is a package, with a reason", (name, reason) => {
+    expect(names).toContain(name)
+    expect(reason.length).toBeGreaterThan(20)
+  })
+
+  it("the CI workflow runs smoke:bun / smoke:deno in one non-blocking matrix job that starts in parallel", () => {
+    const job = workflow.slice(workflow.indexOf("\n  runtime-matrix:"))
+    // No `needs:`: the job does not wait on another job (a failed publish gate must not skip it).
+    expect(job).not.toMatch(/^\s*needs:/m)
+    expect(job).toContain("continue-on-error: true # non-blocking until stable (#119)")
+    expect(job).toContain(`- { name: "bun", script: "smoke:bun" }`)
+    expect(job).toContain(`- { name: "deno", script: "smoke:deno" }`)
+    expect(job).toContain("- name: Set up Bun")
+    expect(job).toContain("uses: oven-sh/setup-bun@v2")
+    expect(job).toContain("- name: Set up Deno")
+    expect(job).toContain("uses: denoland/setup-deno@v2")
+    expect(job).toContain("run: pnpm run ${{ matrix.runtime.script }}")
+  })
 })
 
 describe("peer floors (IDEA §4 'lower bound = oldest in the CI matrix', #109)", () => {

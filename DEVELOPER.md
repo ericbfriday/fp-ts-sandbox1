@@ -36,6 +36,8 @@ All via pnpm at the root (see also `README.md`):
 
 - `pnpm run ci` — the full local gate: lint, typecheck (TS 7 only; the 6.0/7.1-beta matrix runs in CI), test, size, smoke, source smoke (`smoke:source`), publish gate (`pack:check`), example build. **Run this before pushing.** Not `pnpm ci`: in pnpm 12 that is the built-in clean install and never runs the script.
 - `pnpm run pack:check` — publish gate (#65): packs every `packages/*` package into a temp dir and runs publint `--strict` + attw `--profile esm-only` on the tarball, and checks the packed manifest (no `@friday-friday/source`, no `workspace:`, `repository.directory`, every imported package declared). Needs `pnpm run build`. Never publishes.
+- `pnpm run smoke:bun` — every package's dist smoke under Bun (`tooling/gates` `runtime-smoke.ts`; skips `@friday-friday/next`, which is Node-only, #119). Needs `pnpm run build`; not in `pnpm run ci`. The workflow's `runtime-matrix` job runs it, non-blocking (#119).
+- `pnpm run smoke:deno` — the same under Deno (`deno run -A`).
 - `pnpm test` — Vitest runtime + `--typecheck` type tests; `pnpm test <file>` filters
 - `pnpm --filter "@friday-friday/<pkg>" exec tsc --noEmit -p tsconfig.json` — per-package check
 
