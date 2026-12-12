@@ -11,7 +11,7 @@
  */
 import type * as CoreModule from "@friday-friday/core"
 import { isPanic, Panic, toPanic } from "@friday-friday/core"
-import { cpSync, mkdtempSync, rmSync } from "node:fs"
+import { cpSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -19,7 +19,12 @@ import { afterAll, describe, expect, it } from "vitest"
 
 type Core = typeof CoreModule
 
-const copyDir = mkdtempSync(join(tmpdir(), "friday-core-copy-"))
+// Imported by its REAL path: macOS's tmpdir (`/var/folders/…`) sits behind the `/var → /private/var`
+// symlink, and Vitest resolves the copy's internal imports to the real path. Entered by the
+// symlinked path, `internal.ts`'s `./index.ts` resolves to a SECOND instance of the copy, whose
+// top level runs while `internal.ts` is still suspended on that import (`dual is not a function`).
+// Node realpaths module URLs itself, so `test/smoke.mjs` needs no such care.
+const copyDir = realpathSync(mkdtempSync(join(tmpdir(), "friday-core-copy-")))
 cpSync(join(import.meta.dirname, "..", "src"), copyDir, { recursive: true })
 // oxlint-disable-next-line no-unsafe-type-assertion -- the copy is core's own source, so it has core's shape
 const other = (await import(pathToFileURL(join(copyDir, "index.ts")).href)) as Core
