@@ -51,7 +51,7 @@ All via pnpm at the root (see also `README.md`):
 
 ## Known TS 7.x quirks (re-checked 2026-12-12, #115; workarounds stay until 7.1 stable)
 
-Re-check method (2026-12-12): minimal reproducers without the workarounds, compiled with the installed 7.0.2 and with throwaway `pnpm add -D -w typescript@npm:typescript@7.1.0-beta` / `7.1.1-rc` swaps exactly like CI. 7.1 stable had not shipped: `latest` = 7.0.2, `rc` = 7.1.1-rc (published 2026-12-04; the RC post announces stable "in the next two weeks"). On 7.1.1-rc, `pnpm run check`, `test:types` and `test` all pass, and the type budget measures 3879 instantiations (+0.1% vs the 3877 recorded for `7.1.0-beta`; ceiling 4652). The CI typecheck matrix stays on the `7.1.0-beta` tag until stable ships; move it to the stable tag in the same PR that re-checks these workarounds.
+Re-check method (2026-12-12): minimal reproducers without the workarounds, compiled with the installed 7.0.2 and with throwaway `pnpm add -D -w typescript@npm:typescript@7.1.0-beta` / `7.1.1-rc` swaps exactly like CI. 7.1 stable had not shipped: `latest` = 7.0.2, `rc` = 7.1.1-rc (published 2026-12-04; the RC post announces stable "in the next two weeks"). On 7.1.1-rc, `pnpm run check`, `test:types` and `test` all pass, and the type budget measures 3879 instantiations (+0.1% vs 3877, the value `tooling/type-budget/budget.json` recorded for `7.1.0-beta` at that re-check, ceiling 4652 — the beta tag's counts move by under 1% between runs and its entry has since been re-measured; only ceilings are enforced). The CI typecheck matrix stays on the `7.1.0-beta` tag until stable ships; move it to the stable tag in the same PR that re-checks these workarounds.
 
 Status was probed on 7.0.2, 7.1.0-beta and 7.1.1-rc. What to do today, per quirk:
 
