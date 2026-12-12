@@ -127,9 +127,11 @@ jobs:
   # range's LOWER bound (hono 4.10.0, docs/decisions/2026-11-19-peer-floors.md), and tooling/gates
   # fails a peer range with `||` — so hono 5 cannot join the floor without Eric widening the range
   # and revisiting that gate rule. Until then this job keeps the hono 5 evidence green (or visible
-  # when it breaks) without blocking CI; it runs the full suite for the hono package plus the
-  # typecheck. 5.0.1 was the newest stable 5.x when the job was added: re-pin deliberately (an
-  # exact pin younger than pnpm's built-in 24 h minimum-release-age window fails `pnpm add`).
+  # when it breaks) without blocking CI; it runs the full suite for the hono package plus
+  # `pnpm run check` (the typecheck and the type-instantiation budget, measured against hono 5).
+  # 5.0.1 was the newest stable 5.x when the job was added: re-pin deliberately (an exact pin
+  # younger than pnpm's built-in 24 h minimum-release-age window fails `pnpm add`), and re-pin
+  # BOTH places the job names the version.
   hono-5:
     name: hono 5 (non-blocking)
     continue-on-error: true
@@ -143,6 +145,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm add -D --filter "@friday-friday/hono" hono@5.0.1
+      # hono is a workspace-root devDependency too — the type-budget fixture resolves it through
+      # the root (#117) — so the root pin moves with the package's, as in peer-floor's
+      # `root_floor`: with the package on 5 and the root on 4, the fixture program mixes two hono
+      # versions and `check` fails (tooling/gates pins this step).
+      - run: pnpm add -D -w hono@5.0.1
       - run: pnpm run check
       - run: pnpm exec vitest run packages/hono
 

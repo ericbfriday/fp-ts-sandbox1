@@ -91,7 +91,7 @@ Each was observed against the real code while the READMEs and TSDoc were written
 
 ### Marked `U` on 2026-12-12 — verify before removing the mark
 
-- Every workflow change of the 2026-12-12 stack: the `runtime-matrix` job (#119), the `hono-5` job (#118) and the peer-floor job's `root_floor` steps (#117). Each was simulated locally by running the job's command sequence in disposable clones; GitHub Actions cannot run here.
+- Every workflow change of the 2026-12-12 stack: the `runtime-matrix` job (#119), the `hono-5` job (#118) and the peer-floor job's `root_floor` steps (#117). Each was simulated locally by running the job's command sequence in disposable clones; GitHub Actions cannot run here. On 2026-12-12 every job of the workflow was then run on this machine with its own command sequence, and one defect surfaced: the `hono-5` job moved only the hono package's pin, so its `check` failed once #117's fixture existed. It now swaps the root pin too (a gate test pins that), and a second run after the fix — driven by the workflow file itself, every `run:` step with its matrix expanded — passed all 71 steps. The `uses:` setup steps and GitHub's ubuntu runners are what remain unexercised.
 - TypeScript 7.1 stable: not released. Every "7.1" result was probed on 7.1.0-beta (the matrix) and, for the documented quirks, on 7.1.1-rc.
 - #120's driver shapes (Neon serverless, Prisma `meta.target` string, 57P02, P1002, other class-08 codes): need a PostgreSQL server.
 - hono 5 under Bun / Deno / workerd; `hc` against a real hono 5 server over the network.

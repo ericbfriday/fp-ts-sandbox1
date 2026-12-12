@@ -509,6 +509,24 @@ describe("peer floors (IDEA §4 'lower bound = oldest in the CI matrix', #109)",
     }
   )
 
+  // #118: the non-blocking hono-5 job moves the hono package's devDependency to 5.x. hono is a
+  // root devDependency too (the type-budget fixture resolves it through the root), so the job
+  // must move the root pin to the SAME version. Without that step the fixture program mixes
+  // two hono versions and `pnpm run check` fails — which it did, in a local run of this job's
+  // steps on the 2026-12-12 stack, after #117's fixture landed.
+  it("the hono-5 job swaps the root hono pin with the package's, to the same version", () => {
+    const job = workflow.slice(workflow.indexOf("\n  hono-5:"), workflow.indexOf("\n  test:"))
+    expect(job).toContain("continue-on-error: true")
+    const runs = [...job.matchAll(/^ {6}- run: (.+)$/gm)].map((m) => m[1] ?? "")
+    const pkg = /^pnpm add -D --filter "@friday-friday\/hono" hono@(\S+)$/.exec(runs[1] ?? "")
+    const root = /^pnpm add -D -w hono@(\S+)$/.exec(runs[2] ?? "")
+    expect(runs[0]).toBe("pnpm install --frozen-lockfile")
+    expect(pkg?.[1], "step 2 swaps the package's hono and names a version").toBeDefined()
+    expect(root?.[1], "step 3 swaps the root hono pin and names a version").toBeDefined()
+    expect(root?.[1]).toBe(pkg?.[1])
+    expect(runs.slice(3)).toEqual(["pnpm run check", "pnpm exec vitest run packages/hono"])
+  })
+
   it.each([...rows.keys()].map((dir) => [dir] as const))("floor row %s names a package with framework peers", (dir) => {
     expect(framework.some(([, d]) => d === dir)).toBe(true)
   })
