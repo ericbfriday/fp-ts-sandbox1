@@ -28,8 +28,10 @@
  *
  * Every value arrives as a `string`, so schemas coerce numbers themselves
  * (`z.coerce.number()`). **Never coerce booleans** (`z.coerce.boolean()` is JS truthiness:
- * `"false"` becomes `true`). Parse them strictly instead:
- * ```ts
+ * `"false"` becomes `true`). Parse them strictly instead. (These are members of a schema
+ * object, not runnable on their own, so the fence says `ignore`: the doc-snippet gate,
+ * `pnpm run docs:check`, typechecks every other ```ts block in a comment.)
+ * ```ts ignore
  * DEBUG: z.stringbool().default(false)  // Zod 4: "true"/"1"/"yes"/"on" → true, "false"/"0"/"no"/"off" → false, else an issue
  * DEBUG: v.optional(v.pipe(v.picklist(["true", "false", "1", "0"]), v.transform((s) => s === "true" || s === "1")), "false")  // Valibot
  * ```
@@ -37,8 +39,8 @@
  * **@t3-oss/env interop** (report: interop, don't compete): t3-env owns the *shape
  * definition* UX (client/server splitting, per-environment schema selection). Use
  * `parseEnv` inside a t3-env validator lambda when you want Result field errors instead
- * of t3-env's throw-on-first-error:
- * ```ts
+ * of t3-env's throw-on-first-error (a fragment of `createEnv`'s options object — `ignore` as above):
+ * ```ts ignore
  * server: { DATABASE_URL: z.string().url() },
  * validation: (env) => {
  *   const r = parseEnv(EnvSchema, env)

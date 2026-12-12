@@ -125,6 +125,8 @@ type Ruling<Violations> = [keyof Violations] extends [never] ? object : { readon
  * Build a tagged-error factory. Usage (explicit annotation + `ReturnType` twin type):
  *
  * ```ts
+ * import { type ErrorFactory, taggedError } from "@friday-friday/core"
+ *
  * export const PaymentDeclined: ErrorFactory<"PaymentDeclined", { reason: string }> =
  *   taggedError("PaymentDeclined")<{ reason: string }>()
  * export type PaymentDeclined = ReturnType<typeof PaymentDeclined>
