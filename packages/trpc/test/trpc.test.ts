@@ -238,6 +238,45 @@ describe("sanitize (core wire projection)", () => {
   })
 })
 
+describe("safeProps allowlist on errorFormatter (#122, RFC-0001 §6)", () => {
+  const t = initTRPC.create({ isDev: false, errorFormatter: errorFormatter({ safeProps: ["id"] }) })
+  // DbUnavailable must be MAPPED: an unmapped tag is a defect (InternalDefect envelope) before
+  // sanitize ever runs, so the tagged-cause branch — where the allowlist applies — needs a code.
+  const domain = t.procedure.use(resultMiddleware({ NotFound: "NOT_FOUND", DbUnavailable: "SERVICE_UNAVAILABLE" }))
+  const router = t.router({
+    user: domain.input(z.object({ id: z.string() })).query(({ input }) =>
+      input.id === "missing" ? err(NotFound({ id: input.id, message: "no such user" })) : ok({ id: input.id })
+    ),
+    db: domain.query(() => err(DbUnavailable({ host: "db.internal:5432", message: SECRET })))
+  })
+  const { client, wire } = connect(router)
+
+  it("a domain-tag cause keeps the named props; message still crosses (non-infrastructure tag)", async () => {
+    const data = dataOf(await rejection(client.user.query({ id: "missing" })))
+    expect(data?.code).toBe("NOT_FOUND")
+    expect(data?.friday_friday).toEqual({ _tag: "NotFound", message: "no such user", id: "missing" })
+  })
+
+  it("an infrastructure-tag cause keeps only the tag on data.friday_friday: no host prop, no message", async () => {
+    const data = dataOf(await rejection(client.db.query()))
+    // The allowlist sanitizes the friday_friday member. tRPC derives its own error.message from
+    // the cause for mapped codes — that channel is tRPC's, outside the allowlist's reach; closed
+    // by the errorFormatter follow-up (see the RFC-0001 §6 note, 2026-12-12).
+    expect(data?.friday_friday).toEqual({ _tag: "DbUnavailable" })
+    expect(data?.code).toBe("SERVICE_UNAVAILABLE")
+    expect(wire()).not.toContain("db.internal")
+  })
+
+  it("the allowlisted friday_friday output round-trips JSON and structuredClone (RFC-0001 §5.2 contract)", async () => {
+    const nfMember = dataOf(await rejection(client.user.query({ id: "missing" })))?.friday_friday
+    const dbMember = dataOf(await rejection(client.db.query()))?.friday_friday
+    for (const member of [nfMember, dbMember]) {
+      expect(JSON.parse(JSON.stringify(member))).toEqual(member)
+      expect(structuredClone(member)).toEqual(member)
+    }
+  })
+})
+
 describe("resultMiddleware", () => {
   it("an inherited key such as `constructor` is not a mapped code (unmapped -> defect)", async () => {
     const t = initTRPC.create({ isDev: false, errorFormatter: errorFormatter() })

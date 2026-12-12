@@ -12,9 +12,9 @@
  * so each concern runs on its own minimal sub-app, sv's validator is built before any
  * respond() appears in the file, and its explicit type args are kept.
  */
-import { err, Forbidden, NotFound, ok, Panic, taggedError } from "@friday-friday/core"
+import { err, Forbidden, NotFound, ok, Panic, taggedError, Timeout } from "@friday-friday/core"
 import { goldenProblems } from "@friday-friday/core/test/wire-golden"
-import { fromWire, PROBLEM_CONTENT_TYPE } from "@friday-friday/core/wire"
+import { fromWire, PROBLEM_CONTENT_TYPE, toProblem } from "@friday-friday/core/wire"
 import { onErrorHandler, problem, respond, sv } from "@friday-friday/hono"
 import type { StandardSchemaV1 } from "@friday-friday/schema"
 import { Hono } from "hono"
@@ -218,6 +218,26 @@ describe("problem()", () => {
       status: 404,
       tag: "NotFound",
       id: "z"
+    })
+  })
+
+  // `respond` keeps the status map only (#122): the safeProps allowlist is a core `toProblem`
+  // option, so a caller who needs it builds the body with core and sends it with plain `c.json`.
+  it("the safeProps allowlist is reachable by building the body with core toProblem and sending it with c.json", async () => {
+    const allowApp = new Hono()
+    allowApp.get("/timeout", (c) => {
+      const body = toProblem(Timeout({ ms: 500, message: "upstream hung up" }), 504, { safeProps: ["ms"] })
+      return c.json(body, 504, { "Content-Type": PROBLEM_CONTENT_TYPE })
+    })
+    const res = await allowApp.request("/timeout")
+    expect(res.status).toBe(504)
+    expect(res.headers.get("content-type")).toBe(PROBLEM_CONTENT_TYPE)
+    expect(await res.json()).toEqual({
+      type: "https://friday-friday.dev/errors/timeout",
+      title: "Timeout",
+      status: 504,
+      tag: "Timeout",
+      ms: 500
     })
   })
 })

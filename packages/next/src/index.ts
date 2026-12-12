@@ -124,24 +124,42 @@ export function orRedirect<R extends Result<unknown, Tagged>>(r: R, to: string):
 // toResponse: route handlers (RFC-0001 §6 Problem Details, via @friday-friday/core/wire)
 // ---------------------------------------------------------------------------
 
+/** Options for {@link toResponse}'s `Err` branch. */
+export interface ToResponseOptions {
+  /** Receives the original error when its tag resolves to no status and is masked as
+   * `InternalDefect` (RFC-0001 §6); the body never carries it. A throwing reporter is swallowed. */
+  readonly onDefect?: (cause: unknown) => void
+  /** Opt-in allowlist of prop names that may cross (RFC-0001 §6, #122), passed to core `toProblem`
+   * unchanged: when given, only the named props are on the body (`_tag` always; `message` too,
+   * except on an infrastructure tag — `NetworkError`, `DbUnavailable`, `Timeout` — where it must be
+   * named as well). Omitted = the default denylist projection: every JSON-safe prop. `cause` never
+   * crosses either way; a reserved-member prop (`status`, `type`, …) that is on the body is carried
+   * in `shadowed`, so it can never overwrite the real member — an allowlist that omits it drops it. */
+  readonly safeProps?: ReadonlyArray<string>
+}
+
 /**
- * Route-handler exit: `Ok` → `Response.json(value)`; `Err` → the core wire module's RFC 9457 body
- * (`toProblem`) with `application/problem+json` and `body.status` as the HTTP status.
+ * Route-handler exit: `Ok` → `Response.json(value)`; `Err` → the core wire module's RFC 9457 problem
+ * body (`toProblem`) with `application/problem+json` and `body.status` as the HTTP status.
  *
  * Status: `statuses[tag]`, else the RFC-0001 §6 defaults (`NotFound 404`, `Forbidden 403`,
  * `Unauthenticated 401`, `Conflict 409`, `ValidationFailure 422`). A tag with no status is a defect:
  * the body is the fixed `InternalDefect` 500 and the original error goes to `opts.onDefect`. Props
- * are projected JSON-safe (`cause`, bigint, functions, … dropped); a prop named like a reserved
- * member (`status`, `type`, …) is carried in `shadowed`, so it can never overwrite the real status.
+ * are projected JSON-safe (`cause`, bigint, functions, … dropped): by default every JSON-safe prop
+ * crosses (the denylist), or only the ones named in `opts.safeProps` when the allowlist is given
+ * (opt-in, RFC-0001 §6, #122). A reserved-member prop (`status`, `type`, …) that is on the body is
+ * carried in `shadowed`, so it can never overwrite the real status.
  */
 export function toResponse<T, E extends TaggedError<string>>(
   r: Result<T, E>,
   statuses?: StatusMap,
-  opts?: { readonly onDefect?: (cause: unknown) => void }
+  opts: ToResponseOptions = {}
 ): Response {
   if (r.ok) return Response.json(r.value satisfies T)
-  const report = opts?.onDefect
-  const body = toProblem(r.error, statuses, report ? { report } : {})
+  const body = toProblem(r.error, statuses, {
+    ...(opts.safeProps !== undefined && { safeProps: opts.safeProps }),
+    ...(opts.onDefect !== undefined && { report: opts.onDefect })
+  })
   return Response.json(body, { status: body.status, headers: { "content-type": PROBLEM_CONTENT_TYPE } })
 }
 

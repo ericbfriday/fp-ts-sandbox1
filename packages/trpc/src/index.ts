@@ -88,6 +88,19 @@ export interface ErrorFormatterOptions {
    * for logging / OpenTelemetry (IDEA §4.3). A throwing reporter is swallowed.
    */
   readonly report?: (cause: unknown) => void
+  /**
+   * Opt-in allowlist of prop names that may cross on `data.friday_friday` (RFC-0001 §6, #122),
+   * applied where a tagged-error cause is sanitized: when given, only the named props survive
+   * (`_tag` always; `message` too, except on an infrastructure tag — `NetworkError`,
+   * `DbUnavailable`, `Timeout` — where it must be named as well). The defect envelope (fixed text,
+   * no props) and schema's `ValidationFailure` projection (`message` + `path` only) keep their
+   * fixed shapes. Omitted = the default denylist projection: every JSON-safe prop, `cause` never.
+   * Scope note: this governs `data.friday_friday` only — tRPC's own `shape.message` is a separate
+   * channel that still carries a mapped tagged error's `message` (an infrastructure tag's
+   * included), with or without the allowlist; closed by the errorFormatter follow-up (see the
+   * RFC-0001 §6 note, 2026-12-12).
+   */
+  readonly safeProps?: ReadonlyArray<string>
 }
 
 /** The formatter `errorFormatter()` returns: tRPC's shape plus the `friday_friday` member. */
@@ -103,7 +116,8 @@ export type ErrorFormatter = <TShape extends { message: string; data: object }>(
  *   had no code for): core's `InternalDefect` envelope with the fixed text, and the original
  *   goes to `report`. Outside tRPC's `isDev`, `shape.message` becomes the same fixed text. tRPC
  *   sets `data.stack` only in dev, so a shape without it counts as production (fail-safe);
- * - a tagged-error cause: core `sanitize(e)`;
+ * - a tagged-error cause: core `sanitize(e)` — restricted to `options.safeProps` when the
+ *   allowlist is given (opt-in, RFC-0001 §6, #122);
  * - Standard Schema issues (input validation, any vendor): schema's `ValidationFailure`, each
  *   issue reduced to `{ message, path }`;
  * - anything else (a deliberate `TRPCError`): `null`, message untouched.
@@ -124,7 +138,10 @@ export function errorFormatter(options: ErrorFormatterOptions = {}): ErrorFormat
       // tRPC wraps a plain-object cause in an Error (`UnknownCauseError`) whose own `message` is
       // non-enumerable, so it is copied back explicitly; an absent message stays absent.
       const { message: own } = e
-      wire = project(Object.hasOwn(e, "message") && typeof own === "string" ? { ...e, message: own } : e)
+      wire = project(
+        Object.hasOwn(e, "message") && typeof own === "string" ? { ...e, message: own } : e,
+        options.safeProps === undefined ? undefined : { safeProps: options.safeProps }
+      )
     } else if (Array.isArray(issues)) {
       // oxlint-disable-next-line no-unsafe-type-assertion -- vendor issues; the projection is total over arrays
       wire = project(toValidationFailure(issues as ReadonlyArray<IssueLike>))
