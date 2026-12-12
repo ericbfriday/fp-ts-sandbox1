@@ -9,6 +9,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { sourceFiles } from "../src/files.ts"
 import { notShipped, repository, shippedTooling, stripSource } from "../src/publish-gate.ts"
 import { excluded as runtimeSmokeExcluded } from "../src/runtime-smoke.ts"
 import { excluded as sourceSmokeExcluded } from "../src/source-smoke.ts"
@@ -114,11 +115,9 @@ describe("source-condition smoke (ADR-0002 gate, #63)", () => {
   const dirs = ["packages", "tooling"].flatMap((g) =>
     readdirSync(join(root, g)).flatMap((w) => ["src", "test"].map((s) => `${g}/${w}/${s}`))
   ).filter((d) => existsSync(join(root, d)))
-  const sources = dirs.flatMap((d) =>
-    readdirSync(join(root, d), { recursive: true, encoding: "utf8" })
-      .filter((f) => /\.tsx?$/.test(f))
-      .map((f) => `${d}/${f}`)
-  )
+  // sourceFiles never enters `node_modules`: the doc gates write their generated modules there
+  // while this test runs in parallel (doc-snippets.ts).
+  const sources = dirs.flatMap((d) => sourceFiles(join(root, d)).map((f) => `${d}/${f}`))
 
   it.each(sources.map((f) => [f] as const))("%s has no relative `.js` specifier for a `.ts` file", (file) => {
     const text = readFileSync(join(root, file), "utf8")
@@ -226,7 +225,7 @@ describe("suite packages are peers (ADR-0006, #62)", () => {
   // devDependencies (`workspace:*`, for the workspace link), never under dependencies.
   const imported = (p: Workspace): ReadonlyArray<string> => {
     const src = join(root, p.dir, "src")
-    const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts"))
+    const files = sourceFiles(src)
     const names = files.flatMap((f) =>
       [...readFileSync(join(src, f), "utf8").matchAll(/from "(@friday-friday\/[\w-]+)/g)].map((m) => m[1] ?? "")
     )

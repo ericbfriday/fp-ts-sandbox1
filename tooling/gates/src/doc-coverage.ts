@@ -12,9 +12,10 @@
  * With no arguments every such source file is scanned (`pnpm run docs:coverage`).
  */
 /* oxlint-disable no-console -- CLI tool: stdout/stderr are the interface */
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join, relative, resolve } from "node:path"
 import { workspaces } from "./doc-snippets.ts"
+import { sourceFiles } from "./files.ts"
 
 const root = join(import.meta.dirname, "..", "..", "..")
 
@@ -89,11 +90,7 @@ export const undocumented = (source: string): ReadonlyArray<Export> =>
 export const defaultSources = (): ReadonlyArray<string> =>
   workspaces()
     .filter((dir) => !dir.startsWith("examples/") && existsSync(join(root, dir, "src")))
-    .flatMap((dir) =>
-      readdirSync(join(root, dir, "src"), { recursive: true, encoding: "utf8" })
-        .filter((file) => /\.tsx?$/.test(file))
-        .map((file) => `${dir}/src/${file}`)
-    )
+    .flatMap((dir) => sourceFiles(join(root, dir, "src")).map((file) => `${dir}/src/${file}`))
     .toSorted()
 
 const main = (): void => {
