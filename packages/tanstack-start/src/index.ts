@@ -2,7 +2,7 @@
  * `@friday-friday/tanstack-start` - TanStack Start/Router adapter (Design Report 5.5).
  *
  * Traps absorbed:
- * - **#6428 workaround (re-checked 2026-11-17: still OPEN).** Start validator failures lose
+ * - **#6428 workaround (re-checked 2026-12-12: still OPEN).** Start validator failures lose
  *   issue structure during serialization (issues array becomes a JSON string inside
  *   error.message). resultHandler validates INSIDE the handler with @friday-friday/schema:
  *   a failure is returned as Err(ValidationFailure) DATA with structured issues; domain
@@ -41,6 +41,23 @@ export type StandardSchemaInfer<S extends StandardSchemaV1> = StandardSchemaV1.I
  * - handler Ok -> Ok(value) as data; handler Err(e) -> Err(e) as data
  * - Router sentinels (redirect() / notFound()) thrown by the handler propagate as the SAME value
  * - any other throw rejects as Panic via core's toPanic (an existing Panic is not re-wrapped)
+ *
+ * @example
+ * ```ts
+ * import { Conflict, err, ok, type Result } from "@friday-friday/core"
+ * import { resultHandler } from "@friday-friday/tanstack-start"
+ * import { z } from "zod" // any Standard Schema vendor
+ *
+ * const Post = z.object({ title: z.string() })
+ * const taken = new Set(["hi"]) // stand-in for your uniqueness check
+ *
+ * // inside createServerFn({ method: "POST" }).handler(({ data }) => createPost({ data }))
+ * export const createPost = resultHandler(Post, async (input): Promise<Result<string, Conflict>> =>
+ *   taken.has(input.title) ? err(Conflict({ field: "title" })) : ok(`created:${input.title}`)
+ * )
+ * // invalid data -> Err(ValidationFailure) DATA with structured issues (#6428: never thrown)
+ * // Ok / Err(Conflict) -> data; router sentinels rethrow; any other throw -> rejecting Panic
+ * ```
  */
 export function resultHandler<S extends StandardSchemaV1, T, E extends TaggedError<string>>(
   schema: S,
@@ -67,6 +84,12 @@ const isRouterSentinel = (u: unknown): boolean => {
   }
 }
 
+/**
+ * Options for {@link loaderResult}: which `_tag` becomes Router's notFound() sentinel and which
+ * becomes redirect() (with its destination). The defaults keep core's fixed vocabulary —
+ * `NotFound`, `Unauthenticated`, `/login` — so plain `loaderResult(r)` needs no options
+ * (Design Report §5.5).
+ */
 export interface LoaderResultOptions {
   /** Tag mapped to Router notFound() sentinel. Default: "NotFound". */
   readonly notFoundTag?: string

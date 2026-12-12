@@ -20,6 +20,12 @@ import "client-only"
 import { catchError, type ErrorInfo } from "next/error"
 import { type ComponentType, createElement, type ReactNode } from "react"
 
+/**
+ * Props the {@link resultBoundary} fallback renders with: `error`, the caught throw as-is, and
+ * `tagged`, the tagged error decoded from it. `tagged` is `undefined` unless a CLIENT component
+ * threw one — an error thrown on the server reaches the browser as a digest only (module header;
+ * decision note 2026-11-19-next-client-thrown-only.md).
+ */
 export interface BoundaryProps {
   /** What the boundary caught: any thrown value. */
   readonly error: unknown

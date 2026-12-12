@@ -40,16 +40,32 @@ export interface ConstraintLocation {
   readonly column?: string
 }
 
+/**
+ * Adapter tag for a foreign-key violation: `{ _tag, constraint?, column? }` — the schema names the
+ * driver reports, never row values (module header). Produced by `mapPgError` (SQLSTATE `23503`)
+ * and `mapPrismaError` (`P2003`); check with `ForeignKeyViolation.is` (Design Report §5.9).
+ */
 export const ForeignKeyViolation: ErrorFactory<"ForeignKeyViolation", ConstraintLocation> = taggedError(
   "ForeignKeyViolation"
 )<ConstraintLocation>()
 export type ForeignKeyViolation = ReturnType<typeof ForeignKeyViolation>
 
+/**
+ * Adapter tag for a NOT NULL violation: `{ _tag, constraint?, column? }`. Produced only by
+ * `mapPgError` (SQLSTATE `23502`) — `mapPrismaError` maps no Prisma P-code to it; check with
+ * `NotNullViolation.is` (Design Report §5.9).
+ */
 export const NotNullViolation: ErrorFactory<"NotNullViolation", ConstraintLocation> = taggedError(
   "NotNullViolation"
 )<ConstraintLocation>()
 export type NotNullViolation = ReturnType<typeof NotNullViolation>
 
+/**
+ * Everything the mappers can return — core's `Conflict`/`NotFound`/`DbUnavailable` plus this
+ * package's two integrity tags (ADR-0005); a mapper also returns `null` for a throw it does not
+ * recognize, which the caller rethrows as a defect (module header). The return type of
+ * {@link mapDbError}.
+ */
 export type MappedDbError = Conflict | ForeignKeyViolation | NotNullViolation | NotFound | DbUnavailable
 
 /** An object-like node of an error chain, probed structurally (vendor classes never imported). */
@@ -106,8 +122,12 @@ const defined = <P extends Readonly<Record<string, string | undefined>>>(
  * - `57P01` admin_shutdown, `57P02` crash_shutdown, `57P03` cannot_connect_now.
  * - Node socket codes `ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND`, `ETIMEDOUT`: pg and postgres-js
  *   throw the socket error itself (all captured). `EPIPE` and the like are not read.
- * - postgres-js's own `CONNECT_TIMEOUT` and `CONNECTION_CLOSED` (captured). `CONNECTION_ENDED` /
- *   `CONNECTION_DESTROYED` mean the app already called `sql.end()`, a client bug: not read.
+ * - postgres-js's own `CONNECT_TIMEOUT` and `CONNECTION_CLOSED` (captured). `CONNECTION_ENDED`
+ *   (a query submitted while `sql.end()` is in progress) and `CONNECTION_DESTROYED` (raised only
+ *   around pool destroy — jobs waiting or arriving once the `end({ timeout })` timer has fired,
+ *   and queries on a connection closed while closing; a user abort/cancel is SQLSTATE `57014`,
+ *   not either code) are client-side state, not a dead server: not read (U: read from
+ *   postgres-js 4.1.1's pool.js/connection.js/query.js, not provoked at runtime).
  */
 const PG_CODE =
   /^(2350[235]|08\d{3}|57P0[1-3]|E(CONNREFUSED|CONNRESET|NOTFOUND|TIMEDOUT)|CONNECT(ION_CLOSED|_TIMEOUT))$/
@@ -206,7 +226,23 @@ export function mapPrismaError(e: unknown): Conflict | ForeignKeyViolation | Not
   return DbUnavailable.is(mapPgError(meta?.["driverAdapterError"] ?? meta)) ? DbUnavailable({ cause: e }) : null
 }
 
-/** Convenience: try Prisma then PG — projects can carry both code shapes in one codebase. */
+/** Convenience: try Prisma then PG — projects can carry both code shapes in one codebase.
+ *
+ * @example
+ * ```ts
+ * import { mapDbError } from "@friday-friday/db"
+ *
+ * // what pg/postgres-js throw (Prisma's P-codes map the same way); drizzle-wrapped works too
+ * const thrown: unknown = { code: "23505", constraint: "users_email_key" }
+ *
+ * const mapped = mapDbError(thrown)
+ * if (mapped !== null && mapped._tag === "Conflict") {
+ *   mapped.constraint // => "users_email_key" — schema names only; row values stay on `cause`
+ * } else {
+ *   throw thrown // null or another tag: not a recognized DB error — rethrow as a defect
+ * }
+ * ```
+ */
 export const mapDbError = (e: unknown): MappedDbError | null => mapPrismaError(e) ?? mapPgError(e)
 
 export type { TaggedError }

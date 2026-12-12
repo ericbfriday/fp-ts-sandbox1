@@ -83,8 +83,10 @@ them). Honesty about the shapes:
   model query cut off by `57P01` (`PrismaClientUnknownRequestError`, no code); `08P01`
   protocol_violation (a client bug — retrying cannot help); postgres-js `CONNECTION_ENDED` /
   `CONNECTION_DESTROYED` (client-side state, not a dead server: a query submitted while
-  `sql.end()` is in progress, or an aborted or cancelled query — `U`, read from postgres-js
-  4.1.1's source, not provoked); socket codes other than
+  `sql.end()` is in progress, or one raised only around pool destroy — jobs waiting or arriving
+  once the `end({ timeout })` timer has fired, and queries on a connection closed while closing;
+  a user abort/cancel is SQLSTATE `57014`, not either code — `U`, read from postgres-js 4.1.1's
+  pool.js/connection.js/query.js, not provoked at runtime); socket codes other than
   `ECONNREFUSED` / `ECONNRESET` / `ENOTFOUND` / `ETIMEDOUT` (e.g. `EPIPE`); a Prisma 6
   `PrismaClientInitializationError` whose text is not "Can't reach database server" (e.g. bad
   credentials).

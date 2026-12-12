@@ -43,6 +43,12 @@ export interface ProblemBody {
   readonly [key: string]: unknown
 }
 
+/**
+ * Adapter tag for a completed response with a non-2xx status: `{ _tag, status, problem? }`.
+ * `problem` is the parsed `application/problem+json` body when the server sent one (any JSON
+ * object with a string `type`/`title`/`tag` member); pass it to {@link reconstruct} to rebuild
+ * the server's tagged error (Design Report §5.9). 4xx/5xx are terminal: `retries` never re-fires.
+ */
 export const HttpError: ErrorFactory<"HttpError", { readonly status: number; readonly problem?: ProblemBody }> =
   taggedError(
     "HttpError"
@@ -69,8 +75,20 @@ const isProblemBody = (body: unknown): body is ProblemBody =>
   typeof body === "object" && body !== null &&
   ["type", "title", "tag"].some((k) => typeof Reflect.get(body, k) === "string")
 
+/**
+ * Options for {@link fetchResult}: `schema` decodes the 2xx body with any Standard Schema — it
+ * is typed `unknown`, so it does NOT drive `T`: write `fetchResult<T>` yourself (a schema/type
+ * mismatch is an unchecked assertion); `signal` aborts (a user abort rejects with `Panic` — a
+ * defect — and is never retried); `timeoutMs` is a per-attempt timer whose firing alone is
+ * `Err(Timeout{ms})`; `retries` re-fires only on transport failures (`NetworkError`/`Timeout`),
+ * never on 4xx/5xx or aborts.
+ */
 export interface FetchOptions {
-  /** Standard Schema validated against a 2xx JSON body (via `@friday-friday/schema`). */
+  /**
+   * Standard Schema validated against a 2xx JSON body (via `@friday-friday/schema`). Typed
+   * `unknown` on purpose: it does not drive `T` — a mismatch with the `fetchResult<T>` you
+   * wrote is an unchecked assertion, so keep them in step (the README's example pairs them).
+   */
   readonly schema?: unknown
   /**
    * Forwarded to `fetch` (combined with `timeoutMs` via `AbortSignal.any`). A user abort is a
@@ -101,6 +119,23 @@ const sleep = (ms: number, signal: AbortSignal | undefined): Promise<void> =>
  * the server's tagged error with `reconstruct`); 204/205 → `Ok(undefined)`; other 2xx → schema
  * decode (`Err(ValidationFailure)` on mismatch) then `Ok(json)`, where an empty body is
  * `undefined`. A user abort rejects with `Panic` (see `FetchOptions.signal`).
+ *
+ * @example
+ * ```ts
+ * import { fetchResult, reconstruct } from "@friday-friday/http"
+ * import { z } from "zod" // any Standard Schema vendor
+ *
+ * const User = z.object({ id: z.string() })
+ *
+ * const r = await fetchResult<z.infer<typeof User>>("https://api.example.com/user", {
+ *   schema: User,
+ *   timeoutMs: 5_000,
+ *   retries: 1 // transport failures only, never 4xx/5xx
+ * })
+ * if (r.ok) r.value.id // => the decoded 2xx JSON body
+ * else if (r.error._tag === "HttpError") reconstruct(r.error.problem) // => server's tagged error, or null
+ * else r.error._tag // => "NetworkError" | "Timeout" | "ValidationFailure"
+ * ```
  */
 export function fetchResult<T>(url: string, opts?: FetchOptions): AsyncResult<T, FetchError> {
   return (async () => {

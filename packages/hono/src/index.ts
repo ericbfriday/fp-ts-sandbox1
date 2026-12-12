@@ -143,6 +143,13 @@ export function sv<Target extends keyof ValidationTargets, Schema extends Standa
   }) as SvMiddleware<Target, StandardSchemaV1.InferOutput<Schema>>
 }
 
+/**
+ * Options for {@link onErrorHandler}: `report` receives every non-HTTPException throw — the
+ * original defect — for observability (on hono 5 a non-Error throw arrives as hono's wrapper
+ * `Error`, not the raw value — see {@link onErrorHandler}'s doc). Its return value is ignored,
+ * and a throwing reporter is swallowed: a reporting bug must never turn the sanitized 500 into
+ * an unsanitized crash (core `toDefect`).
+ */
 export interface OnErrorOptions {
   /** Receives the original throw (non-HTTPException) for observability; return value is ignored. */
   readonly report?: (cause: unknown) => void

@@ -47,6 +47,12 @@ export const nextRethrow = (cause: unknown): void => {
   }
 }
 
+/**
+ * The triage option every wrapper here requires: `catch` maps an unknown throw to a tagged error,
+ * or returns `undefined` to treat it as a defect (core rethrows it as `Panic`). Next's sentinels
+ * are rethrown BEFORE `catch` runs — each wrapper pre-binds {@link nextRethrow}, walking the
+ * `cause` chain (RFC-0001 §3's triage order; Design Report §5.1).
+ */
 export interface NextCatch<E> {
   /** Map an unknown throw to a domain error, or return `undefined` to treat it as a defect (rethrow). */
   readonly catch: (cause: unknown) => E | undefined
@@ -110,7 +116,9 @@ export function orNotFound<R extends Result<unknown, Tagged>>(r: R): Unhandled<R
   return interrupt("orNotFound", r, "")
 }
 
-/** Loader helper: calls `forbidden()` for `_tag: "Forbidden"` (behind experimental.authInterrupts); `Forbidden` leaves `E`. */
+/** Loader helper: calls `forbidden()` for `_tag: "Forbidden"`; `Forbidden` leaves `E`. Only with
+ * `experimental.authInterrupts` does that raise Next's 403 sentinel; without the flag `forbidden()`
+ * refuses with a plain digest-less `Error` whose message names `authInterrupts`. */
 export function orForbidden<R extends Result<unknown, Tagged>>(r: R): Unhandled<R, "orForbidden"> {
   return interrupt("orForbidden", r, "")
 }
@@ -142,13 +150,15 @@ export interface ToResponseOptions {
  * Route-handler exit: `Ok` → `Response.json(value)`; `Err` → the core wire module's RFC 9457 problem
  * body (`toProblem`) with `application/problem+json` and `body.status` as the HTTP status.
  *
- * Status: `statuses[tag]`, else the RFC-0001 §6 defaults (`NotFound 404`, `Forbidden 403`,
- * `Unauthenticated 401`, `Conflict 409`, `ValidationFailure 422`). A tag with no status is a defect:
- * the body is the fixed `InternalDefect` 500 and the original error goes to `opts.onDefect`. Props
- * are projected JSON-safe (`cause`, bigint, functions, … dropped): by default every JSON-safe prop
- * crosses (the denylist), or only the ones named in `opts.safeProps` when the allowlist is given
- * (opt-in, RFC-0001 §6, #122). A reserved-member prop (`status`, `type`, …) that is on the body is
- * carried in `shadowed`, so it can never overwrite the real status.
+ * Status: `statuses[tag]`, else core `/wire`'s `DEFAULT_STATUS` table (the one source, so the two
+ * cannot drift): `NotFound` 404, `Forbidden` 403, `Unauthenticated` 401, `Conflict` 409,
+ * `ValidationFailure` 422, `NetworkError` 502, `DbUnavailable` 503, `Timeout` 504,
+ * `InternalDefect` 500. A tag with no status is a defect: the body is the fixed
+ * `InternalDefect` 500 and the original error goes to `opts.onDefect`. Props are projected
+ * JSON-safe (`cause`, bigint, functions, … dropped): by default every JSON-safe prop crosses (the
+ * denylist), or only the ones named in `opts.safeProps` when the allowlist is given (opt-in,
+ * RFC-0001 §6, #122). A reserved-member prop (`status`, `type`, …) that is on the body is carried
+ * in `shadowed`, so it can never overwrite the real status.
  */
 export function toResponse<T, E extends TaggedError<string>>(
   r: Result<T, E>,
@@ -176,6 +186,12 @@ export type ActionState<T, E extends TaggedError<string>> =
   | IdleActionState
   | Result<T, E | ValidationFailure | InternalDefect>
 
+/**
+ * Options for {@link action}: `onDefect` observes the original cause of a defect. The action
+ * still returns `Err(InternalDefect)` as DATA — throwing from a Server Action destroys form
+ * state (IDEA §6's trap table) — and the browser never sees the cause (IDEA §4.3; Design
+ * Report §5.1 trap 3: return values must be serializable, which plain Results are).
+ */
 export interface ActionOptions {
   /**
    * Observe defects (they still return as `Err(InternalDefect)` data — never thrown). Receives the
@@ -184,6 +200,10 @@ export interface ActionOptions {
   readonly onDefect?: (cause: unknown) => void
 }
 
+/** The `useActionState` action signature {@link action} returns: `(prev, formData)` → the next
+ * `ActionState`. Every outcome comes back as data except sentinels: Ok, `Err(e)` (domain tags
+ * plus `ValidationFailure` and the `InternalDefect` envelope) return; `redirect()`/`notFound()`/
+ * `forbidden()`/`unauthorized()` thrown in the handler are rethrown to Next (control flow). */
 export interface ActionFn<T, E extends TaggedError<string>> {
   (
     prev: ActionState<T, E>,
@@ -218,6 +238,23 @@ const fromFormData = (formData: FormData): Record<string, string | File | Array<
  *   (a handler defect, a vendor `validate` that throws) returns the core wire envelope
  *   `Err({ _tag: "InternalDefect", message: "Internal server error" })`; the original goes only to
  *   `opts.onDefect` (IDEA §4.3), never to the browser.
+ *
+ * @example
+ * ```ts
+ * import { Conflict, err, ok, type Result } from "@friday-friday/core"
+ * import { action } from "@friday-friday/next"
+ * import { z } from "zod" // any Standard Schema vendor
+ *
+ * const Profile = z.object({ name: z.string() })
+ * const taken = new Set(["eric"]) // stand-in for your persistence check
+ *
+ * export const saveProfile = action(Profile, async (input): Promise<Result<string, Conflict>> =>
+ *   taken.has(input.name) ? err(Conflict({ field: "name" })) : ok(`saved:${input.name}`)
+ * )
+ * // Ok("saved:…") and Err(Conflict) return as DATA (a throw would destroy form state)
+ * // invalid FormData -> Err(ValidationFailure); a defect -> Err(InternalDefect), original to onDefect
+ * // redirect()/notFound() rethrow to Next; client: useActionState(saveProfile, { ok: null })
+ * ```
  */
 export function action<_S extends StandardSchemaV1, T, E extends TaggedError<string> = never>(
   schema: _S,

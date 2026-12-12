@@ -20,6 +20,11 @@ import { type Attributes, type Span, type SpanOptions, SpanStatusCode, trace, ty
  */
 export const ERROR_TAG_ATTR = "friday_friday.error.tag"
 
+/**
+ * Options for {@link traced}/{@link tracedSync}: `attributes` are applied at span start;
+ * `tracer` overrides the global tracer (a no-op unless an SDK is registered, so the helpers are
+ * safe on every runtime — observability is additive).
+ */
 export interface TracedOptions {
   /** Span attributes applied at start (e.g. `{"http.route": "/users/:id"}`). */
   readonly attributes?: Attributes
@@ -27,12 +32,6 @@ export interface TracedOptions {
   readonly tracer?: Tracer
 }
 
-/**
- * Run an AsyncResult-producing function inside a span.
- * - `Ok(v)` → span ends `UNSET`, value returned.
- * - `Err(e)` → span status `ERROR`, attribute `friday_friday.error.tag = e._tag` (no exception record).
- * - thrown defect → recorded as an exception event, status `ERROR`, rethrown as-is.
- */
 /** Shared span semantics: Err marks (NO exception record), defects record + rethrow, span always ends. */
 const settle = <T, E extends TaggedError<string>>(span: Span, r: Result<T, E>): Result<T, E> => {
   if (!r.ok) {
@@ -51,6 +50,32 @@ const recordDefect = (span: Span, cause: unknown): void => {
   span.setStatus({ code: SpanStatusCode.ERROR })
 }
 
+/**
+ * Run an AsyncResult-producing function inside a span named `name` (Design Report §3.6
+ * observability).
+ * - `Ok(v)` → span ends `UNSET`, value returned.
+ * - `Err(e)` → span status `ERROR`, attribute `friday_friday.error.tag = e._tag` — and NO
+ *   exception record, so expected errors and bugs stay separable in dashboards.
+ * - a thrown defect → recorded as an exception event, status `ERROR`, rethrown as-is.
+ * The span always ends. With no SDK registered the global tracer is a no-op, so this is safe on
+ * every runtime (edge included).
+ *
+ * @example
+ * ```ts
+ * import { err, NotFound, ok, type Result } from "@friday-friday/core"
+ * import { traced } from "@friday-friday/otel"
+ *
+ * const loadUser = (id: string): Promise<Result<{ id: string }, NotFound>> =>
+ *   id === "u1" ? Promise.resolve(ok({ id: "u1" })) : Promise.resolve(err(NotFound({ id: "u1" })))
+ *
+ * const r = await traced("users.load", async (span) => {
+ *   span.setAttribute("user.id", "u1")
+ *   return loadUser("u1")
+ * })
+ * if (r.ok) r.value.id // => "u1"; the span ends UNSET
+ * else r.error._tag // => "NotFound"; span status ERROR + friday_friday.error.tag, no exception recorded
+ * ```
+ */
 export function traced<T, E extends TaggedError<string>>(
   name: string,
   fn: (span: Span) => Promise<Result<T, E>>,

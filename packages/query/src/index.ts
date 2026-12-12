@@ -20,6 +20,11 @@ export interface QueryContext {
 /** TanStack queryFn return: Ok(undefined) is normalized to null (undefined counts as failed). */
 type QueryFnReturn<T> = T extends undefined ? null : T
 
+/**
+ * The call-signature type of {@link toQueryFn}, declared as its own interface so the export
+ * carries an explicit type and the concrete implementation can assert against it (a conditional
+ * `Promise` return cannot be implemented generically; see the inline note below).
+ */
 export interface ToQueryFn {
   /**
    * Adapt an AsyncResult-producing fetcher into a TanStack queryFn:
@@ -39,6 +44,14 @@ export interface ToQueryFn {
 // identical conditionals from different declarations are unrelated"; a generic implementation
 // still cannot satisfy the conditional return ((T & {}) | null vs the distributed conditional).
 // The concrete impl and the shared QueryFnReturn alias stay until the 7.1 stable re-check.
+/**
+ * Adapt a Result fetcher into a TanStack `queryFn` (Design Report §5.4). `Err(e)` THROWS the
+ * plain tagged error — TanStack's contract is a thrown (or rejecting) queryFn, and a returned
+ * `Err` inside `data` would never trigger retry or error boundaries — so `query.error` is
+ * exactly `E` and retry/`throwOnError` can test tags. `Ok(undefined)` resolves `null` (TanStack
+ * treats an undefined resolution as a failed query); the context `signal` is forwarded into the
+ * fetcher. A fetcher that REJECTS (a defect) rejects with the same `Panic`.
+ */
 export const toQueryFn: ToQueryFn =
   // oxlint-disable-next-line no-unsafe-type-assertion -- deliberate concrete-impl idiom
   /*#__PURE__*/ ((fn: (signal: AbortSignal) => Promise<Result<unknown, unknown>>) =>
@@ -50,6 +63,10 @@ export const toQueryFn: ToQueryFn =
   }) as ToQueryFn
 // (the assertion above is the deliberate concrete-impl idiom; see comment above)
 
+/**
+ * The call-signature type of {@link retryUnless}, declared as its own interface so the export
+ * carries an explicit type (isolatedDeclarations) — the value/type twin convention.
+ */
 export interface RetryUnless {
   /**
    * TanStack `retry` predicate factory: keep retrying while the error is NOT in `stop`'s
@@ -59,6 +76,13 @@ export interface RetryUnless {
   <E>(stop: (e: E) => boolean, max?: number): (failureCount: number, error: E) => boolean
 }
 
+/**
+ * TanStack `retry` predicate factory (Design Report §5.4): keep retrying while `stop(error)` is
+ * `false` and the budget holds — `failureCount` is the failures so far, `max` the cap (default
+ * 3). Pair it with {@link resultQueryOptions}'s `retry` to stop early on expected domain tags
+ * (`NotFound`, `Forbidden`) while transport-shaped errors retry; anything `stop` does not
+ * exclude is retryable, defect-shaped errors included — the caller decides.
+ */
 export const retryUnless: RetryUnless =
   <E>(stop: (e: E) => boolean, max = 3) => (failureCount: number, error: E): boolean =>
     !stop(error) && failureCount < max
@@ -109,6 +133,24 @@ export interface ResultQueryOptions<
  * to `null`; every other option is passed through untouched. The result spreads into `useQuery`,
  * `queryOptions`, `fetchQuery`, `prefetchQuery` and `ensureQueryData`. `queryFn: skipToken`
  * passes through as-is, so TanStack disables the query exactly as with its own `queryOptions`.
+ *
+ * @example
+ * ```ts
+ * import { err, NotFound, ok, type Result } from "@friday-friday/core"
+ * import { resultQueryOptions } from "@friday-friday/query"
+ *
+ * const fetchPost = (): Promise<Result<string, NotFound>> =>
+ *   posts.has("p1") ? Promise.resolve(ok("v1")) : Promise.resolve(err(NotFound({ id: "p1" })))
+ * const posts = new Map([["p1", "v1"]])
+ *
+ * const options = resultQueryOptions({
+ *   queryKey: ["post", "p1"],
+ *   queryFn: fetchPost, // the context signal is forwarded into the fetcher
+ *   staleTime: 60_000 // TanStack's own options pass through untouched
+ * })
+ * // Ok -> resolves "v1"; Err(NotFound) -> options.queryFn THROWS the tagged error, so
+ * // query.error is exactly NotFound and retry/throwOnError can test the tag
+ * ```
  */
 export function resultQueryOptions<T, E, TData = QueryFnReturn<T>, K extends QueryKey = QueryKey>(
   o: ResultQueryOptionsInput<T, E, TData, K>
