@@ -184,6 +184,9 @@ importers:
       '@size-limit/preset-small-lib':
         specifier: ^14.3.0
         version: 14.3.0(size-limit@14.3.0)
+      '@trpc/server':
+        specifier: ^11.28.3
+        version: 11.28.3(@types/ws@8.18.2)(next@16.4.6(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2)
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
@@ -196,6 +199,9 @@ importers:
       fast-check:
         specifier: ^4.10.2
         version: 4.10.2
+      hono:
+        specifier: 4.13.24
+        version: 4.13.24
       oxlint:
         specifier: ^1.93.0
         version: 1.93.0(oxlint-tsgolint@7.0.2007)
@@ -217,6 +223,9 @@ importers:
       vitest:
         specifier: ^5.1.0
         version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.8(@types/node@24.19.2))
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   examples/next-app:
     dependencies:

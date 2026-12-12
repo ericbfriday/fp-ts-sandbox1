@@ -79,7 +79,11 @@ jobs:
     # pin the package's devDependencies to the peer floor (a throwaway swap, never committed),
     # then typecheck everything and run that package's runtime + type tests. `floor` holds
     # `<peer>@<version>` for every peer (tooling/gates checks each version equals its range's
-    # lower bound) plus any test-only devDependency that must move with it.
+    # lower bound) plus any test-only devDependency that must move with it. Rows whose peer is
+    # also a workspace-root devDependency (hono, @trpc/server - the type-budget fixtures resolve
+    # those through the root, #117) set `root_floor` to the same version so the fixtures compile
+    # at the floor too; without it the fixture program types the adapter against the floor and
+    # the fixture's own vendor import against the root pin, and the mixed versions fail `check`.
     name: peer floor (${{ matrix.pkg }})
     runs-on: ubuntu-latest
     strategy:
@@ -92,6 +96,7 @@ jobs:
             floor: effect@4.0.2
           - pkg: hono
             floor: hono@4.10.0
+            root_floor: hono@4.10.0
           - pkg: next
             floor: next@16.3.0 react@19.2.0 react-dom@19.2.0
           - pkg: otel
@@ -102,6 +107,7 @@ jobs:
             floor: "@tanstack/router-core@1.169.0"
           - pkg: trpc
             floor: "@trpc/server@11.0.0 @trpc/client@11.0.0"
+            root_floor: "@trpc/server@11.0.0"
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -111,6 +117,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm add -D --filter "@friday-friday/${{ matrix.pkg }}" ${{ matrix.floor }}
+      - run: pnpm add -D -w ${{ matrix.root_floor }}
+        if: matrix.root_floor != ''
       - run: pnpm run check
       - run: pnpm exec vitest run "packages/${{ matrix.pkg }}"
 

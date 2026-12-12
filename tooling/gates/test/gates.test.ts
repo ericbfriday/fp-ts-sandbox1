@@ -180,7 +180,10 @@ describe("typecheck (ADR-0004 gate)", () => {
   const matrix = [...workflow.matchAll(/\{ name: "(\d+\.\d+)[^"]*", spec: /g)].map((m) => m[1] ?? "")
   // oxlint-disable-next-line no-unsafe-type-assertion -- budget.json is the check script's own file
   const budget = readJson("tooling/type-budget/budget.json") as {
-    readonly versions: Record<string, { readonly measured: number; readonly ceiling: number }>
+    readonly versions: Record<
+      string,
+      { readonly fixtures: Record<string, { readonly measured: number; readonly ceiling: number }> }
+    >
   }
 
   it("the CI typecheck matrix lists TypeScript versions", () => {
@@ -191,10 +194,37 @@ describe("typecheck (ADR-0004 gate)", () => {
     expect(Object.keys(budget.versions)).toContain(v)
   })
 
-  it.each(Object.entries(budget.versions))("TypeScript %s ceiling is within measured × 1.2", (_v, e) => {
-    expect(e.ceiling).toBeGreaterThanOrEqual(e.measured)
-    expect(e.ceiling).toBeLessThanOrEqual(Math.floor(e.measured * 1.2))
+  // #117: an entry with an empty `fixtures` object would silently assert nothing in the it.each
+  // below, so every version must record at least one fixture.
+  it.each(Object.entries(budget.versions))("TypeScript %s records at least one fixture ceiling", (_v, e) => {
+    expect(Object.keys(e.fixtures).length).toBeGreaterThan(0)
   })
+
+  // #117: one ceiling per fixture per TypeScript version, every one within measured × 1.2.
+  it.each(
+    Object.entries(budget.versions).flatMap(([v, e]) => Object.entries(e.fixtures).map(([f, c]) => [v, f, c] as const))
+  )("TypeScript %s fixture %s ceiling is within measured × 1.2", (_v, _f, c) => {
+    expect(c.ceiling).toBeGreaterThanOrEqual(c.measured)
+    expect(c.ceiling).toBeLessThanOrEqual(Math.floor(c.measured * 1.2))
+  })
+
+  // #117: the fixtures resolve hono/@trpc/server/zod through the root's node_modules, so the root
+  // devDependency must stay the exact string each adapter package pins - a drift would measure a
+  // version no package tests against.
+  const fixtureVendors = ["hono", "@trpc/server", "zod"] as const
+
+  it.each(fixtureVendors.map((vendor) => [vendor] as const))(
+    "type-budget vendor %s: the root pin equals every package pin",
+    (vendor) => {
+      const rootPin = rootManifest.devDependencies?.[vendor]
+      expect(rootPin, `${vendor} must be a root devDependency`).toBeDefined()
+      const pinners = packages.filter((p) => p.manifest.devDependencies?.[vendor] !== undefined)
+      expect(pinners.length, `no package pins ${vendor} as a devDependency`).toBeGreaterThan(0)
+      for (const p of pinners) {
+        expect(rootPin, p.dir).toBe(p.manifest.devDependencies?.[vendor])
+      }
+    }
+  )
 
   it.each(examples.map((e) => [e.dir] as const))("%s tsconfig includes its tests", (dir) => {
     // oxlint-disable-next-line no-unsafe-type-assertion -- tsconfig.json shape
@@ -405,9 +435,15 @@ describe("runtime-matrix smoke (#119, ADR-0004)", () => {
 
 describe("peer floors (IDEA §4 'lower bound = oldest in the CI matrix', #109)", () => {
   const workflow = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")
-  // The `peer-floor` job's matrix rows: `- pkg: <dir>` followed by `floor: <specs>`.
+  // oxlint-disable-next-line no-unsafe-type-assertion -- package.json is the shape npm defines
+  const rootManifest = readJson("package.json") as Manifest
+  // The `peer-floor` job's matrix rows: `- pkg: <dir>` followed by `floor: <specs>` and an
+  // optional `root_floor: <specs>` (#117, for peers the type-budget fixtures resolve from root).
   const rows = new Map(
-    [...workflow.matchAll(/^ {10}- pkg: ([\w-]+)\n {12}floor: "?([^"\n]+)"?$/gm)].map((m) => [m[1] ?? "", m[2] ?? ""])
+    [...workflow.matchAll(/^ {10}- pkg: ([\w-]+)\n {12}floor: "?([^"\n]+)"?(?:\n {12}root_floor: "?([^"\n]+)"?)?$/gm)]
+      .map(
+        (m) => [m[1] ?? "", { floor: m[2] ?? "", rootFloor: m[3] }]
+      )
   )
   /** `<name>@<version>` specs of a row, keyed by name (scoped names keep their leading `@`). */
   const specs = (floor: string): ReadonlyMap<string, string> =>
@@ -422,6 +458,7 @@ describe("peer floors (IDEA §4 'lower bound = oldest in the CI matrix', #109)",
 
   it("the CI workflow runs the peer-floor matrix: install, swap, check, the package's tests", () => {
     expect(workflow).toContain("run: pnpm add -D --filter \"@friday-friday/${{ matrix.pkg }}\" ${{ matrix.floor }}")
+    expect(workflow).toContain("run: pnpm add -D -w ${{ matrix.root_floor }}")
     expect(workflow).toContain("run: pnpm exec vitest run \"packages/${{ matrix.pkg }}\"")
     expect(rows.size).toBeGreaterThan(0)
   })
@@ -431,10 +468,24 @@ describe("peer floors (IDEA §4 'lower bound = oldest in the CI matrix', #109)",
     expect(range).not.toContain("||")
     const lower = /^(?:\^|~|>=)?(\d+(?:\.\d+){0,2})/.exec(range)?.[1]
     expect(lower, `unparseable range ${range}`).toBeDefined()
-    const floor = rows.get(dir)
-    expect(floor, `no peer-floor row for packages/${dir}`).toBeDefined()
-    expect(specs(floor ?? "").get(peer)).toBe(full(lower ?? ""))
+    const row = rows.get(dir)
+    expect(row, `no peer-floor row for packages/${dir}`).toBeDefined()
+    expect(specs(row?.floor ?? "").get(peer)).toBe(full(lower ?? ""))
   })
+
+  // #117: a peer the type-budget fixtures resolve through the workspace root (a root
+  // devDependency) must swap with the floor, or the fixture program types the adapter against the
+  // floor and the fixture's own vendor import against the root pin - the mixed versions fail
+  // `pnpm run check` on the mismatch.
+  it.each(framework.filter(([, , peer]) => rootManifest.devDependencies?.[peer] !== undefined))(
+    "%s floor row swaps the root pin too",
+    (_label, dir, peer, range) => {
+      const lower = /^(?:\^|~|>=)?(\d+(?:\.\d+){0,2})/.exec(range)?.[1]
+      const row = rows.get(dir)
+      expect(row?.rootFloor, `no root_floor in the packages/${dir} floor row`).toBeDefined()
+      expect(specs(row?.rootFloor ?? "").get(peer)).toBe(full(lower ?? ""))
+    }
+  )
 
   it.each([...rows.keys()].map((dir) => [dir] as const))("floor row %s names a package with framework peers", (dir) => {
     expect(framework.some(([, d]) => d === dir)).toBe(true)

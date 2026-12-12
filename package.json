@@ -30,16 +30,19 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
     "@size-limit/preset-small-lib": "^14.3.0",
+    "@trpc/server": "^11.28.3",
     "@types/node": "^24.19.2",
     "dprint": "^0.57.4",
     "es-module-lexer": "2.3.2",
     "fast-check": "^4.10.2",
+    "hono": "4.13.24",
     "oxlint": "^1.93.0",
     "oxlint-tsgolint": "^7.0.2007",
     "publint": "0.3.25",
     "size-limit": "^14.3.0",
     "tsdown": "^0.23.7",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "zod": "^4.6.7"
   }
 }
