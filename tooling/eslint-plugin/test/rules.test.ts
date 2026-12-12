@@ -1,5 +1,6 @@
 import plugin from "@friday-friday/eslint-plugin"
 import { RuleTester } from "eslint"
+import { join } from "node:path"
 import tseslint from "typescript-eslint"
 import { describe, it, vi } from "vitest"
 
@@ -26,7 +27,10 @@ const ruleTester = new RuleTester({
     parser: tseslint.parser,
     parserOptions: {
       projectService: { allowDefaultProject: ["*.ts"] },
-      tsconfigRootDir: import.meta.dirname.replace("/test", "")
+      // The plugin's directory, derived from this file's — never a string replace on the path:
+      // a checkout under any directory with `/test` in its name (a worktree like
+      // `.../test_doc-snippets-gate/`) would cut the root short and the rules would see no types.
+      tsconfigRootDir: join(import.meta.dirname, "..")
     }
   },
   plugins: { "@friday-friday": { rules: pluginRules } }
