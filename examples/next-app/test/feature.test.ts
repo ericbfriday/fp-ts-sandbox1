@@ -1,6 +1,6 @@
 /**
  * Issue #9 exit criteria, proven on the wire:
- * - invalid FormData -> ValidationFailure FIELD errors as data (form state survives)
+ * - invalid FormData -> ValidationFailure FIELD errors as data (returned, not thrown)
  * - missing session -> Err in the action state (Forbidden)
  * - valid save -> `redirect()` sentinel THROWN out of action() (survives the try/catch)
  * - route handler -> 200 json on Ok, 404 problem+json on Err (toResponse)
@@ -27,7 +27,7 @@ import { GET } from "../src/app/api/profile/route"
 import { Forbidden, updateProfile } from "../src/app/profile/actions"
 import { formErrorsOf } from "../src/app/profile/form-errors"
 import { getProfile } from "../src/lib/profiles"
-import { Unauthenticated } from "../src/lib/session"
+import { signIn, signOut, Unauthenticated } from "../src/lib/session"
 
 const formData = (overrides: Record<string, string> = {}): FormData => {
   const fd = new FormData()
@@ -45,6 +45,7 @@ const redirectOf = (e: unknown): string | null => {
 describe("action: ValidationFailure field errors as data", () => {
   it("too-short displayName -> ok:false with issues (state survives)", async () => {
     const state = await updateProfile({ ok: null }, formData({ displayName: "G" }))
+    expect(state.ok).toBe(false) // never vacuous: the assertions below only run on an Err
     if (state.ok === false) {
       const issues = (state.error as { issues?: ReadonlyArray<{ message?: string; path?: ReadonlyArray<unknown> }> })
         .issues
@@ -55,9 +56,24 @@ describe("action: ValidationFailure field errors as data", () => {
 
   it("too-long bio -> field error on bio", async () => {
     const state = await updateProfile({ ok: null }, formData({ bio: "x".repeat(281) }))
+    expect(state.ok).toBe(false) // never vacuous: the assertions below only run on an Err
     if (state.ok === false) {
       const issues = (state.error as { issues?: ReadonlyArray<{ path?: ReadonlyArray<unknown> }> }).issues
       expect(issues?.[0]?.path?.[0]).toBe("bio")
+    }
+  })
+})
+
+describe("action: session guard (exit criterion)", () => {
+  it("missing session -> Err(Forbidden) in the action state, never a throw", async () => {
+    signOut("u_1")
+    try {
+      const state = await updateProfile({ ok: null }, formData())
+      expect(state.ok).toBe(false)
+      if (state.ok === false) expect(Forbidden.is(state.error)).toBe(true)
+    } finally {
+      // Later tests (the redirect proof, the route handler) need the one live session back.
+      signIn("u_1")
     }
   })
 })

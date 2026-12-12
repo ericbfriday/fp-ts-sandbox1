@@ -23,3 +23,12 @@ const sessions = new Set<string>(["u_1"])
 export function requireSession(userId: string, where: string): Result<Session, Unauthenticated> {
   return sessions.has(userId) ? { ok: true as const, value: { userId } } : err(Unauthenticated({ where }))
 }
+
+/** Demo sign-in / sign-out. The feature tests use them to take the one live session away and restore it. */
+export function signIn(userId: string): void {
+  sessions.add(userId)
+}
+
+export function signOut(userId: string): void {
+  sessions.delete(userId)
+}
