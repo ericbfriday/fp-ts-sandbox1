@@ -80,6 +80,11 @@ Needs `pnpm run build` first. For every `packages/*` package plus `tooling/eslin
 condition, no `workspace:` range, a `repository` with `directory`, every bare import declared, and
 `publint --strict` + `attw --profile esm-only` green. Nothing is published; the temp dir is removed.
 
+"Every bare import" means code. The build keeps TSDoc in `dist`, and an `@example` may import a
+devDependency, so a comment or a string that merely shows `import "x"` is not an import. JS is
+lexed (`es-module-lexer`, pinned at the version vitest already resolves); declarations are matched
+after their comments are stripped, because the lexer cannot read `export type { A } from "x"`.
+
 A missing `dist` looks like this (captured with `packages/db/dist` deleted; rebuilt after):
 
 ```text
@@ -98,7 +103,9 @@ Other failures, each pinned by a fixture in `test/publish-gate.test.ts`:
 - `packed package.json still has the @friday-friday/source condition` — set `publishConfig.exports`
   to `exports` without the source condition.
 - `packed package.json needs repository { url, directory }` — add it (npm provenance).
-- `packed code imports undeclared packages: …` — declare the import as a dependency or peer.
+- `packed code imports undeclared packages: …` — declare the import as a dependency or peer
+  (a doc comment that shows an import is not one; if the gate still reports it, the text is real
+  code or a string literal).
 
 ## `pnpm run docs:check` — every example typechecks
 

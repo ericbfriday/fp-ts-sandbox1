@@ -190,6 +190,9 @@ importers:
       dprint:
         specifier: ^0.57.4
         version: 0.57.4
+      es-module-lexer:
+        specifier: 2.3.2
+        version: 2.3.2
       fast-check:
         specifier: ^4.10.2
         version: 4.10.2

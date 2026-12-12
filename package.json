@@ -32,6 +32,7 @@
     "@size-limit/preset-small-lib": "^14.3.0",
     "@types/node": "^24.19.2",
     "dprint": "^0.57.4",
+    "es-module-lexer": "2.3.2",
     "fast-check": "^4.10.2",
     "oxlint": "^1.93.0",
     "oxlint-tsgolint": "^7.0.2007",
