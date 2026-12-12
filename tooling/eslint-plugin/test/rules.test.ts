@@ -312,3 +312,76 @@ describe("no-instanceof-tagged-error", () => {
     ]
   })
 })
+
+describe("no-inferred-required-error-props", () => {
+  // The fixture uses schema's exact ValidationFailure shape: the props type must satisfy core's
+  // FixedTagRule (ADR-0005), and the type-aware program needs the workspace core package.
+  const vf = "ReadonlyArray<{ message: string; path: ReadonlyArray<string | number> }>"
+  const header = "import { taggedError } from '@friday-friday/core'\n"
+
+  ruleTester.run("no-inferred-required-error-props", pluginRules["no-inferred-required-error-props"]!, {
+    valid: [
+      // The fix: name the props type explicitly.
+      { name: "explicit props type", code: header + `taggedError("ValidationFailure")<{ issues: ${vf} }>()` },
+      // Fixed tags whose vocabulary has no required prop may still be built props-less.
+      { name: "fixed tag without required props", code: header + "taggedError('Unauthenticated')()" },
+      { name: "another fixed tag without required props", code: header + "taggedError('DbUnavailable')()" },
+      // App tags keep the unconstrained overload; the props default to {}.
+      { name: "app tag without props", code: header + "taggedError('PaymentDeclined')()" },
+      // A bare `taggedError(tag)` is not a factory yet; the build call is the props-less one.
+      { name: "not chained", code: header + "const F = taggedError('ValidationFailure')" },
+      // A factory built explicitly and then called: nothing inferred.
+      {
+        name: "explicit factory then call",
+        code: header + `const F = taggedError('ValidationFailure')<{ issues: ${vf} }>()\nF({ issues: [] })`
+      },
+      // Aliased and namespace imports of core's builder are recognised (and sound uses stay valid).
+      {
+        name: "aliased import, sound use",
+        code: "import { taggedError as te } from '@friday-friday/core'\nte('Unauthenticated')()"
+      },
+      {
+        name: "namespace import, sound use",
+        code: "import * as core from '@friday-friday/core'\ncore.taggedError('Unauthenticated')()"
+      },
+      // Same name from another module is not core's builder.
+      {
+        name: "not core's taggedError",
+        code: "import { taggedError } from './local'\ntaggedError('ValidationFailure')()"
+      },
+      // An unresolvable import yields an error type, not an ErrorFactory: no false positive.
+      {
+        name: "unresolvable import",
+        code: "import { taggedError } from './nowhere-at-all'\ntaggedError('ValidationFailure')()"
+      }
+    ],
+    invalid: [
+      {
+        code: header + "taggedError('ValidationFailure')()",
+        errors: [{ messageId: "noInferred", data: { props: "issues" } }]
+      },
+      // A union tag that includes the required-props fixed tag resolves to the same demand.
+      {
+        name: "union-typed tag variable",
+        code: header +
+          "declare const which: 'ValidationFailure' | 'Unauthenticated'\ntaggedError(which)()",
+        errors: [{ messageId: "noInferred", data: { props: "issues" } }]
+      },
+      {
+        name: "as const tag",
+        code: header + "const tag = 'ValidationFailure' as const\ntaggedError(tag)()",
+        errors: [{ messageId: "noInferred", data: { props: "issues" } }]
+      },
+      {
+        name: "aliased import of core's builder",
+        code: "import { taggedError as te } from '@friday-friday/core'\nte('ValidationFailure')()",
+        errors: [{ messageId: "noInferred", data: { props: "issues" } }]
+      },
+      {
+        name: "namespace import of core's builder",
+        code: "import * as core from '@friday-friday/core'\ncore.taggedError('ValidationFailure')()",
+        errors: [{ messageId: "noInferred", data: { props: "issues" } }]
+      }
+    ]
+  })
+})

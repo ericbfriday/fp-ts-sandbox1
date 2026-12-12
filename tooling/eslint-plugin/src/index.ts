@@ -1,6 +1,9 @@
 import type { TSESTree } from "@typescript-eslint/utils"
 import type { ESLint, Rule, Scope } from "eslint"
-import type { Node as TSNode, Program, TypeChecker } from "typescript"
+// Types only, on purpose: this plugin never imports a runtime value from `typescript` (ADR-0003;
+// TS 7 has no classic compiler API). One value import makes `tsdown` bundle the whole compiler
+// into `dist` — `typescript` is a devDependency here — which only `pnpm run pack:check` caught.
+import type { Node as TSNode, Program, TypeChecker, TypeReference } from "typescript"
 
 // The AST traversal below intentionally sits at the boundary between ESLint's and
 // TypeScript's node universes: the casts are each guarded by structural checks, and the
@@ -309,10 +312,73 @@ const noInstanceofTaggedError: Rule.RuleModule = {
   }
 }
 
+// ---------------------------------------------------------------------------
+// no-inferred-required-error-props
+// ---------------------------------------------------------------------------
+
+/** The one import this rule watches: core's factory builder. */
+const TAGGED_ERROR_IMPORTS: ImportTable = new Map([["@friday-friday/core", new Set(["taggedError"])]])
+
+/** The props of the factory type `node` builds, `[]` when there are none (or the type is not
+ * an `ErrorFactory`). TS cannot reject `taggedError(<fixed tag>)()` at the call, so core's
+ * fixed-tag overload swaps an omitted or empty `P` for the tag's REQUIRED props in the result
+ * (ADR-0005: `ValidationFailure`'s `issues`). This rule only reaches builds without type
+ * arguments, where that props type is either `{}` (nothing to demand) or the swapped mapped
+ * type, whose keys are all required — so every property of the second type argument counts
+ * (#123). */
+function requiredProps(context: Rule.RuleContext, node: TSESTree.Node): ReadonlyArray<string> {
+  const svc = services(context)
+  if (svc === undefined) return []
+  const { checker } = svc
+  const type = checker.getTypeAtLocation(svc.toTSNode(node))
+  const name = type.aliasSymbol?.name ?? type.symbol?.name
+  if (name !== "ErrorFactory") return []
+  const args = checker.getTypeArguments(type as TypeReference)
+  const props = args.length >= 2 ? checker.getPropertiesOfType(args[1]!) : []
+  return props.map((p) => p.name)
+}
+
+const noInferredRequiredErrorProps: Rule.RuleModule = {
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "A `taggedError(<tag>)()` built with NO props type is only sound for a fixed tag that requires none — TypeScript cannot reject the call (a default-less `P` falls back to its constraint), so this flags builds whose inferred props still carry a required prop (ADR-0005, #123)",
+      recommended: false
+    },
+    schema: [],
+    messages: {
+      noInferred:
+        "This factory was built with no props type, and the inferred props still require {{props}} (ADR-0005). Write the props type explicitly: taggedError(\"<tag>\")<{ ... }>()."
+    }
+  },
+  create(context) {
+    return {
+      CallExpression(node): void {
+        // Only the outer call of `taggedError(<tag>)()`. An explicit props type (`<P>`) is the
+        // fix, so its presence makes the call valid whatever the tag requires. TSESTree v8 drops
+        // `typeArguments`, so the check reads it off the TypeScript node.
+        const callee = node.callee
+        if (callee.type !== "CallExpression") return
+        const svc = services(context)
+        if (svc === undefined) return
+        const tsNode = svc.toTSNode(node as unknown as TSESTree.Node)
+        if ("typeArguments" in tsNode && tsNode.typeArguments !== undefined) return
+        if (calls(context, callee as unknown as TSESTree.Node, TAGGED_ERROR_IMPORTS) === undefined) return
+        const required = requiredProps(context, node as unknown as TSESTree.Node)
+        if (required.length > 0) {
+          context.report({ node, messageId: "noInferred", data: { props: required.join(", ") } })
+        }
+      }
+    }
+  }
+}
+
 const rules: Record<string, Rule.RuleModule> = {
   "must-use-result": mustUseResult,
   "no-try-around-redirect": noTryAroundRedirect,
-  "no-instanceof-tagged-error": noInstanceofTaggedError
+  "no-instanceof-tagged-error": noInstanceofTaggedError,
+  "no-inferred-required-error-props": noInferredRequiredErrorProps
 }
 
 const plugin: ESLint.Plugin = {
