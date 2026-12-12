@@ -20,17 +20,28 @@
  *   issues are exactly `{ message, path }` (root = `[]`, vendor extras such as `input` dropped).
  *   A vendor `validate` that throws is a defect (`Panic`), handled by `onErrorHandler`.
  * - `onErrorHandler` maps `HTTPException` to its own response (status AND headers preserved -
- *   the report marks header loss in onError as U, so it is a test case) and every other throw
- *   to core's `InternalDefect` problem (fixed message); the original goes to `report`.
+ *   the report marks header loss in onError as U, so it is a test case; verified on 4.13.x AND
+ *   5.0.1, 2026-12-12) and every other throw to core's `InternalDefect` problem (fixed message);
+ *   the original goes to `report`.
  *
  * TS2589 guidance (report): split routes into sub-apps and export per-slice hc<typeof users>
  * clients; avoid one monolithic AppType.
  *
- * Peer range note: install range follows spec §4 (`^4.10 || ^5.0.0-0`); the CI matrix
- * TESTS hono 4.13.18 (exact pin — 4.13.19 violates pnpm's supply-chain minimumReleaseAge),
- * per §6 "lower bound = oldest version in the matrix". The 5.0.0-rc line changes onError
- * composition and c.json(undefined) (report trap 4) — the range admits rc installs but
- * rc behavior is NOT covered by testing; extend coverage before relying on it.
+ * Peer range: `^4.10` — floor 4.10.0, the version CI's peer-floor matrix tests
+ * (docs/decisions/2026-11-19-peer-floors.md; the `^5.0.0-0` arm was dropped there as untested).
+ * The devDependency pin is hono 4.13.24 (newest 4.13.x, verified 2026-12-12; the old
+ * "4.13.19 violates minimumReleaseAge" claim is obsolete — this repo sets no
+ * `minimumReleaseAge`, so pnpm's built-in 24 h window is the only constraint and 4.13.19
+ * is long past it).
+ *
+ * hono 5 (5.0.1, stable since 2026-12-08) was verified live on 2026-12-12: the full suite
+ * (runtime + type tests) and `pnpm run check` pass against it; HTTPException passthrough keeps
+ * status AND headers; `respond`'s Ok(undefined) is absorbed so a void route stays "200, empty
+ * body" on both majors (see the respond doc comment). NOT verified / NOT absorbed on 5.x:
+ * for a non-Error throw `report` receives hono 5's wrapper Error, not the raw value — the
+ * wrapper has no marker and cannot be unwrapped reliably (see onErrorHandler doc comment).
+ * hono 5 support is PENDING ERIC'S DECISION: docs/decisions/2026-12-12-hono-5.md (v4 gets
+ * security fixes only until end of April 2027, per the v5.0.0 release notes).
  */
 import type { Result, TaggedError } from "@friday-friday/core"
 import { type Problem, PROBLEM_CONTENT_TYPE, toDefect, toProblem } from "@friday-friday/core/wire"
@@ -64,14 +75,38 @@ export function problem(e: TaggedError<string>, status: number): Problem {
  * Return a handler response from a Result, preserving status-literal unions:
  * Ok(v) -> c.json(v, 200); Err(e) -> core's problem body at `statuses[e._tag]`, sent as
  * `application/problem+json`. A tag missing from `statuses` at runtime is a 500 `InternalDefect`.
+ *
+ * `Ok(undefined)` (`T = void | undefined`: a route that means "200, empty body") answers with a
+ * 200, an EMPTY body and `content-type: application/json` — byte-identical to hono 4's
+ * `c.json(undefined, 200)` (measured 2026-12-12). hono 5 made `c.json(undefined)` throw a
+ * `TypeError` ("Value is not JSON serializable", like `Response.json()`) inside the handler,
+ * which without this branch would turn the SUCCESS into a 500 defect
+ * (https://hono.dev/docs/guides/migrating-to-v5; Design Report §5.2 trap 4). Only `undefined`
+ * is special-cased: that guide section adds "The same applies to a function or a symbol", so an
+ * `Ok` value that is a function still throws on hono 5 (and was an empty 200 on hono 4). Note
+ * the wire shape: there is nothing to `res.json()` — a client of a void route must not read the
+ * body.
+ * KNOWN LIMIT (hono types, both majors, pre-existing #118): for a route whose ONLY response is
+ * `TypedResponse<_, 200, "json">` with `T = undefined` or `E = never`, hono's `hc` degrades the
+ * client's `res.status` to the wide `ContentfulStatusCode` union instead of the literal 200
+ * (verified on 4.13.18 and 5.0.1, 2026-12-12; a `c.body` route with the same wire response DOES
+ * infer 200). Multi-tag routes (real `T`, real `E`) keep the literal union — see hono.test-d.ts.
  */
 export function respond<T, E extends TaggedError<string>, const M extends StatusMap<E>>(
   c: Context,
   r: Result<T, E>,
   statuses: M
 ): Response & TypedResponse<T, 200, "json"> | Response & TypedResponse<Problem, M[E["_tag"]], "json"> {
-  // oxlint-disable-next-line no-unsafe-type-assertion -- hono's c.json TypedResponse brand is structurally unsound to express; the return type above carries it
-  if (r.ok) return c.json(r.value, 200) as never
+  if (r.ok) {
+    if (r.value === undefined) {
+      // hono 5 trap (see above): c.json(undefined) throws on v5. c.body(null, 200, ...) reproduces
+      // v4's observable response exactly on BOTH majors (verified 4.13.18 / 4.13.24 / 5.0.1).
+      // oxlint-disable-next-line no-unsafe-type-assertion -- same hono TypedResponse brand boundary as below
+      return c.body(null, 200, { "Content-Type": "application/json" }) as never
+    }
+    // oxlint-disable-next-line no-unsafe-type-assertion -- hono's c.json TypedResponse brand is structurally unsound to express; the return type above carries it
+    return c.json(r.value, 200) as never
+  }
   // oxlint-disable-next-line no-unsafe-type-assertion -- same hono TypedResponse brand boundary as above
   return send(c, toProblem(r.error, statuses, { strict: true })) as never
 }
@@ -132,9 +167,20 @@ const asHttpException = (e: unknown): HTTPException | null => {
 
 /**
  * onErrorHandler({ report }) - HTTPException responses pass through with their own
- * status AND headers (the report marks header loss in onError as U; the test suite
+ * status AND headers (verified on hono 4.13.18/4.13.24 AND 5.0.1; the test suite
  * exercises it); every other throw becomes core's `InternalDefect` problem (500, fixed
  * message, nothing from the cause) and the original goes to `report` (IDEA §4.3).
+ *
+ * hono 5 note: hono 4 only calls onError for `Error` throws (a non-Error value is re-thrown
+ * OUT of app.fetch, so this handler never runs); hono 5 wraps a non-Error value in a plain
+ * `Error` (`message` = the thrown string or "", `cause` = the original) and calls onError
+ * with the wrapper. Whenever a response is produced, the client sees the same fixed
+ * `InternalDefect` 500 on both majors — but for a non-Error throw hono 4 produces no response
+ * at all (the throw escapes `app.fetch()`), while hono 5 answers the 500; on v5 `report`
+ * receives hono's wrapper instead of the raw value. The wrapper carries no distinguishing
+ * marker (verified in hono 4.13.18 and 5.0.1
+ * compose.js, 2026-12-12), so unwrapping it would also misfire on user-thrown
+ * `new Error(msg, { cause })` — left as-is, documented in docs/decisions/2026-12-12-hono-5.md.
  */
 export function onErrorHandler(opts?: OnErrorOptions): ErrorHandler {
   return (thrown, c) => {

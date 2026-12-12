@@ -69,7 +69,7 @@ Status was probed on 7.0.2, 7.1.0-beta and 7.1.1-rc. What to do today, per quirk
 
 ## Supply-chain policy
 
-- CI enforces pnpm's `minimumReleaseAge`; a dependency published within the window fails `pnpm install --frozen-lockfile` even when it installs locally. Pin vendor devDeps to an exact version older than the window and drop any `minimumReleaseAgeExclude` workaround (it is not honored by CI's check). See `hono@4.13.18` in `packages/hono`.
+- CI enforces pnpm's `minimumReleaseAge`; a dependency published within the window fails `pnpm install --frozen-lockfile` even when it installs locally. Pin vendor devDeps to an exact version older than the window and drop any `minimumReleaseAgeExclude` workaround (it is not honored by CI's check). See the exact `hono` devDependency pin in `packages/hono` (#118 moved it to 4.13.24; the repo sets no `minimumReleaseAge`, so pnpm's built-in window applies).
 - Peers that a package imports at runtime (better-auth, @opentelemetry/api, hono) must appear in that package's `.size-limit.json` entry as `ignore` — the report's adapter budget is "≤ 2 kB excluding peers".
 
 ## Report-vs-reality errata (verified against vendored sources)

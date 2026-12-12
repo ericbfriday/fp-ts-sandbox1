@@ -5,7 +5,9 @@
 # package -> publint --strict + attw --profile esm-only on each tarball). `pnpm run ci` runs the
 # same gates locally (typecheck on TS 7 only; the peer-floor matrix is CI-only).
 # The runtime-matrix job (#119) additionally runs the dist smokes under Bun and Deno; it is
-# non-blocking (continue-on-error) until stable.
+# non-blocking (continue-on-error) until stable. A separate non-blocking job tracks hono 5
+# (pending decision, docs/decisions/2026-12-12-hono-5.md) — a range-widening peer-floor row
+# would violate the one-lower-bound-per-range gate.
 # Publishing is intentionally absent: never publish to npm from CI without Eric.
 name: CI
 
@@ -111,6 +113,30 @@ jobs:
       - run: pnpm add -D --filter "@friday-friday/${{ matrix.pkg }}" ${{ matrix.floor }}
       - run: pnpm run check
       - run: pnpm exec vitest run "packages/${{ matrix.pkg }}"
+
+  # hono 5 support is PENDING ERIC'S DECISION (docs/decisions/2026-12-12-hono-5.md). This job is
+  # deliberately separate from `peer-floor` and NOT a matrix row: the peer-floor matrix tests the
+  # range's LOWER bound (hono 4.10.0, docs/decisions/2026-11-19-peer-floors.md), and tooling/gates
+  # fails a peer range with `||` — so hono 5 cannot join the floor without Eric widening the range
+  # and revisiting that gate rule. Until then this job keeps the hono 5 evidence green (or visible
+  # when it breaks) without blocking CI; it runs the full suite for the hono package plus the
+  # typecheck. 5.0.1 was the newest stable 5.x when the job was added: re-pin deliberately (an
+  # exact pin younger than pnpm's built-in 24 h minimum-release-age window fails `pnpm add`).
+  hono-5:
+    name: hono 5 (non-blocking)
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm add -D --filter "@friday-friday/hono" hono@5.0.1
+      - run: pnpm run check
+      - run: pnpm exec vitest run packages/hono
 
   test:
     name: test

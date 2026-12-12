@@ -83,6 +83,10 @@ respondApp.get("/users/:id", (c) => {
   return respond(c, r, { NotFound: 404, Forbidden: 403 } as const)
 })
 respondApp.get("/teapot", (c) => respond(c, err(Teapot({})), { NotFound: 404, Forbidden: 403, Teapot: 418 } as const))
+// A void route: Ok(undefined) means "200, empty body" — hono 5 made c.json(undefined) throw
+// (TypeError), so respond must send the measured hono-4 response explicitly on BOTH majors.
+const voidApp = new Hono()
+voidApp.get("/done", (c) => respond(c, ok(undefined), {}))
 // A widened E at runtime (cast, or an Err from code the map never saw): the tag isn't in the map.
 respondApp.get("/unmapped", (c) =>
   // oxlint-disable-next-line no-unsafe-type-assertion -- deliberately lies about E: the runtime safety net is under test
@@ -138,6 +142,17 @@ describe("respond", () => {
     expect(res.status).toBe(200)
     expect(res.headers.get("content-type")).toMatch(/^application\/json/)
     expect(await res.json()).toEqual({ id: "1", name: "ada" })
+  })
+
+  // hono 5's c.json(undefined) throws TypeError (migration guide: hono.dev/docs/guides/migrating-to-v5;
+  // report §5.2 trap 4) — the success must stay "200, empty body" on BOTH majors, byte-identical to
+  // hono 4's c.json(undefined, 200) (measured 2026-12-12: status 200, content-type application/json,
+  // 0-byte body, no other headers).
+  it("Ok(undefined) -> 200 with an empty application/json body on both hono majors (#118)", async () => {
+    const res = await voidApp.request("/done")
+    expect(res.status).toBe(200)
+    expect(res.headers.get("content-type")).toBe("application/json")
+    expect(await res.text()).toBe("")
   })
 
   it("Err -> literal status from the StatusMap, application/problem+json, core's problem body", async () => {

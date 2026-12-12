@@ -3,10 +3,14 @@
  */
 import { err, type Forbidden, NotFound, ok, taggedError } from "@friday-friday/core"
 import { respond, sv } from "@friday-friday/hono"
+import type { Context, TypedResponse } from "hono"
 import { Hono } from "hono"
 import { hc } from "hono/client"
 import { describe, expectTypeOf, it } from "vitest"
 import { z } from "zod"
+
+/** Declared, never assigned: only the respond() call TYPE is under test here (#118). */
+declare const fakeContext: Context
 
 const Teapot = taggedError("Teapot")<{}>()
 
@@ -51,6 +55,22 @@ describe("respond status-literal inference", () => {
       expectTypeOf(problem.tag).toEqualTypeOf<string>()
       expectTypeOf(problem.status).toEqualTypeOf<number>()
     }
+  })
+
+  it("Ok(undefined) call: the Ok arm stays TypedResponse<undefined, 200, 'json'> (#118)", () => {
+    // The realistic void route: Result<void, AppError> with its status map. hono 5 makes
+    // c.json(undefined) throw, so respond sends c.body(null, 200, ...) — the Ok arm's type must
+    // not drift. Extract pulls exactly the literal-200 json arm (the Err arm never matches it).
+    // Note: a toEqualTypeOf on the whole call union is not usable here — the Err arm's
+    // M[E["_tag"]] resolves to `unknown` in every direct respond() call (pre-existing on TS
+    // 7.0.2, independent of this change), and hono's TypedResponse phantom is an index
+    // signature, which trips expect-type's brand probe (DEVELOPER.md's annotated-const family).
+    const voidResult: { ok: true; value: undefined } | { ok: false; error: AppError } = ok(undefined)
+    const call = respond(fakeContext, voidResult, { NotFound: 404, Forbidden: 403, Teapot: 418 } as const)
+    expectTypeOf<Extract<typeof call, TypedResponse<undefined, 200, "json">>>().toEqualTypeOf<
+      Response & TypedResponse<undefined, 200, "json">
+    >()
+    expectTypeOf(call).not.toBeNever()
   })
 })
 

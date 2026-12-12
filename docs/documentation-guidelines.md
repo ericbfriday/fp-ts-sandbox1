@@ -123,8 +123,9 @@ adapter). Vendors-in-tests-are-devDeps is a repo fact, not a README topic.>
 
 | peer | range | floor tested by CI |
 <copied verbatim from package.json + the peer-floor matrix row (decision
-2026-11-19-peer-floors.md). Untested arms of a range get an honest note — e.g. hono
-5.0.0-rc behavior is not covered by testing.>
+2026-11-19-peer-floors.md). What the tests actually run gets an honest note — e.g. hono
+5.x is verified by a non-blocking CI job but stays outside the peer range until the
+maintainer widens it (#118).>
 
 ## Errors
 
@@ -191,7 +192,7 @@ pnpm add @friday-friday/hono hono @friday-friday/core @friday-friday/schema
 
 | peer | range | floor tested by CI |
 |---|---|---|
-| hono | `^4.10` | 4.10.0 (peer-floor matrix; devDep pin 4.13.18) |
+| hono | `^4.10` | 4.10.0 (peer-floor matrix; devDep pin 4.13.24) |
 | `@friday-friday/core` / `@friday-friday/schema` | `workspace:^` | workspace |
 
 ## Errors
@@ -204,8 +205,9 @@ pnpm add @friday-friday/hono hono @friday-friday/core @friday-friday/schema
 
 ## API
 
-- `respond(c, r, statuses)` — Ok to `c.json(v, 200)`, each Err tag to its literal status as
-  a problem body; an unmapped tag at runtime is a 500 `InternalDefect`.
+- `respond(c, r, statuses)` — Ok to `c.json(v, 200)` (`Ok(undefined)`: a 200 with an empty
+  body, on both hono 4 and 5), each Err tag to its literal status as a problem body; an unmapped
+  tag at runtime is a 500 `InternalDefect`.
 - `problem(e, status)` — the RFC 9457 body for a tagged error.
 - `sv(target, schema)` — Standard Schema validation; failures answer 422 `ValidationFailure`.
 - `onErrorHandler({ report })` — HTTPException passes through (status AND headers); every
@@ -289,8 +291,8 @@ absorbed, RFC/ADR/issue citations). Keep that style; extend it down to exports:
   chain".
 - Tone of the existing module headers — dense, evidence-citing, no marketing — is the house
   voice. Keep it.
-- The `U` marker applies (principle 8): e.g. any claim about hono 5.0.0-rc behavior stays
-  marked until tested.
+- The `U` marker applies (principle 8): e.g. "hono 5 under Bun / Deno / workerd" stays
+  marked until run (docs/decisions/2026-12-12-hono-5.md).
 
 ## 8. Error-union tag tables
 
@@ -349,8 +351,9 @@ Now (PR checklist, mirrors CONTRIBUTING's review axes):
 Single-sourcing rules exist because drift is already in the tree — found while writing this
 guidance:
 
-- `packages/hono/src/index.ts:29` still documents `^4.10 || ^5.0.0-0`; the peer-floors
-  decision (#109/#113) narrowed `package.json` to `^4.10` and banned `||` ranges.
+- ~~`packages/hono/src/index.ts` still documented `^4.10 || ^5.0.0-0`~~ while the peer-floors
+  decision (#109/#113) had narrowed `package.json` to `^4.10` and banned `||` ranges. Fixed
+  2026-12-12 (#118); kept here as the example that motivated the rule.
 - `llms.txt`'s Status line ("Phase 5 remainder: effect bridge, codemods…") lags the actual
   state (README/AGENTS.md: phase 5 code scope complete).
 
