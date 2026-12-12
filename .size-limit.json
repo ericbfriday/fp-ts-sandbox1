@@ -199,5 +199,13 @@
       "@friday-friday/core",
       "@friday-friday/schema"
     ]
+  },
+  {
+    "name": "@friday-friday/eslint-plugin",
+    "path": "tooling/eslint-plugin/dist/index.js",
+    "import": "*",
+    "limit": "6 kB",
+    "gzip": true,
+    "ignore": ["eslint", "typescript-eslint"]
   }
 ]

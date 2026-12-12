@@ -131,7 +131,16 @@ describe("source-condition smoke (ADR-0002 gate, #63)", () => {
 describe("size budgets (ADR-0004 gate)", () => {
   // oxlint-disable-next-line no-unsafe-type-assertion -- .size-limit.json is size-limit's documented array shape
   const entries = readJson(".size-limit.json") as ReadonlyArray<SizeEntry>
-  const outputs = packages.flatMap((p) =>
+  // The shipped tooling is publish-ready with a dist, so it is budgeted like a package. Its budget
+  // is what catches a bundled dependency: the eslint plugin must import `typescript` for types
+  // only, and one value import made its dist grow from 10 kB to 7.9 MB unnoticed (#123).
+  const budgeted = packages.concat(
+    shippedTooling.map((dir) => {
+      // oxlint-disable-next-line no-unsafe-type-assertion -- package.json is the shape npm defines
+      return { dir, manifest: readJson(`${dir}/package.json`) as Manifest }
+    })
+  )
+  const outputs = budgeted.flatMap((p) =>
     Object.values(p.manifest.exports ?? {}).flatMap(distTargets).map((t) => [`${p.dir}/${t.slice(2)}`, p] as const)
   )
 

@@ -39,8 +39,9 @@ import appears once, at first use, and later blocks reuse earlier declarations
 
 Not published. The plugin lives at `tooling/eslint-plugin`, is consumed as a workspace
 package, and publishing waits on the maintainer's explicit go-ahead (AGENTS.md). Today
-`pnpm run lint` applies it to `packages/*/src` and `examples/*/src`; `pnpm run pack:check`
-keeps its packed manifest publish-clean without ever publishing. Peer ranges: the
+`pnpm run lint` applies it to `packages/*/src` and `examples/*/src`; `pnpm run size`
+budgets its `dist` at 6 kB (measured 2.5 kB), and `pnpm run pack:check` keeps its packed
+manifest publish-clean without ever publishing. Peer ranges: the
 Compatibility table below.
 
 ## Configure
