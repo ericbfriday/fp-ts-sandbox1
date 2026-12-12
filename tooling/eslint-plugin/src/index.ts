@@ -463,4 +463,11 @@ const plugin: ESLint.Plugin = {
   rules
 }
 
+/**
+ * The ESLint plugin: `meta` (`@friday-friday/eslint-plugin`) and its four rules —
+ * `must-use-result`, `no-try-around-redirect`, `no-instanceof-tagged-error`,
+ * `no-inferred-required-error-props` (ADR-0003). Every rule is `recommended: false`: there is no
+ * preset, so enable them by name (`"@friday-friday/must-use-result": "error"`). The type-aware
+ * rules need typescript-eslint's parser with type information; the README shows the config.
+ */
 export default plugin

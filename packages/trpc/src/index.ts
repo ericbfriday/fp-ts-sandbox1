@@ -58,6 +58,14 @@ import { type AnyTRPCMiddlewareFunction, TRPCError } from "@trpc/server"
  */
 type TRPCErrorCode = TRPCError["code"]
 
+/**
+ * The one tag this adapter owns: the failure {@link fromTRPC} returns when a call fails without
+ * a `data.friday_friday` wire error to rebuild — the defect envelope (`InternalDefect`, which is
+ * never part of `E`) or any other error (a dropped connection, an HTTP-level failure) — carrying
+ * tRPC's `code` when the error has one, and its `message`. It is the default error type of
+ * `fromTRPC<T, E>` (`AsyncResult<T, E | TRPCTransportError>`), so a client-side error union that
+ * names nothing else ends with it.
+ */
 export const TRPCTransportError: ErrorFactory<
   "TRPCTransportError",
   { readonly code?: string; readonly message: string }
@@ -175,11 +183,21 @@ export interface NextOkOut {
   data: unknown
 }
 
+/**
+ * The other branch of {@link NextOut}: the call resolved as an error marker, carrying the
+ * `TRPCError` thrown downstream — for a Result-returning handler, the one thrown for its `Err`.
+ * `resultMiddleware` returns it untouched.
+ */
 export interface NextErrOut {
   ok: false
   error: TRPCError
 }
 
+/**
+ * What `resultMiddleware` reads from `next()` and returns: the call's output — an `Ok` unwrapped
+ * to its value, or an error marker — in tRPC's own `ok`/`marker` shape. It types the middleware's
+ * signature; user code does not need to name it.
+ */
 export type NextOut = NextOkOut | NextErrOut
 
 /**
