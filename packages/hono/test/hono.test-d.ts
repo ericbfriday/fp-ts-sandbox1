@@ -84,6 +84,17 @@ describe("sv inference", () => {
     expectTypeOf(app).not.toBeNever()
   })
 
+  it("the 422 sv answers with is in the route's types, so a client narrows on it", async () => {
+    const client = hc<typeof itemsApp>("http://localhost")
+    const res = await client.items.$post({ json: { name: "ab" } })
+    expectTypeOf(res.status).toEqualTypeOf<201 | 422>()
+    if (res.status === 422) {
+      const problem = await res.json()
+      expectTypeOf(problem.tag).toEqualTypeOf<string>()
+      expectTypeOf(problem.status).toEqualTypeOf<number>()
+    }
+  })
+
   it("itemsApp client input is the schema input, output the handler json", async () => {
     const client = hc<typeof itemsApp>("http://localhost")
     expectTypeOf(client.items).not.toBeNever()

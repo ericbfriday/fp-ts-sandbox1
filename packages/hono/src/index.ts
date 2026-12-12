@@ -88,7 +88,7 @@ export function problem(e: TaggedError<string>, status: number): Problem {
  * body.
  * KNOWN LIMIT (hono types, both majors, pre-existing #118): for a route whose ONLY response is
  * `TypedResponse<_, 200, "json">` with `T = undefined` or `E = never`, hono's `hc` degrades the
- * client's `res.status` to the wide `ContentfulStatusCode` union instead of the literal 200
+ * client's `res.status` to hono's full `StatusCode` union instead of the literal 200
  * (verified on 4.13.18 and 5.0.1, 2026-12-12; a `c.body` route with the same wire response DOES
  * infer 200). Multi-tag routes (real `T`, real `E`) keep the literal union — see hono.test-d.ts.
  */
@@ -114,7 +114,9 @@ export function respond<T, E extends TaggedError<string>, const M extends Status
 /**
  * sv return type carries hono's in/out middleware metadata (the @hono/zod-validator
  * pattern) so handler inference keeps working - a bare MiddlewareHandler would make
- * valid() keys never.
+ * valid() keys never. The fourth parameter is the failure response, as for hono's own
+ * `validator`: without it the 422 that sv sends is not in the route's types, and an
+ * `hc<typeof app>` client cannot narrow on it.
  */
 export type SvMiddleware<Target extends keyof ValidationTargets, Out> = MiddlewareHandler<
   Env,
@@ -122,13 +124,15 @@ export type SvMiddleware<Target extends keyof ValidationTargets, Out> = Middlewa
   {
     in: { [K in Target]: ValidationTargets[Target] }
     out: { [K in Target]: Out }
-  }
+  },
+  TypedResponse<Problem, 422, "json">
 >
 
 /**
  * sv(target, schema) validates a target with Standard Schema via schema's `parseAsync`; failures
- * answer with a 422 `ValidationFailure` problem instead of hono's default plain-text 400. Passing
- * values return the parsed output so c.req.valid(target) works. A throwing vendor rejects with
+ * answer with a 422 `ValidationFailure` problem instead of hono's default plain-text 400, and that
+ * 422 is part of the route's types: an `hc<typeof app>` client's status for a validated route is the
+ * handler's statuses plus 422. Passing values return the parsed output so c.req.valid(target) works. A throwing vendor rejects with
  * `Panic` and reaches `onErrorHandler` as a defect.
  */
 export function sv<Target extends keyof ValidationTargets, Schema extends StandardSchemaV1>(

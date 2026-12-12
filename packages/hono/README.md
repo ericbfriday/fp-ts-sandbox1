@@ -93,7 +93,9 @@ items.post(
 - `sv(target, schema)` — Standard Schema validation middleware (built on hono's `validator`; no
   hono version ships `sValidator`). Passing values return the parsed output, so `c.req.valid(target)`
   keeps its type. Failures answer 422 `ValidationFailure` with issues exactly `{ message, path }` —
-  vendor extras (`input`, …) are dropped. A vendor `validate` that throws is a defect and reaches
+  vendor extras (`input`, …) are dropped — and that 422 is in the route's types, as it is for
+  hono's own `validator`: an `hc<typeof app>` client's status for a validated route is the
+  handler's statuses plus 422. A vendor `validate` that throws is a defect and reaches
   `onErrorHandler` when one is registered (as above); otherwise hono's default error handler
   answers.
 - `onErrorHandler({ report? })` — an `HTTPException` (checked structurally, so duplicate hono
