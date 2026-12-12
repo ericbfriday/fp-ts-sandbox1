@@ -161,7 +161,7 @@ Exit criteria (from report §9): size budgets green, TS 6/7/7.1 matrix green, `e
 
 ### Docs rollout (guidance: `docs/documentation-guidelines.md`; status of 2026-12-12)
 
-- **P0 — READMEs: done.** Every `packages/*` package, `tooling/eslint-plugin`, `examples/next-app`, and — contributor-facing — `tooling/gates` and `tooling/codemods`. Core's (436 lines), tRPC's (195 lines) and the eslint plugin's (292 lines) are the documented exceptions to the ~150-line budget (`docs/documentation-guidelines.md` §4).
+- **P0 — READMEs: done.** Every `packages/*` package, `tooling/eslint-plugin`, `examples/next-app`, and — contributor-facing — `tooling/gates`, `tooling/codemods` and `tooling/type-budget`. Core's (436 lines), tRPC's (195 lines) and the eslint plugin's (292 lines) are the documented exceptions to the ~150-line budget (`docs/documentation-guidelines.md` §4).
 - **P1 — TSDoc: done.** A doc comment on every export of every `packages/*` and `tooling/*` workspace (190 exports in 20 files), `@example` on the flagship exports.
 - **Gates.** `pnpm test` typechecks every fenced `ts` block of the covered READMEs and every TSDoc `@example` against the workspace (`docs:check` is the authoring CLI), and fails on an export without a doc comment (`docs:coverage` is the authoring CLI).
 - **P2 — open.** Per-package agent notes (#125); `llms.txt` is still hand-maintained.

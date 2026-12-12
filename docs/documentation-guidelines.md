@@ -80,7 +80,7 @@ keep it growing; it is open differentiation territory.
 | Tier | Artifact | Where | Audience | Status |
 |---|---|---|---|---|
 | 0 | API reference source | TSDoc in `packages/*/src` | humans (hover + future generated site), agents | complete 2026-12-12 — a doc comment on every export of every workspace (190 in 20 files; gated), `@example` on the flagship exports |
-| 1 | Per-package README | `packages/*/README.md`, `tooling/eslint-plugin/README.md` | humans (GitHub, npm at publish) | complete 2026-12-12 — all 14 packages, plus `examples/next-app` and contributor READMEs for `tooling/gates` and `tooling/codemods` |
+| 1 | Per-package README | `packages/*/README.md`, `tooling/eslint-plugin/README.md` | humans (GitHub, npm at publish) | complete 2026-12-12 — all 14 packages, plus `examples/next-app` and contributor READMEs for `tooling/gates`, `tooling/codemods` and `tooling/type-budget` |
 | 2 | Suite landing | root `README.md` | humans | exists as a workspace map with a documentation map; the onboarding arc (§9) is publish-time |
 | 3 | Recipes | `docs/recipes/` | humans | exists (`orpc.md`); the pattern for framework-pairing content |
 | 4 | Terminology | `GLOSSARY.md` | humans + agents | exists; authoritative |
@@ -102,7 +102,8 @@ The README is a business card plus one tutorial — zod (~200 lines), Remeda (83
 every template section), `packages/trpc/README.md` (195 lines — two channels, a tag table
 and an outcome table) and `tooling/eslint-plugin/README.md` (292 lines — one section per
 rule, each with its flagged and clean pairs). The eleven other package READMEs run 82–158
-lines. `tooling/gates` and `tooling/codemods` are contributor manuals, not held to it.
+lines. `tooling/gates`, `tooling/codemods` and `tooling/type-budget` are contributor manuals,
+not held to it.
 
 ### Template
 

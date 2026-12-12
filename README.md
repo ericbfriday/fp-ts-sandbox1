@@ -36,7 +36,7 @@ Functional-light TypeScript suite: a plain-object `Result` core with thin, frame
 - `docs/decisions/` — dated amendment notes (e.g. /async signal handling)
 - `docs/agents/` — issue-tracker, triage-label and domain-doc conventions
 - `docs/documentation-guidelines.md` — how we document the suite (READMEs, TSDoc, examples, agent surface)
-- `packages/*/README.md` — one README per package (business card plus one tutorial); `tooling/gates/README.md`, `tooling/codemods/README.md`, `tooling/eslint-plugin/README.md`
+- `packages/*/README.md` — one README per package (business card plus one tutorial); `tooling/gates/README.md`, `tooling/codemods/README.md`, `tooling/type-budget/README.md`, `tooling/eslint-plugin/README.md`
 - `docs/` research reports — authoritative source material (Design Report wins conflicts)
 
 ## Scripts
