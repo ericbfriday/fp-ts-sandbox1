@@ -12,7 +12,11 @@ export interface Profile {
 }
 
 const store = new Map<string, Profile>([
-  ["u_1", { id: "u_1", displayName: "Ada Lovelace", bio: "First programmer." }]
+  ["u_1", { id: "u_1", displayName: "Ada Lovelace", bio: "First programmer." }],
+  // A second profile so the duplicate-name Conflict in saveProfile can actually fire (the
+  // feature test saves u_2's display name for u_1). It changes nothing else: every page and
+  // route reads u_1, and a save whose name differs from u_2's still succeeds.
+  ["u_2", { id: "u_2", displayName: "Charles Babbage", bio: "Designed the Analytical Engine." }]
 ])
 
 export function getProfile(id: string): AsyncResult<Profile, NotFound> {

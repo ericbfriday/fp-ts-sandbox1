@@ -2,6 +2,7 @@
  * Issue #9 exit criteria, proven on the wire:
  * - invalid FormData -> ValidationFailure FIELD errors as data (returned, not thrown)
  * - missing session -> Err in the action state (Forbidden)
+ * - duplicate display name -> Err in the action state (Conflict{field: "displayName"})
  * - valid save -> `redirect()` sentinel THROWN out of action() (survives the try/catch)
  * - route handler -> 200 json on Ok, 404 problem+json on Err (toResponse)
  *
@@ -74,6 +75,21 @@ describe("action: session guard (exit criterion)", () => {
     } finally {
       // Later tests (the redirect proof, the route handler) need the one live session back.
       signIn("u_1")
+    }
+  })
+})
+
+describe("action: store Conflict (exit criterion)", () => {
+  it("duplicate display name -> Err(Conflict{field}) in the state, never a throw", async () => {
+    // u_2's display name, upper-cased: saveProfile compares lower-cased names of OTHER profiles,
+    // so this is the failing call, not the handling of a hand-built Conflict.
+    const state = await updateProfile({ ok: null }, formData({ displayName: "CHARLES BABBAGE" }))
+    expect(state.ok).toBe(false) // never vacuous: the assertions below only run on an Err
+    if (state.ok === false) {
+      expect(Conflict.is(state.error)).toBe(true) // structural guard, never instanceof
+      if (Conflict.is(state.error)) expect(state.error.field).toBe("displayName")
+      // The state the UI reads: form-errors.ts's form-level sentence for Conflict.
+      expect(formErrorsOf(state).form).toBe("That display name is already taken.")
     }
   })
 })

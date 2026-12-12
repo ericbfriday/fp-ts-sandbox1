@@ -58,11 +58,14 @@ Then open `http://localhost:3000/profile` and try the failure path:
 - `GET /api/profile?id=ghost` answers 404 `application/problem+json` with `"tag": "NotFound"`;
   `?id=u_1` answers 200 JSON.
 
-Neither the session guard's `Forbidden` nor the store's `Conflict` fires in the demo UI (the
-fixture store has one user and one session). The tests cover both to different depths:
-`pnpm exec vitest run examples/next-app` (from the repo root) drives the action through a
-missing session to an `Err(Forbidden)` state, and exercises the handling of `Forbidden` and
-`Conflict` — the rendered message, narrowing by tag — without firing the store's `Conflict`.
+The session guard's `Forbidden` cannot fire in the demo UI (the one session is always live). The
+store's `Conflict` cannot fire in the default flow either — until you type the second profile's
+display name: the fixture store holds a second profile (`u_2`, "Charles Babbage") next to `u_1`,
+and a display name taken by ANOTHER profile (compared case-insensitively) is the conflict. The
+tests drive both failing calls: `pnpm exec vitest run examples/next-app` (from the repo root)
+answers a missing session with an `Err(Forbidden)` state and a duplicate display name with an
+`Err(Conflict)` state, asserting the `field: "displayName"` prop, narrowing via `Conflict.is`,
+and the sentence the form renders.
 
 ## How it uses the suite
 
