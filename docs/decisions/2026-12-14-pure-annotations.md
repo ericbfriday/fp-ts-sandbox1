@@ -36,13 +36,38 @@ Each form below was written as its own TypeScript file and built with tsdown, wi
 Rolldown, Rollup and esbuild document the same limit in their own words: the annotation applies
 directly before a call or a `new` expression. Only Rolldown was run.
 
+The table is the short form. A second pass built 230 forms the same way, to write the gate's check
+from what the build says instead of from the table. In one rule: a call or a `new` expression has
+to start right after the annotation — through any number of parentheses, with type arguments
+(`make<T>()`, `new Widget<T>()`), with the dots of a member chain on later lines, with comments in
+between — and, a template tag apart, whatever follows that call is not read: `make() + 1`, `f().x`
+and `(make()) as T` are accepted. Reported: a sequence (`(0, make())`, and `(make(), 0)` as well),
+a template tag (`tag` followed by a template literal, and a call that tags one), a dynamic
+`import(…)`, every operator or statement in front of the call (`void`, `await`, `typeof`,
+`delete`, `yield`, `return`, `if (…)`), and an array or object literal that is not called.
+
 ## What changed
 
-The eight are gone. The 22 before `dual(...)` and `taggedError(...)` calls stay: those are calls,
-and they are what lets an unused dual combinator or error factory be dropped. RFC-0001 §4 has an
-errata block. CONTRIBUTING says where the comment belongs, and a gate test (`tooling/gates`) holds
-the tree to the table above: it fails `pnpm test` on any annotation under `packages/*/src` that
-the build would report.
+The eight are gone. The 22 before `dual(...)` and `taggedError(...)` calls stay, and they do work.
+Bundled as this repo builds, once per consumer export, the package with them gives 1,621 bytes to
+a consumer of `ok`, 4,009 to one of `mapErr`, 358 to one of `NotFound` and 4,968 to one of
+`mapAsync`; with every annotation stripped from the built files the same bundles are 2,039, 4,440,
+571 and 5,370 bytes, because seven unused factory calls stay behind as bare statements
+(`resultQueryOptions`, whose module carries none, is 960 bytes either way; Rolldown 1.3.2,
+2026-12-14). RFC-0001 §4 has an errata block. CONTRIBUTING says where the comment belongs, and a
+gate test (`tooling/gates`) reads the code after every annotation under `packages/*/src`: `pnpm
+test` fails unless a call or a `new` expression starts there. On the sources before this change
+— 30 annotations and two mentions of the comment in prose — it reports the eight and nothing
+else.
+
+It agrees with the build on 221 of the 230 forms. The nine it does not are pinned by a test of
+their own. A string, template literal, number or regex literal as the callee, and a function
+expression written without its parentheses, are accepted by the build and reported by the gate.
+`((make()) as T, 0)`, a sequence whose comma hides behind a cast, is the reverse. So is an
+annotation that follows a regex literal with an apostrophe in it: `stripComments` reads the
+apostrophe as the start of a string and blanks what follows, so the gate does not see the
+annotation. One such regex is in the tree today (`packages/db/src/index.ts`), above no
+annotation.
 
 ## For Eric to decide
 

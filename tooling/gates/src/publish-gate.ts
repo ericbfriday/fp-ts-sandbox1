@@ -106,8 +106,13 @@ const isDeclaration = (file: string): boolean => /\.d\.(?:m|c)?ts$/.test(file)
  * `text` with every comment replaced by blanks (newlines kept). Tracks `'`, `"` and template
  * literals — nested `${…}` included — so a `//` or `/*` inside a string stays. For declarations
  * only: a `.d.ts` has no regex literal, the one construct a scanner cannot tell from division.
+ *
+ * With `strings`, what is inside those literals is blanked as well — the quotes and a template's
+ * `${` and `}` stay, and so does every newline — for a scan that must not read a quoted comment
+ * opener or annotation as code. The regex-literal limit then blanks code: an apostrophe inside a
+ * regex reads as the start of a string, and everything to the next `'` goes blank.
  */
-export const stripComments = (text: string): string => {
+export const stripComments = (text: string, strings = false): string => {
   let out = ""
   let state: "code" | "single" | "double" | "template" | "line" | "block" = "code"
   // Per template-literal nesting level, the number of `{` opened inside its `${…}` and not yet closed.
@@ -129,17 +134,18 @@ export const stripComments = (text: string): string => {
         i += 1
       }
     } else if (state === "single" || state === "double") {
-      out += c
+      const closing = (state === "single" && c === "'") || (state === "double" && c === "\"")
+      out += strings && !closing && c !== "\n" ? " " : c
       if (c === "\\") {
-        out += next
+        out += strings && next !== "\n" ? " " : next
         i += 2
       } else {
-        if ((state === "single" && c === "'") || (state === "double" && c === "\"")) state = "code"
+        if (closing) state = "code"
         i += 1
       }
     } else if (state === "template") {
       if (c === "\\") {
-        out += c + next
+        out += (strings ? " " : c) + (strings && next !== "\n" ? " " : next)
         i += 2
       } else if (c === "`") {
         out += c
@@ -151,7 +157,7 @@ export const stripComments = (text: string): string => {
         state = "code"
         i += 2
       } else {
-        out += c
+        out += strings && c !== "\n" ? " " : c
         i += 1
       }
     } else if (c === "/" && next === "/") {

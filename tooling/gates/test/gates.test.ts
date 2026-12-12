@@ -52,6 +52,143 @@ const distTargets = (entry: string | Record<string, string>): ReadonlyArray<stri
 
 const packages = workspaces("packages")
 
+/**
+ * A pure annotation (PURE below) marks the call after it. Before anything else it marks nothing, and
+ * the build reports it as INVALID_ANNOTATION. The annotation is a comment itself, so each one is
+ * swapped for a same-length stand-in before comments and string contents go blank: a stand-in that
+ * survives sits in code position, and a call or a `new` expression has to start right after it
+ * (isCallStart). What the build accepts was measured with tsdown, each form built on its own
+ * (2026-12-14, 230 forms); the samples in the tests below are from that measurement. It differs
+ * from the build on nine, and the last test of the block pins each kind: a string, template
+ * literal, number or regex literal as the callee (`"x".trim()`, `` `x`.repeat(2) ``,
+ * `1.5.toFixed()`, `/x/.test(s)`) and a function expression written without its parentheses
+ * (`function f() {}()`) are accepted by the build and reported here; `((make()) as T, 0)`, a
+ * sequence whose comma hides behind a cast, is the reverse. One limit comes with stripComments: an
+ * apostrophe inside a regex literal reads as the start of a string, and what follows it is
+ * blanked, so an annotation after such a regex is not seen at all.
+ */
+const PURE = "/*#__PURE__*/"
+const PURE_STAND_IN = "__PURE__ANN__" // as long as PURE, so positions carry over unchanged
+const IDENT = /^[#A-Za-z_$][\w$]*/ // a `#` only after a dot: a private name, `this.#x()`
+/** Words that may be followed by a parenthesized expression but never call one: operators and statements. */
+const KEYWORDS =
+  /^(?:await|case|catch|class|delete|do|else|for|function|if|import|return|switch|throw|typeof|void|while|with|yield)$/
+/** The first index at or after `at` that is not whitespace; comments are blank by then. */
+const blanks = (text: string, at: number): number => {
+  while (at < text.length && /\s/.test(text.charAt(at))) at += 1
+  return at
+}
+/** Index just past the identifier at `at`, else -1. */
+const pastIdent = (text: string, at: number): number => {
+  const name = IDENT.exec(text.slice(at))?.[0]
+  return name === undefined ? -1 : at + name.length
+}
+/** Index just past the group that the bracket at `at` opens — `(`…`)`, `[`…`]`, `{`…`}` — else -1. */
+const pastBrackets = (text: string, at: number): number => {
+  const open = text.charAt(at)
+  const close = open === "(" ? ")" : open === "[" ? "]" : open === "{" ? "}" : ""
+  if (close === "") return -1
+  let depth = 1
+  for (let i = at + 1; i < text.length; i++) {
+    if (text.charAt(i) === open) depth += 1
+    else if (text.charAt(i) === close && --depth === 0) return i + 1
+  }
+  return -1
+}
+/** Index just past the type arguments at the `<` on `at`, else -1: an `=>` in them does not close them. */
+const pastTypeArgs = (text: string, at: number): number => {
+  let depth = 0
+  for (let i = at; i < text.length; i++) {
+    const c = text.charAt(i)
+    if (c === "<") depth += 1
+    else if (text.startsWith("=>", i)) i += 1
+    else if (c === ">") {
+      if (--depth === 0) return i + 1
+    } else if (c === "(" || c === "[" || c === "{") {
+      const past = pastBrackets(text, i)
+      if (past < 0) return -1
+      i = past - 1
+    }
+  }
+  return -1
+}
+/**
+ * Index just past the first part of a callee that starts at `text.charAt(at)`, else -1: an identifier
+ * (`fn`, `this`), a parenthesized expression or an array literal, or the `(` of a call to a function
+ * named `async`. `async` otherwise opens an arrow, and a KEYWORDS word is never a callee.
+ */
+const pastPrimary = (text: string, at: number): number => {
+  if (text.charAt(at) === "(" || text.charAt(at) === "[") return pastBrackets(text, at)
+  const end = pastIdent(text, at)
+  const name = text.slice(at, end)
+  if (end < 0 || KEYWORDS.test(name)) return -1
+  if (name !== "async") return end
+  const typed = blanks(text, end)
+  const open = blanks(text, text.charAt(typed) === "<" ? pastTypeArgs(text, typed) : typed)
+  if (text.charAt(open) !== "(") return -1
+  return /^\s*(:|=>)/.test(text.slice(pastBrackets(text, open))) ? -1 : open
+}
+/**
+ * Index just past the callee that starts at `text.charAt(at)`, else -1: what a call needs before its
+ * `(`, as in `fn`, `ns?.fn<T>`, `this["k"]!`, `(fn)`.
+ */
+const pastCallee = (text: string, at: number): number => {
+  let i = pastPrimary(text, at)
+  while (i >= 0) {
+    const j = blanks(text, i)
+    const dot = text.charAt(j) === "." ? 1 : text.startsWith("?.", j) ? 2 : 0
+    const k = blanks(text, j + dot)
+    if (dot > 0 && text.charAt(k) !== "(") {
+      // `?.(` is not a member access: it is the call.
+      i = text.charAt(k) === "[" ?
+        pastBrackets(text, k)
+        : text.charAt(k) === "<" ?
+        pastTypeArgs(text, k)
+        : pastIdent(text, k)
+    } else if (text.charAt(j) === "[") i = pastBrackets(text, j)
+    else if (text.charAt(j) === "!") i = j + 1
+    else if (text.charAt(j) === "<") i = pastTypeArgs(text, j)
+    else return i
+  }
+  return -1
+}
+/**
+ * Whether a call or a `new` expression starts at `text.charAt(at)`, which is what the build attaches an
+ * annotation to. Parentheses are read through: `(make())` is the call, `(0, make())` is not one —
+ * `inParens` is what tells a sequence from a list of declarators — and `(…)()` is a call to what they
+ * hold. After a call nothing is read but a template literal that tags it, which the build reports.
+ */
+const isCallStart = (text: string, at: number, inParens = false): boolean => {
+  const i = blanks(text, at)
+  const isNew = text.startsWith("new", i) && !/[\w$]/.test(text.charAt(i + 3))
+  const callee = pastCallee(text, isNew ? blanks(text, i + 3) : i)
+  if (callee < 0) return false
+  let open = blanks(text, callee)
+  if (!isNew && text.startsWith("?.", open)) open = blanks(text, open + 2)
+  const called = text.charAt(open) === "("
+  // Not called, a parenthesized expression is as good as what it holds; `new Widget` needs no call.
+  if (!called && !isNew) {
+    if (text.charAt(i) !== "(") return false
+    // `((make()), 0)`: inside parentheses, a parenthesized expression that a comma follows is one.
+    return !(inParens && text.charAt(blanks(text, callee)) === ",") && isCallStart(text, i + 1, true)
+  }
+  const after = text.charAt(blanks(text, called ? pastBrackets(text, open) : callee))
+  return after !== "`" && !(inParens && after === ",")
+}
+/** Every pure annotation of `text` that the build would report, as `file:line`. */
+const misplacedPureAnnotations = (file: string, text: string): ReadonlyArray<string> => {
+  const code = stripComments(text.replaceAll(PURE, PURE_STAND_IN), true)
+  const found: Array<string> = []
+  for (const m of code.matchAll(/__PURE__ANN__/g)) {
+    const at = m.index ?? -1
+    if (at < 0) continue
+    if (!isCallStart(code, at + PURE_STAND_IN.length)) {
+      found.push(`${file}:${code.slice(0, at).split("\n").length}`)
+    }
+  }
+  return found
+}
+
 describe("dist smokes (ADR-0002 gate)", () => {
   // next@16.4 ships no `exports` map, so next's smoke stubs `next/*` and imports its dist
   // dynamically (the root's default entry throws by design; react-server runs in a child, #53).
@@ -353,6 +490,121 @@ describe("llms.txt package list (the agent-facing package map)", () => {
       found,
       `no line "- \`${w.manifest.name}\` — " or "- \`${dir}\` — " in llms.txt`
     ).toBe(true)
+  })
+})
+
+describe("pure annotations (build hygiene)", () => {
+  // The annotation marks the call after it. Elsewhere it marks nothing and the build reports it
+  // as INVALID_ANNOTATION on every build: eight such warnings were removed on 2026-12-12.
+  //
+  // The two lists are what tsdown (Rolldown) accepted and reported when each form was built on
+  // its own, measured 2026-12-14. Every other sample in this block was built the same way. Keep
+  // them as they are: the gate is what the build says.
+  const accepted = [
+    `export const a = ${PURE} dual((x) => x)`,
+    `export const b = ${PURE} taggedError(\n  "Forbidden"\n  <{ readonly required?: string }>()\n)`,
+    `const c = ${PURE} new Widget()`,
+    `const d = ${PURE} core.taggedError("Conflict")()`,
+    `const e = ${PURE} fn?.()`,
+    `const f = ${PURE} ns["k"]()`,
+    `const g = ${PURE} (make())`,
+    `const h = ${PURE} (() => {\n  work()\n})()`,
+    `const r: T = ${PURE} make<T>()`,
+    `const s: T = ${PURE} ns\n  .make()`,
+    `const t: T = ${PURE} ns?.["k"]()`,
+    `const u: T = ${PURE} ((make()))`,
+    `const v: T = ${PURE} new Widget`,
+    `const w: T = ${PURE} (0, make)()`,
+    `const x: T = ${PURE} f() + 1`,
+    `const ae: string = ${PURE} [1, 2].join("")`,
+    `const af: T = ${PURE} ns?.\n  make()`,
+    `const ag: unknown = ${PURE} fn?.\n  ()`
+  ]
+  const reported = [
+    `export const i = ${PURE} <T, E>(x: T): T => x`,
+    `export const j = ${PURE} async <T, E>(x: T): T => x`,
+    `export const k = ${PURE} async (): Promise<T> => {\n  throw 1\n}`,
+    `export const l = ${PURE} (\n  results: ReadonlyArray<unknown>\n) => results`,
+    `export const n = ${PURE} (\n  (fn) => fn\n)`,
+    `${PURE}\nfunction o() {}`,
+    `const p: unknown = ${PURE} globalThis.createElement`,
+    `const y: T = ${PURE} (0, make())`,
+    `const z: T = ${PURE} void make()`,
+    `const aa: T = ${PURE} tag\`x\``,
+    `const ab: T = ${PURE} make()\`x\``,
+    `const ac: T = ${PURE} (make(), 0)`,
+    `const ad: T = ${PURE} await make()`,
+    `const ah: T = ${PURE} ((make()), 0)`
+  ]
+  // The build accepts these and the gate reports them: a literal as the callee (an array literal
+  // is read, these are not), and a function expression without its parentheses.
+  const buildAccepts = [
+    `const a: string = ${PURE} "x".trim()`,
+    `const b: string = ${PURE} \`x\`.repeat(2)`,
+    `const c: string = ${PURE} 1.5.toFixed()`,
+    `const d: boolean = ${PURE} /x/.test("x")`,
+    `const e: T = ${PURE} function f() {\n  return 1\n}()`
+  ]
+  // The build reports these and the gate accepts them: a sequence whose comma hides behind a cast,
+  // and — the stripComments limit — an annotation after a regex literal with an apostrophe in it.
+  const buildReports = [
+    `const a: T = ${PURE} ((make()) as T, 0)`,
+    `const re = /Can't reach server/\nexport const b: T = ${PURE} async () => 1`
+  ]
+
+  it("the stand-in is as long as the annotation, so positions carry over", () => {
+    expect(PURE_STAND_IN.length).toBe(PURE.length)
+  })
+
+  it("accepts the shapes the build accepts", () => {
+    for (const text of accepted) expect(misplacedPureAnnotations("a.ts", text), text).toEqual([])
+    // `async` opens an arrow unless what follows its parameter list is neither `=>` nor a return type.
+    expect(misplacedPureAnnotations("a.ts", `declare const async: (x: T) => T\nconst a = ${PURE} async(1)`)).toEqual(
+      []
+    )
+  })
+
+  it("reports the shapes the build reports, as file:line", () => {
+    for (const text of reported) expect(misplacedPureAnnotations("a.ts", text), text).toEqual(["a.ts:1"])
+    // What `toQueryFn` carried: the annotation on its second line.
+    expect(misplacedPureAnnotations("a.ts", `export const m: T =\n  ${PURE}\n  ((fn) => fn) as T`)).toEqual([
+      "a.ts:2"
+    ])
+  })
+
+  it("pins where it is known to differ from the build; move a line only with a new measurement", () => {
+    for (const text of buildAccepts) expect(misplacedPureAnnotations("a.ts", text), text).toEqual(["a.ts:1"])
+    for (const text of buildReports) expect(misplacedPureAnnotations("a.ts", text), text).toEqual([])
+  })
+
+  it("an annotation quoted in prose or in a string is not code", () => {
+    const quoted = [
+      "// `/*#__PURE__*/` keeps each factory out of bundles that don't use it",
+      `const a = "/*#__PURE__*/"`,
+      `const b = "spelled /*#__PURE__*/ in the middle"`,
+      "const c = `a ${x} /*#__PURE__*/ b`"
+    ]
+    for (const text of quoted) expect(misplacedPureAnnotations("a.ts", text), text).toEqual([])
+  })
+  it("reads through strings: what is inside them is blanked before the scan", () => {
+    // Parentheses inside strings: the first would end an invoked expression early, the second hide its end.
+    const text = "declare const f: (x: string) => string\n" +
+      "const list = [\n" +
+      "  f(\"x)\"),\n" +
+      `  ${PURE} (fn) => fn,\n` +
+      `  ${PURE} (() => ")}" )(),\n` +
+      `  ${PURE} (() => ")}" ),\n` +
+      "]\n"
+    expect(misplacedPureAnnotations("a.ts", text)).toEqual(["a.ts:4", "a.ts:6"])
+  })
+
+  it("every annotation under packages/*/src is one the build accepts", () => {
+    const misplaced = packages.flatMap((p) =>
+      sourceFiles(join(p.dir, "src")).flatMap((file) =>
+        misplacedPureAnnotations(`${p.dir}/src/${file}`, readFileSync(join(root, p.dir, "src", file), "utf8"))
+      )
+    )
+    expect(misplaced, "each one is ignored by the bundler and reported on every build").toEqual([])
   })
 })
 

@@ -40,7 +40,9 @@ has a `test/smoke.mjs` that imports every dist export entry; every built export 
 peer ranges have no `||` and a CI `peer-floor` row at their lower bound; the root scripts and the CI
 workflow run each gate in the documented order; every tooling directory is either shipped
 (`shippedTooling`) or listed in `notShipped` with a reason; the AGENTS.md package map names every
-package and public subpath; and `llms.txt` lists every workspace.
+package and public subpath; `llms.txt` lists every workspace; and every pure annotation
+(`/*#__PURE__*/`) under `packages/*/src` sits directly before a call or a `new` expression, where a
+bundler can use it — anywhere else it marks nothing and the build reports `INVALID_ANNOTATION`.
 
 A failure here is the point: you added a package or subpath and skipped a step of
 [Adding a package](#adding-a-package) below. The assertion message names the missing wiring.

@@ -75,6 +75,16 @@ describe("stripComments (declarations)", () => {
     expect(squash(stripped)).toBe("type T = `a//b${\"//x\"}${`inner ${U} /* text */`}c\n` \n")
   })
 
+  it("with `strings`, blanks what is inside string and template literals as well", () => {
+    const text = "const s = \"a/*b*/c\" + 'd//e' + `f${\"g\"}h\\n\nj`\n"
+    const stripped = stripComments(text, true)
+    keepsLength(text, stripped)
+    // The quotes, the `${` and `}`, the backslash escape's two characters and both newlines are counted:
+    // what goes blank is the literal text only.
+    expect(stripped).toBe("const s = \"       \" + '    ' + ` ${\" \"}   \n `\n")
+    expect(stripComments(text)).toBe(text)
+  })
+
   it("leaves type-only imports and re-exports", () => {
     const text = "import type { A } from \"types-only\"\nexport type * from \"type-star\"\n"
     expect(stripComments(text)).toBe(text)
