@@ -4,6 +4,8 @@
  * Multi-step bodies annotate the generator's return type (`Generator<Err<E>, T, unknown>`) —
  * TS 7.0.2 widens Y to `unknown` when a body yields generators with differently-typed `T`
  * without it. Single-source bodies infer without annotation (see the second test).
+ * Re-checked 2026-12-12 (#115): still present on 7.1.1-rc — multi-step gen AND genAsync bodies
+ * widen Y to unknown without the annotation (probed on 7.0.2, 7.1.0-beta, 7.1.1-rc).
  */
 import { type AsyncResult, type Err, err, NotFound, ok, type Result } from "@friday-friday/core"
 import { $, gen, genAsync } from "@friday-friday/core/gen"

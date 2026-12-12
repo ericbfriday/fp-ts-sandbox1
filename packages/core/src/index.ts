@@ -434,6 +434,9 @@ export const fromNullable: {
  * tuple inference for literals (a plain `const R extends ReadonlyArray<...>` mangles element
  * unions — TS infers only the `Err` branch per element), while a generic `ReadonlyArray` overload
  * handles array inputs (tuple params reject `Array<T>`: "no match at position 0").
+ * Re-checked 2026-12-12 (#115): the const-param mangling no longer reproduces with literal
+ * arrays on 7.0.2, 7.1.0-beta or 7.1.1-rc (the original [never, never] came from narrowed
+ * inputs, see fda81cd); the overloads stay until the 7.1 stable re-check.
  */
 export interface All {
   <R extends readonly [] | readonly [Result<unknown, unknown>, ...Array<Result<unknown, unknown>>]>(
@@ -450,6 +453,8 @@ export interface All {
  * handles array inputs (tuple params reject `Array<T>`: "no match at position 0"). The
  * implementation is a concrete-typed function cast to `All` — a generic body cannot satisfy the
  * generic signature directly (unknown is not assignable to T), same trick as `dual`'s `any`.
+ * Re-checked 2026-12-12 (#115): const-param mangling not reproducible on 7.0.2/7.1.0-beta/7.1.1-rc
+ * (original observation was narrowed inputs, see fda81cd); overloads kept for the 7.1 stable re-check.
  */
 export const all: All = /*#__PURE__*/ (
   results: ReadonlyArray<Result<unknown, unknown>>

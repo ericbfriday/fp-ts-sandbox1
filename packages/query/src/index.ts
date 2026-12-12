@@ -35,6 +35,10 @@ export interface ToQueryFn {
 // The concrete implementation cannot satisfy the conditional-return signature generically
 // (TS 7.1-beta rejects `Promise<T extends undefined ? null : T>` against `Promise<T>` where
 // 7.0/6.0 accepted it) — same idiom as `All`'s documented assertion.
+// Re-checked 2026-12-12 (#115): 7.1.1-rc no longer reports 7.1.0-beta's TS2719 "textually
+// identical conditionals from different declarations are unrelated"; a generic implementation
+// still cannot satisfy the conditional return ((T & {}) | null vs the distributed conditional).
+// The concrete impl and the shared QueryFnReturn alias stay until the 7.1 stable re-check.
 export const toQueryFn: ToQueryFn =
   // oxlint-disable-next-line no-unsafe-type-assertion -- deliberate concrete-impl idiom
   /*#__PURE__*/ ((fn: (signal: AbortSignal) => Promise<Result<unknown, unknown>>) =>
