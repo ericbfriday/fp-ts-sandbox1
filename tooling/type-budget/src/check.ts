@@ -7,8 +7,9 @@
  * on every fixture pair named in budget.json's `fixtures` map: fixture/<name>-stress.ts minus
  * fixture/<name>-baseline.ts is what the stress call sites add on top of loading the same adapter
  * and vendor types (core, hono `hc` over a `respond` route set, tRPC routers). Exits 1 when a fixture passes its ceiling recorded for this
- * TypeScript major.minor, when no ceiling is recorded for it or for the running version, or when
- * any fixture has a type error.
+ * TypeScript major.minor, when a fixture's stress program adds no instantiations over its baseline
+ * (the pair is not measuring its call sites), when no ceiling is recorded for it or for the running
+ * version, when any fixture has a type error, or when a tsc run prints no `Instantiations:` line.
  */
 /* oxlint-disable no-console -- CLI tool: stdout/stderr are the interface */
 import { spawnSync } from "node:child_process"
@@ -102,6 +103,15 @@ for (const [name, config] of Object.entries(budget.fixtures)) {
   const change = `${delta >= cost.measured ? "+" : ""}${(((delta - cost.measured) / cost.measured) * 100).toFixed(1)}%`
   const summary = `${delta} instantiations (stress ${stress} - baseline ${baseline}), ${change} vs ${cost.measured}`
     + ` recorded on ${entry.tsc}; ceiling ${cost.ceiling}`
+  if (delta <= 0) {
+    failures.push([
+      `type-budget: FAIL on TypeScript ${version}: ${name} ${summary}.`,
+      "The pair is not measuring its call sites: the stress program adds no instantiations over its baseline.",
+      `Check the \`files\` of tooling/type-budget/fixture/${config.stress} and tooling/type-budget/fixture/${config.baseline}:`
+      + ` the stress config must name ${name}-stress.ts and the baseline config ${name}-baseline.ts.`
+    ])
+    continue
+  }
   if (delta > cost.ceiling) {
     failures.push([
       `type-budget: FAIL on TypeScript ${version}: ${name} ${summary}.`,

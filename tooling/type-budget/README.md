@@ -28,7 +28,7 @@ type-budget: ok on TypeScript 7.0.2: trpc 20853 instantiations (stress 27485 - b
 ```
 
 The budgeted number is `stress − baseline`; exit 0 when no fixture passes its ceiling — landing
-exactly on it passes.
+exactly on it passes — and no pair measures nothing (delta ≤ 0 FAILs: "What a failure looks like").
 
 CI runs it per TypeScript version in the `typecheck` job's matrix — 6.0, 7.0 and 7.1-beta
 (`../../.github/workflows/ci.yml`): after the frozen install (TS 7.0), each non-default row swaps
@@ -64,7 +64,7 @@ Recorded measurements and ceilings, copied from `budget.json` exactly (`measured
 
 ## What a failure looks like
 
-`src/check.ts` has five typed failure branches; the four observable ones follow, all exit 1 on
+`src/check.ts` has six typed failure branches; the five observable ones follow, all exit 1 on
 stderr, captured by driving the real `check.ts` with a scratch `--budget` file (only the budget
 path shown is a stand-in — the real one reads `tooling/type-budget/budget.json`), all pinned by
 `test/check.test.ts`. A missing or malformed `--budget` file also exits 1 — an unhandled Node
@@ -79,6 +79,16 @@ type-budget: FAIL on TypeScript 7.0.2: hono 165246 instantiations (stress 175107
 The fixture's call sites in tooling/type-budget/fixture/hono-stress.ts now cost more than the ceiling in tooling/type-budget/budget.json.
 Find the signature that regressed (tsc -p tooling/type-budget/fixture/tsconfig.hono.json --generateTrace <dir>).
 If the extra cost is intended, re-measure and update `measured` and `ceiling` with a justification in the PR body (ADR-0004).
+```
+
+Measuring nothing — the stress program adds no instantiations over its baseline, so the delta
+cannot price the call sites. Captured with a scratch budget pointing `core`'s `stress` at the
+baseline's own config (an emptied stress file FAILs the same way, with a negative delta):
+
+```text
+type-budget: FAIL on TypeScript 7.0.2: core 0 instantiations (stress 4272 - baseline 4272), -100.0% vs 1 recorded on test; ceiling 1000000.
+The pair is not measuring its call sites: the stress program adds no instantiations over its baseline.
+Check the `files` of tooling/type-budget/fixture/tsconfig.baseline.json and tooling/type-budget/fixture/tsconfig.baseline.json: the stress config must name core-stress.ts and the baseline config core-baseline.ts.
 ```
 
 A type error inside a fixture — tsc's exit code is the signal; tsc's full output (the error plus
@@ -105,7 +115,7 @@ type-budget: no ceilings recorded for TypeScript 7.0 (running 7.0.2) in tooling/
 Measure every fixture with this script's output on 7.0.2 and add a "7.0" entry: per fixture, measured, and ceiling = measured + 20%.
 ```
 
-The fifth branch guards tsc exiting 0 without an `Instantiations:` line
+The sixth branch guards tsc exiting 0 without an `Instantiations:` line
 (`type-budget: no "Instantiations:" line in tsc output for <project>`); every tsc run for this
 README printed the line, even for an empty program, so it has not been observed live.
 
@@ -138,7 +148,10 @@ drifts: "pnpm run check runs the type-instantiation budget" (the `check` script 
 "TypeScript %s has a recorded instantiation ceiling" (a CI matrix version with no budget entry);
 "TypeScript %s records at least one fixture ceiling" (a version entry with an empty `fixtures`
 object); "TypeScript %s fixture %s ceiling is within measured × 1.2" (a ceiling below measured or
-above the cap). A fixture missing from one version's entry is caught by `check.ts` at run time.
+above the cap); "type-budget fixture %s: each named tsconfig's own files names the pair's file"
+(step 2's `files` drift — a config that stops naming its pair's file would measure nothing). A
+fixture missing from one version's entry, or a pair that measures nothing, is caught by `check.ts`
+at run time — the latter FAILs (delta ≤ 0).
 
 ## The root-pin rule
 

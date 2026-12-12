@@ -93,6 +93,30 @@ describe("type-budget check", () => {
     expect(r.stdout).toMatch(/^type-budget: ok on TypeScript \S+: core \d+ instantiations/m)
   })
 
+  // A pair whose stress config compiles nothing over its baseline (its `files` no longer naming
+  // the stress file, say) measures delta <= 0 and would pass any ceiling, so it must fail as
+  // "not measuring its call sites" instead of printing ok.
+  it("fails when a fixture's stress program adds no instantiations over its baseline", () => {
+    const r = run(
+      { core: { stress: core.baseline, baseline: core.baseline }, hono },
+      {
+        [installed]: {
+          tsc: "test",
+          fixtures: { core: { measured: 1, ceiling: 1_000_000 }, hono: { measured: 1, ceiling: 1_000_000 } }
+        }
+      }
+    )
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(
+      /^type-budget: FAIL on TypeScript \S+: core 0 instantiations \(stress \d+ - baseline \d+\)/
+    )
+    expect(r.stderr).toContain("The pair is not measuring its call sites")
+    expect(r.stderr).toContain("tooling/type-budget/fixture/tsconfig.baseline.json")
+    expect(r.stderr).toContain("the stress config must name core-stress.ts")
+    // The fixture that still measures its call sites reports ok in the same run.
+    expect(r.stdout).toMatch(/^type-budget: ok on TypeScript \S+: hono \d+ instantiations/m)
+  })
+
   it("fails when a fixture has no ceiling recorded for the installed TypeScript", () => {
     const r = run(
       { core, hono },

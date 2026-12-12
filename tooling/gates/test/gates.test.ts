@@ -10,7 +10,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { sourceFiles } from "../src/files.ts"
-import { notShipped, repository, shippedTooling, stripSource } from "../src/publish-gate.ts"
+import { notShipped, repository, shippedTooling, stripComments, stripSource } from "../src/publish-gate.ts"
 import { excluded as runtimeSmokeExcluded } from "../src/runtime-smoke.ts"
 import { excluded as sourceSmokeExcluded } from "../src/source-smoke.ts"
 
@@ -180,6 +180,7 @@ describe("typecheck (ADR-0004 gate)", () => {
   const matrix = [...workflow.matchAll(/\{ name: "(\d+\.\d+)[^"]*", spec: /g)].map((m) => m[1] ?? "")
   // oxlint-disable-next-line no-unsafe-type-assertion -- budget.json is the check script's own file
   const budget = readJson("tooling/type-budget/budget.json") as {
+    readonly fixtures: Readonly<Record<string, { readonly stress: string; readonly baseline: string }>>
     readonly versions: Record<
       string,
       { readonly fixtures: Record<string, { readonly measured: number; readonly ceiling: number }> }
@@ -207,6 +208,27 @@ describe("typecheck (ADR-0004 gate)", () => {
     expect(c.ceiling).toBeGreaterThanOrEqual(c.measured)
     expect(c.ceiling).toBeLessThanOrEqual(Math.floor(c.measured * 1.2))
   })
+
+  // #117: a pair whose stress tsconfig no longer names the pair's stress file compiles nothing
+  // over its baseline, so check.ts' delta <= 0 branch fails the run; this pins the configs
+  // themselves: for every fixture in budget.json, each named tsconfig exists under
+  // tooling/type-budget/fixture/ and its OWN `files` (extends is not followed) names exactly this
+  // pair's fixture file.
+  const pairFiles = (name: string, config: { readonly stress: string; readonly baseline: string }): void => {
+    for (const [role, file] of [["stress", `${name}-stress.ts`], ["baseline", `${name}-baseline.ts`]] as const) {
+      const path = join(root, "tooling/type-budget/fixture", config[role])
+      expect(existsSync(path), `${config[role]} exists under tooling/type-budget/fixture/`).toBe(true)
+      // The fixture tsconfigs carry // comments, so strip them before JSON.parse.
+      // oxlint-disable-next-line no-unsafe-type-assertion -- tsconfig.json shape
+      const parsed = JSON.parse(stripComments(readFileSync(path, "utf8"))) as { files?: ReadonlyArray<string> }
+      expect(parsed.files, `${config[role]}'s own files (extends not followed)`).toEqual([file])
+    }
+  }
+
+  it.each(Object.entries(budget.fixtures))(
+    "type-budget fixture %s: each named tsconfig's own files names the pair's file",
+    pairFiles
+  )
 
   // #117: the fixtures resolve hono/@trpc/server/zod through the root's node_modules, so the root
   // devDependency must stay the exact string each adapter package pins - a drift would measure a
