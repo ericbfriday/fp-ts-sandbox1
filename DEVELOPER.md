@@ -23,7 +23,7 @@ packages/core    @friday-friday/core — sync surface + /async + /gen + /wire su
 packages/schema  @friday-friday/schema — Standard Schema → Result
 packages/next    @friday-friday/next — Next.js adapter (react-server/default/client conditions)
 packages/...     Phase 2+: query, better-auth, http, otel, hono, trpc, tanstack-start, effect, db, env
-tooling/eslint-plugin  @friday-friday/eslint-plugin — the three type-aware rules (ADR-0003)
+tooling/eslint-plugin  @friday-friday/eslint-plugin — the four custom rules (ADR-0003; `no-try-around-redirect` is scope-based, the rest type-aware)
 examples/next-app      live proof of the Next.js adapter (issue #9)
 docs/            plan (living), spec (RFC-0001), adr/, decisions/, agents/, research
 ```

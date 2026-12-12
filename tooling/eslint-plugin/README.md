@@ -1,10 +1,11 @@
 # @friday-friday/eslint-plugin
 
-Two type-aware ESLint rules and one scope-aware rule that make the suite's discipline
+Three type-aware ESLint rules and one scope-aware rule that make the suite's discipline
 mechanical: TypeScript does not force a `Result` to be consumed, a `try` can silently
-swallow a Next.js redirect, and `instanceof` cannot recognize a tagged error across module
-copies — this plugin flags all three (`must-use-result`, `no-try-around-redirect`,
-`no-instanceof-tagged-error`, ADR-0003). Enforced repo-wide by `pnpm run lint`;
+swallow a Next.js redirect, `instanceof` cannot recognize a tagged error across module
+copies, and a fixed tag's factory can be built without the props its vocabulary requires —
+this plugin flags all four (`must-use-result`, `no-try-around-redirect`,
+`no-instanceof-tagged-error`, `no-inferred-required-error-props`, ADR-0003). Enforced repo-wide by `pnpm run lint`;
 publish-ready, not on npm.
 
 ## Try it
@@ -66,17 +67,19 @@ export default [
     rules: {
       "@friday-friday/must-use-result": "error",
       "@friday-friday/no-try-around-redirect": "error",
-      "@friday-friday/no-instanceof-tagged-error": "error"
+      "@friday-friday/no-instanceof-tagged-error": "error",
+      "@friday-friday/no-inferred-required-error-props": "error"
     }
   }
 ]
 ```
 
-- Two of the rules — `must-use-result`, `no-instanceof-tagged-error` — read types through
-  `parserServices`, and without a program they silently report nothing (`services()` in
-  `src/index.ts` returns `undefined`), which is why `parserOptions` must not be dropped.
-  `no-try-around-redirect` needs only the import and the scope and reports with no program
-  at all (`test/no-program.test.ts` pins all three behaviors).
+- Three of the rules — `must-use-result`, `no-instanceof-tagged-error`,
+  `no-inferred-required-error-props` — read types through `parserServices`, and without a
+  program they silently report nothing (`services()` in `src/index.ts` returns `undefined`),
+  which is why `parserOptions` must not be dropped. `no-try-around-redirect` needs only the
+  import and the scope and reports with no program at all (`test/no-program.test.ts` pins
+  all four behaviors).
 - The TypeScript the linter loads is not your build's TypeScript: typescript-eslint 8.72
   needs the classic compiler API (`typescript >=4.8.4 <6.1.0`; TS 7 has none — ADR-0003
   POC). This repo pins `typescript ~6.0.3` in the plugin's devDependencies, so lint runs
@@ -203,6 +206,42 @@ Error` is valid, and so is `e instanceof Panic` as far as this rule goes; the re
 still bans `instanceof Panic` — recognise a defect with `isPanic`, because a second copy of
 core fails `instanceof` (DEVELOPER.md boundary rules, ADR-0006).
 
+### `no-inferred-required-error-props`
+
+> Flags a `taggedError(<tag>)()` built with no props type when the factory's props still
+> require one — TypeScript cannot reject that call.
+
+```ts
+import { taggedError } from "@friday-friday/core"
+
+const Invalid = taggedError("ValidationFailure")() // flagged — the build call itself
+```
+
+```ts
+const Validation = taggedError("ValidationFailure")<{
+  issues: ReadonlyArray<{ message: string; path: ReadonlyArray<string | number> }>
+}>()
+
+Validation({ issues: [{ message: "required", path: ["name"] }] })
+```
+
+```text
+This factory was built with no props type, and the inferred props still require issues (ADR-0005). Write the props type explicitly: taggedError("<tag>")<{ ... }>().
+```
+
+Why a rule when the types already fail: core's fixed-tag overload swaps an omitted or empty
+props type for the tag's required props (RFC-0001 §2, #123), so the factory built above
+rejects `{}` — but only one call later, as `Property 'issues' is missing`. This rule puts
+the diagnosis on the build, with the remedy. Both the tag and the required prop come from
+the checker — no hand list. A union tag that includes `ValidationFailure` counts too, and
+aliased or namespace imports of `taggedError` are recognized. Not flagged: a fixed tag
+without required props (`taggedError("Unauthenticated")()`), an app tag
+(`taggedError("PaymentDeclined")()`), an explicit props type, a bare `taggedError(tag)` that
+is not a factory yet, and a same-named import from another module. Limits: it sees only
+imports of core's builder (a re-aliased `const te = taggedError` is invisible), treats any
+explicit type argument as the fix — including `<any>` — and cannot see a fixed tag passed
+through a generic wrapper (docs/decisions/2026-12-12-required-props-fixed-tags.md).
+
 ## Compatibility
 
 | what                          | value                                                                      | source                   |
@@ -218,7 +257,7 @@ core fails `instanceof` (DEVELOPER.md boundary rules, ADR-0006).
 - Type-awareness costs lint time: every matched file goes through `projectService` and a
   TypeScript program (the plugin's own RuleTester allows 30 s for the first cold program).
   Keep `files` narrow, as the repo config does.
-- Three rules, nothing else. Oxlint (type-aware, ADR-0003) owns every other check and runs
+- Four rules, nothing else. Oxlint (type-aware, ADR-0003) owns every other check and runs
   alongside; directives differ per tool — `// eslint-disable-next-line
   @friday-friday/must-use-result -- reason` for these, `// oxlint-disable-next-line …` for
   Oxlint's, each tool errors on the other's ids (AGENTS.md), and an unused disable is an
@@ -226,7 +265,8 @@ core fails `instanceof` (DEVELOPER.md boundary rules, ADR-0006).
 - Limits: `must-use-result` nudges consumption, it is not a totality proof;
   `no-try-around-redirect` models exiting statements, not calls that might throw, so a
   catch whose earlier statement might throw is assumed safe; `no-instanceof-tagged-error`
-  bans the broken guard but does not force you to handle a tag you match with `.is()`.
+  bans the broken guard but does not force you to handle a tag you match with `.is()`;
+  `no-inferred-required-error-props` reads only imports of core's `taggedError`.
 - Each rule is `recommended: false` — no presets, wired explicitly.
 
 ## Traps absorbed
@@ -234,11 +274,13 @@ core fails `instanceof` (DEVELOPER.md boundary rules, ADR-0006).
 - TypeScript silent on a discarded `Result` → `must-use-result` (DEVELOPER.md philosophy 8, ADR-0003 Notes).
 - Next.js sentinels are control flow; triage rethrows them first → `no-try-around-redirect` (DEVELOPER.md philosophy 5, report §5.1).
 - `instanceof` on tagged errors fails across duplicate module copies → `no-instanceof-tagged-error` (DEVELOPER.md philosophy 2, RFC-0001 §2).
+- A fixed tag's factory compiles without the props its vocabulary requires → `no-inferred-required-error-props` (ADR-0005, #123).
 
 ## Further
 
 GLOSSARY.md (Result, tagged error, sentinel, defect) · docs/adr/0003-linter-strategy.md ·
 DEVELOPER.md ("Lint directives") · docs/spec/rfc-0001-core.md §2 (the fixed vocabulary) ·
+docs/decisions/2026-12-12-required-props-fixed-tags.md (the fourth rule) ·
 `packages/next` (`orNotFound`/`nextRethrow`) · `test/rules.test.ts` (the flagged/clean
 pairs above are its RuleTester cases) and `test/no-program.test.ts` (the no-`parserOptions`
 behavior) · AGENTS.md ("Never publish to npm without Eric's explicit say-so").
