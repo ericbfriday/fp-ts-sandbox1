@@ -25,7 +25,8 @@ import { describe, expect, it } from "vitest"
 /* oxlint-disable no-unsafe-type-assertion -- wire probes: Next error shapes are structurally accessed in tests */
 
 import { GET } from "../src/app/api/profile/route"
-import { Forbidden, updateProfile } from "../src/app/profile/actions"
+import { Forbidden } from "../src/app/profile/action-contract"
+import { updateProfile } from "../src/app/profile/actions"
 import { formErrorsOf } from "../src/app/profile/form-errors"
 import { getProfile } from "../src/lib/profiles"
 import { signIn, signOut, Unauthenticated } from "../src/lib/session"

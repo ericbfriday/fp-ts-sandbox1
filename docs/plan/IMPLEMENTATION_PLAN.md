@@ -72,7 +72,7 @@ Everything consciously postponed or accepted, with where it lives. Nothing else 
 
 ### Found while documenting (2026-12-12) — recorded, not changed
 
-Each was observed against the real code while the READMEs and TSDoc were written. None has an issue yet; none changes library behavior. The four rows struck through were closed the same day by tests, one commit each.
+Each was observed against the real code while the READMEs and TSDoc were written. None has an issue yet; none changes library behavior. The five rows struck through were closed the same day by tests, one commit each.
 
 | Finding | Where it shows | Suggested next step |
 |---|---|---|
@@ -92,6 +92,8 @@ Each was observed against the real code while the READMEs and TSDoc were written
 | ~~Design Report §5.4 asks the query README to "document augmenting `Register { defaultError: AppError }`" and flags it "not re-verified this pass"; the README answered "neither used nor verified here (U)" and no test touched it~~ RESOLVED 2026-12-12 — checked against TanStack's TypeScript guide and against its types at 5.62.0 (the peer floor) and 5.107.1; the README documents the augmentation, and a type test pins that it reaches a hand-written `useQuery`/`useMutation` and does not reach `resultQueryOptions` | `packages/query/test/react-query.test-d.ts` | done |
 | TS 7.1.0-beta instantiation counts move by under 1% between runs (tRPC 20969–21126, the range `budget.json`'s comment records) | `tooling/type-budget/budget.json` | Nothing: only ceilings are enforced. Re-measure at 7.1 stable |
 | The env module doc's T3 Env interop recipe was a block no gate compiles (`ignore`-fenced, because `@t3-oss/env-core` is not a dependency), and it named a `validation` option that `createEnv` does not have: at runtime the key is ignored, so the recipe did nothing. Corrected on 2026-12-12 against T3 Env's docs, its shipped source and a probe (0.13.11): the hooks are `createFinalSchema` and `onValidationError`, and by default T3 Env logs every raw vendor issue, which can echo a value, then throws `Error("Invalid environment variables")`. The corrected block is still compiled by nothing | `packages/env/src/index.ts` (module doc), `packages/env/README.md` | Add `@t3-oss/env-core` as a dev-only fixture of `packages/env` (an exact pin past the release-age window, like the vendor fixtures) and make the recipe a tested, gate-checked snippet — a dependency decision for Eric |
+| ~~In a browser, every submit of the example's form answered 500, under `next start` and under `next dev`: `src/app/profile/actions.ts` is a `"use server"` file and also exported the `Forbidden` tagged-error factory and the `ProfileInput` schema, and Next refuses to load such a module ("A "use server" file can only export async functions, found object") when the action is first invoked. `next build` and every test stayed green, because the tests call the action in-process~~ RESOLVED 2026-12-12 — the two values moved to `action-contract.ts`, and `test/server-actions.test.ts` loads each `"use server"` file of the app and asserts every export is an async function (it fails on the old file, naming both); the README's flow was then driven in a browser against `next start` and against `next dev` | `examples/next-app/test/server-actions.test.ts` | done |
+| Seen in the same browser run: a rejected submit loses what was typed. React resets a form's uncontrolled fields to their defaults when an action completes without throwing — "Returning a validation error instead of throwing also triggers this reset" (React's `<form>` reference) — so the error state arrives as data but the field goes back to "Ada Lovelace". The README had marked this unverified and guessed the other way. Also seen: `/profile` is prerendered at build time, so it shows the fixture's original values after a save (only `/profile/saved` is rendered per request), and the app ships no icon (one 404 for `/favicon.ico` in the console on every page) | `examples/next-app/src/app/profile/profile-form.tsx`, `page.tsx`; no `icon` file under `src/app` | UX calls for the example, none affecting a library: return the submitted values in the error state and pass them as `defaultValue`s (React's documented remedy); mark `/profile` dynamic if it should show the saved profile; add an `app/icon.svg` |
 
 ### Marked `U` on 2026-12-12 — verify before removing the mark
 
@@ -99,7 +101,6 @@ Each was observed against the real code while the READMEs and TSDoc were written
 - TypeScript 7.1 stable: not released. Every "7.1" result was probed on 7.1.0-beta (the matrix) and, for the documented quirks, on 7.1.1-rc.
 - #120's driver shapes (Neon serverless, Prisma `meta.target` string, 57P02, P1002, other class-08 codes): need a PostgreSQL server.
 - hono 5 under Bun / Deno / workerd; `hc` against a real hono 5 server over the network.
-- The example's `/profile/saved` page in a browser (built and unit-tested; no dev server was run).
 - Read from vendor source or `dist`, not provoked: better-auth's sign-up 422 collapse (1.7.25); postgres-js `CONNECTION_ENDED` / `CONNECTION_DESTROYED` (4.1.1).
 
 ## Phases

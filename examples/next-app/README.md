@@ -8,7 +8,8 @@ Next.js 16 app, where the failure path is data all the way from the browser to t
 Look for these four behaviors, each visible in a file you can read in one sitting:
 
 1. **ValidationFailure field errors arrive as data.**
-   `src/app/profile/actions.ts` hands `action()` a zod schema; invalid FormData answers
+   `src/app/profile/actions.ts` hands `action()` a zod schema from
+   `src/app/profile/action-contract.ts`; invalid FormData answers
    `Err(ValidationFailure)` instead of throwing. `src/app/profile/form-errors.ts` turns the issues
    into per-field messages with schema's `toFieldErrors` (no hand-rolled flattener), and
    `src/app/profile/profile-form.tsx` renders them from `useActionState`.
@@ -28,33 +29,53 @@ Look for these four behaviors, each visible in a file you can read in one sittin
    server's exact tagged error from it — the round-trip `@friday-friday/http`'s `reconstruct`
    consumes.
 
-Also worth reading: `Forbidden{action?}` (`src/app/profile/actions.ts`) and
+Also worth reading: `Forbidden{action?}` (`src/app/profile/action-contract.ts`) and
 `Unauthenticated{where?}` (`src/lib/session.ts`) extend core's fixed tags with optional props
 only, per ADR-0005 / #91, so core's `is()` guards narrow them soundly. And the defect path: a
 throw that is not a sentinel never reaches the browser — `action()` returns the fixed-text
 `Err(InternalDefect)`, the original goes only to `opts.onDefect`
 (`src/app/profile/actions.ts`), and `form-errors.ts` shows its own wording for it.
 
+And one rule of Next's, learned in the browser: `actions.ts` exports the action and nothing
+else. A `"use server"` file may export async functions only; that is Next's documented rule.
+Next registers every export as a server action, and its runtime check refuses to load the module
+when an export is not a function — when the browser submits, rather than at build time. The
+schema and the `Forbidden` tag sit in `action-contract.ts` for that reason, and
+`test/server-actions.test.ts` loads each such file and checks every export. Until 2026-12-12
+they were exported from `actions.ts`, and every submit of this form answered 500 while the
+build and every test stayed green.
+
 ## Run it
 
 ```sh
 pnpm run build           # every package's dist — the app resolves package dist, not src
 pnpm run build:examples  # next build of the app (CI runs both, in this order)
-cd examples/next-app && pnpm exec next dev   # the app defines no dev script
+cd examples/next-app && pnpm exec next start  # the built app (it defines no start or dev script)
+cd examples/next-app && pnpm exec next dev    # or the development server
 ```
 
-(U: the `next dev` line is the standard route and was not CI-verified; the two build commands
-above it are exactly what CI runs.)
+(Both serving lines were run locally on 2026-12-12 and the flow below was driven in a browser
+against each; CI runs only the two build commands. The app ships no icon, so the browser's
+console shows one 404 for `/favicon.ico`.)
 
-Then open `http://localhost:3000/profile` and try the failure path:
+Then open `http://localhost:3000/profile` and try the failure path (each line below was seen in
+a browser on 2026-12-12, under `next start` and under `next dev`):
 
 - Submit a one-character display name — the message "Display name needs at least 2 characters"
-  appears under the field: the failure was returned, not thrown. (The inputs are uncontrolled,
-  so what you typed should still be there — React's behavior, which no test exercises: U.)
+  appears under the field: the failure was returned, not thrown. What you typed does not stay
+  there: React resets a form's uncontrolled fields to their defaults when an action completes
+  without throwing ("Returning a validation error instead of throwing also triggers this
+  reset", says its `<form>` reference), so the field is back at "Ada Lovelace". No test
+  exercises this.
+- Type the second profile's display name (`charles babbage`, in any letter case) and submit —
+  the form shows "That display name is already taken.": the `Conflict` path, below.
 - Submit a valid change — the `redirect()` sentinel leaves the action and the browser lands on
   `/profile/saved?id=u_1`, which shows the saved profile
   (`src/app/profile/saved/page.tsx`). `test/redirect-targets.test.ts` checks that every literal
-  redirect target in the app resolves to a route.
+  redirect target in the app resolves to a route. `/profile` itself is prerendered at build
+  time, so a later visit shows the fixture's original values; only `/profile/saved` is rendered
+  per request.
+- `/profile/saved?id=ghost`, or with no id, shows Next's 404 page: the `notFound()` sentinel.
 - `GET /api/profile?id=ghost` answers 404 `application/problem+json` with `"tag": "NotFound"`;
   `?id=u_1` answers 200 JSON.
 
@@ -83,10 +104,10 @@ const ProfileInput = z.object({
   bio: z.string().max(280, "Bio must be 280 characters or fewer")
 })
 
-// action() validates INSIDE its triage: invalid FormData -> Err(ValidationFailure) as data
-// (the form state survives); redirect()/notFound() sentinels are rethrown, also when a
-// combinator wrapped them in Panic; any other throw returns the fixed-text
-// Err(InternalDefect), the original only to opts.onDefect.
+// action() validates INSIDE its triage: invalid FormData -> Err(ValidationFailure) as data,
+// the error coming back as form state rather than a throw; redirect()/notFound() sentinels
+// are rethrown, also when a combinator wrapped them in Panic; any other throw returns the
+// fixed-text Err(InternalDefect), the original only to opts.onDefect.
 const updateProfile = action(ProfileInput, async (input): Promise<Result<{ id: string }, never>> => {
   const saved = { id: "u_1", displayName: input.displayName, bio: input.bio } // the store, inlined
   redirect(`/profile/saved?id=${saved.id}`) // the sentinel is THROWN out of the action
