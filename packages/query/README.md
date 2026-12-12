@@ -86,9 +86,14 @@ plain data into TanStack's error slot.
   `mutation.error === E`.
 - The hooks stay TanStack's (`useQuery`, `useSuspenseQuery`): this package builds options, it
   does not wrap components or a provider.
-- Global error typing: TanStack's `Register { defaultError }` augmentation is neither used nor
-  verified here (U); the supported path is the per-query `DataTag` key, which infers `E` from
-  the fetcher.
+- Global error typing: TanStack's own `Register { defaultError: AppError }` augmentation
+  (`AppError` is your app's error type;
+  [Registering a global Error](https://tanstack.com/query/latest/docs/framework/react/typescript#registering-a-global-error))
+  types `error` where no error type is given — a hand-written `useQuery` or `useMutation` then
+  reads the registered type. Checked against that guide and against the types at 5.62.0, the
+  peer floor, and at 5.107.1. It changes nothing here: `resultQueryOptions` types `E`
+  explicitly, so a registration is never consulted and `error` stays the fetcher's `E` (tested
+  with one registered type). The supported path is still the per-query `DataTag` key.
 - The fetch itself: `@friday-friday/http`'s `fetchResult` is the AsyncResult your `queryFn`
   wraps; `@friday-friday/db` maps driver failures into the tags your `E` can name.
 

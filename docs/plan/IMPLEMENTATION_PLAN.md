@@ -72,7 +72,7 @@ Everything consciously postponed or accepted, with where it lives. Nothing else 
 
 ### Found while documenting (2026-12-12) — recorded, not changed
 
-Each was observed against the real code while the READMEs and TSDoc were written. None has an issue yet; none changes library behavior. The three rows struck through were closed the same day by tests, one commit each.
+Each was observed against the real code while the READMEs and TSDoc were written. None has an issue yet; none changes library behavior. The four rows struck through were closed the same day by tests, one commit each.
 
 | Finding | Where it shows | Suggested next step |
 |---|---|---|
@@ -89,6 +89,7 @@ Each was observed against the real code while the READMEs and TSDoc were written
 | ~~The example's store `Conflict` cannot fire (the fixture store has one user), so the duplicate-name branch is exercised only for its handling~~ RESOLVED 2026-12-12 — a second fixture profile makes the branch reachable; a test drives the real action with a colliding name and asserts the returned `Err(Conflict)` state | `examples/next-app/test/feature.test.ts` | done. Still not exercised: the rule's self-exclusion (saving your own current name) |
 | ~~`parseEnv`'s defect lane (README "Errors": only a defect throws, as `Panic`, never an `Err`) was pinned only in schema's `parse`: no test in `packages/env` left the `Ok`/`Err` lanes, so the claim held only because `parseEnv` has no `try`/`catch` of its own~~ RESOLVED 2026-12-12 — pinned in `packages/env/test`: a `validate` that throws (a fixture, and a valibot `transform`) gives a `Panic` whose `cause` is the original; a schema that validates asynchronously (valibot `checkAsync`, a zod async `refine`) gives a `Panic` naming `parseAsync` | `packages/env/test/env.test.ts` | done |
 | zod 4.6.7 does not let a check or transform throw out of `validate`: it catches the throw and re-runs the validation asynchronously, so `parse` reports `Panic("async schema; use parseAsync")` for a schema that is not async, and drops the rejected promise — the transform's own error then surfaces as an unhandled rejection (observed 2026-12-12 in a Vitest probe: "Unhandled Rejection: Error: zod transform exploded"). `parse` touches no thenable it refuses (review of #45), so it attaches no rejection handler | `packages/schema/src/index.ts` (`parse`), so `parseEnv` at import time; not stated in the schema or env README | Decision note first: attach a no-op rejection handler when the thenable is a native `Promise`, so a refusal cannot crash the process later; say in the Panic's text that a vendor may answer a throwing check with a promise. Until then a throwing zod transform reads as "async schema" |
+| ~~Design Report §5.4 asks the query README to "document augmenting `Register { defaultError: AppError }`" and flags it "not re-verified this pass"; the README answered "neither used nor verified here (U)" and no test touched it~~ RESOLVED 2026-12-12 — checked against TanStack's TypeScript guide and against its types at 5.62.0 (the peer floor) and 5.107.1; the README documents the augmentation, and a type test pins that it reaches a hand-written `useQuery`/`useMutation` and does not reach `resultQueryOptions` | `packages/query/test/react-query.test-d.ts` | done |
 | TS 7.1.0-beta instantiation counts move by under 1% between runs (tRPC 20969–21126, the range `budget.json`'s comment records) | `tooling/type-budget/budget.json` | Nothing: only ceilings are enforced. Re-measure at 7.1 stable |
 
 ### Marked `U` on 2026-12-12 — verify before removing the mark
@@ -99,7 +100,7 @@ Each was observed against the real code while the READMEs and TSDoc were written
 - hono 5 under Bun / Deno / workerd; `hc` against a real hono 5 server over the network.
 - The example's `/profile/saved` page in a browser (built and unit-tested; no dev server was run).
 - Read from vendor source or `dist`, not provoked: better-auth's sign-up 422 collapse (1.7.25); postgres-js `CONNECTION_ENDED` / `CONNECTION_DESTROYED` (4.1.1).
-- Not checked against the vendor's docs: the t3-env comparison in `packages/env/README.md`; the `Register { defaultError }` augmentation noted in `packages/query/README.md`.
+- Not checked against the vendor's docs: the t3-env comparison in `packages/env/README.md`.
 
 ## Phases
 
