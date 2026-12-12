@@ -35,6 +35,7 @@ Functional-light TypeScript suite: a plain-object `Result` core with thin, frame
 - `docs/adr/` — architecture decisions (workspaces, tsdown, linter strategy, test/CI stack, fixed vocabulary, core/schema as peers)
 - `docs/decisions/` — dated amendment notes (e.g. /async signal handling)
 - `docs/agents/` — issue-tracker, triage-label and domain-doc conventions
+- `docs/documentation-guidelines.md` — how we document the suite (READMEs, TSDoc, examples, agent surface)
 - `docs/` research reports — authoritative source material (Design Report wins conflicts)
 
 ## Scripts
