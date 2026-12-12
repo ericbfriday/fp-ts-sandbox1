@@ -1,0 +1,145 @@
+# @friday-friday/db
+
+Maps PostgreSQL driver and ORM throws (pg, postgres-js, drizzle-orm, Prisma 6/7) onto tagged
+errors by reading their error shapes structurally — so a duplicate key becomes `Err(Conflict)`
+and a dead database becomes `Err(DbUnavailable)`, without importing any vendor.
+
+## Try it
+
+```ts
+import { type Result } from "@friday-friday/core"
+import { tryAsync } from "@friday-friday/core/async"
+import { mapDbError, type MappedDbError } from "@friday-friday/db"
+
+type User = { readonly id: string; readonly email: string }
+
+// The mappers read error shapes structurally: a plain object with the driver's own props is
+// enough (a real pg DatabaseError looks like this), and no driver package is imported.
+const duplicateEmail = {
+  code: "23505", // SQLSTATE unique_violation
+  constraint: "users_email_key",
+  detail: "Key (email)=(a@example.com) already exists." // row values — never copied to a prop
+}
+
+mapDbError(duplicateEmail) // Conflict { constraint: "users_email_key" } — core's tag (ADR-0005)
+mapDbError({ code: "23502", column: "title" }) // NotNullViolation { column: "title" } — db's own tag
+mapDbError(new TypeError("boom")) // null — not a driver error; the caller's defect lane decides
+
+// Wired into a save path: a recognized throw becomes the typed Err of your Result; an
+// unrecognized one stays a defect (tryAsync's catch returning undefined rethrows a Panic).
+const insert = (email: string): Promise<User> =>
+  email === "a@example.com" ? Promise.reject(duplicateEmail) : Promise.resolve({ id: "u_1", email })
+
+const save = (email: string): Promise<Result<User, MappedDbError>> =>
+  tryAsync(() => insert(email), { catch: (cause) => mapDbError(cause) ?? undefined })
+
+await save("a@example.com") // err(Conflict { constraint: "users_email_key" }) — detail stayed on cause
+await save("grace@example.com") // ok({ id: "u_1", email: "grace@example.com" })
+// save: Promise<Result<User, MappedDbError>>
+```
+
+## Install
+
+```sh
+pnpm add @friday-friday/db @friday-friday/core
+```
+
+_Not on npm yet — 0.x, unpublished; see the repository README for status._
+
+## Compatibility
+
+| peer                  | range         | floor tested by CI   |
+| --------------------- | ------------- | -------------------- |
+| `@friday-friday/core` | `workspace:^` | workspace (ADR-0006) |
+
+No vendor peer exists — the package imports zero driver or ORM code, at runtime or compile time.
+Its knowledge of driver shapes is captured live in `test/_fixtures.ts`: pg 8.23.1 (pg-protocol
+1.16.1), postgres-js (postgres) 4.1.1, drizzle-orm 0.45.4, Prisma 6.19.3 (Rust engine) and
+Prisma 7.10.1 + `@prisma/adapter-pg` 7.10.1, provoked against PostgreSQL 16 on Node 24. Those
+versions are evidence, not CI pins: a driver that changes its error shape is a new capture, not
+a red matrix, so re-verify before relying on a shape across a driver upgrade.
+
+## Errors
+
+| tag                   | props                    | `/wire` status                                       | owner                                                                          |
+| --------------------- | ------------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `Conflict`            | `field?`, `constraint?`  | 409                                                  | core (ADR-0005) — produced from unique violations (pg `23505`, Prisma `P2002`) |
+| `ForeignKeyViolation` | `constraint?`, `column?` | 500 `InternalDefect` unless your status map names it | `@friday-friday/db` (pg `23503`, Prisma `P2003`)                               |
+| `NotNullViolation`    | `column?`, `constraint?` | 500 `InternalDefect` unless your status map names it | `@friday-friday/db` (pg `23502`)                                               |
+| `NotFound`            | `resource?`, `id?`       | 404                                                  | core — produced from Prisma `P2025`                                            |
+| `DbUnavailable`       | none                     | 503 (tag + status only, ADR-0005/#87)                | core — produced from connection failures                                       |
+
+`MappedDbError` is the union of the five rows above; the three fixed tags are core's factories,
+so core's `is()` guards narrow db's errors soundly (the type tests pin that db exports none of
+them). Honesty about the shapes:
+
+- `U` — read from vendor docs or source, not provoked: class-08 SQLSTATEs other than `08P01`;
+  `57P02` (PG 16 sent it as a WARNING notice in the capture); Prisma `P1002`; Prisma 7's
+  `{ fields }` constraint shape (read from adapter-pg's source); Prisma 6's `meta.target` as a
+  plain index-name string (from Prisma's error reference); the Neon serverless driver (assumed
+  pg-shaped, never run).
+- Deliberately unmapped — pg's codeless "Connection terminated unexpectedly" / "timeout expired"
+  (a bare `Error`: an app's `new Error` with the same text is indistinguishable); a Prisma 6
+  model query cut off by `57P01` (`PrismaClientUnknownRequestError`, no code); `08P01`
+  protocol_violation (a client bug — retrying cannot help); postgres-js `CONNECTION_ENDED` /
+  `CONNECTION_DESTROYED` (client-side state, not a dead server: a query submitted while
+  `sql.end()` is in progress, or an aborted or cancelled query — `U`, read from postgres-js
+  4.1.1's source, not provoked); socket codes other than
+  `ECONNREFUSED` / `ECONNRESET` / `ENOTFOUND` / `ETIMEDOUT` (e.g. `EPIPE`); a Prisma 6
+  `PrismaClientInitializationError` whose text is not "Can't reach database server" (e.g. bad
+  credentials).
+
+## API
+
+- `mapPgError(e: unknown): Conflict | ForeignKeyViolation | NotNullViolation | DbUnavailable | null` —
+  reads the SQLSTATE on `code` (pg and postgres-js shapes, Node socket codes, postgres-js
+  connection codes), on the error or up to 5 hops down `cause` (drizzle wrappers map).
+- `mapPrismaError(e: unknown): Conflict | ForeignKeyViolation | NotFound | DbUnavailable | null` —
+  reads the P-code on `code` or `errorCode`; `P2010`/`P2039` map only when the wrapped SQLSTATE
+  is a connection failure; the one message read is Prisma 6's codeless lazy-connect text, and
+  only on `PrismaClientInitializationError`.
+- `mapDbError(e: unknown): MappedDbError | null` — Prisma first, then PG (one codebase can carry
+  both vocabularies). Every mapper returns `null` for anything it does not recognize, and the original
+  throw rides on the mapped error's `cause` for server-side logging. They read codes — one
+  message read, named above — and import no driver.
+- `ForeignKeyViolation` / `NotNullViolation` — db's only factories (value + type twin); props are
+  schema names (`constraint`, `column`), never row values or driver detail.
+- `MappedDbError` — the union of all five tags; dispatch on `_tag`.
+
+## When not to use this
+
+- It maps errors. It is not a query builder, driver, pool, or retry layer; it opens no
+  connections and never re-runs a query.
+- The vocabulary is PostgreSQL's (SQLSTATE + Prisma P-codes + Node socket codes). Other
+  databases' codes are not recognized and return `null`. For fuller Drizzle integration (query
+  glue, not error mapping) the Design Report points at `@unthrown/drizzle` (§5.9) — this
+  package is deliberately not that.
+- It runs server-side by nature: the driver errors it reads exist behind your data layer, and
+  the mapped error's `cause` must stay there (every sanitizer drops it — RFC-0001 §5.3).
+
+## Traps absorbed
+
+- ORM wrappers hiding the driver error — the code is read on the error or up to 5 hops down
+  `cause`, so drizzle-orm's `DrizzleQueryError` maps (Design Report §5.9; #35/#48).
+- Row values leaking to clients — props carry schema names only; `detail` ("Key (email)=…"),
+  messages and query parameters stay on the server-only `cause`, which every sanitizer drops
+  (IDEA §4.2, RFC-0001 §5.3; pinned by a leak-scanning test over every captured shape).
+- Hosts and DSNs leaking through connection failures — `DbUnavailable` carries no props and
+  `/wire` sends tag + 503 only (ADR-0005, #87; the test greps the 503 problem body).
+- One tag meaning several shapes across packages — db produces core's `Conflict` / `NotFound` /
+  `DbUnavailable` factories so every package's guard agrees (ADR-0005, #88; a test greps that db
+  exports none of them).
+- Message-text matching mapping your own app errors too — codes are read, not messages; the
+  single exception (Prisma 6's codeless lazy-connect "Can't reach database server") is scoped to
+  one class name, and tests pin that the same text elsewhere stays unmapped (#99).
+- A dead database surfacing as a crash or an unmapped `Error` — connection failures map to
+  `Err(DbUnavailable)`, a data value your handler can answer with a 503 (#88, #99).
+
+## Further
+
+GLOSSARY: [adapter tag](../../GLOSSARY.md), [infrastructure tag](../../GLOSSARY.md),
+[triage](../../GLOSSARY.md) · Spec: [RFC-0001 §2](../../docs/spec/rfc-0001-core.md) (error
+taxonomy), [§5–§6](../../docs/spec/rfc-0001-core.md) (wire, problem bodies) ·
+[ADR-0005](../../docs/adr/0005-core-owns-the-fixed-vocabulary.md) (the fixed vocabulary, `U`
+policy) · Captured shapes: [packages/db/test/_fixtures.ts](../db/test/_fixtures.ts) · Siblings:
+[`@friday-friday/core`](../core), [`@friday-friday/http`](../http) (client-side `reconstruct`)
