@@ -292,6 +292,50 @@ describe("no-instanceof-tagged-error", () => {
       {
         name: "member right-hand side that is a real Error class",
         code: header + "const Classes = { Error }\nfunction f(e: unknown) { return e instanceof Classes.Error }"
+      },
+      // #124: the walk is by declared symbol, so neither a same-shaped impostor nor an `any`
+      // right-hand side matches, and holding a factory is not being one ("has-a" ≠ "is-a").
+      {
+        name: "structurally identical but differently named object type",
+        code: header +
+          "interface ImpostorFactory {\n  (props: { id?: string; message?: string }): { _tag: 'App'; id?: string; message?: string }\n  readonly tag: 'App'\n  is(u: unknown): boolean\n}\ndeclare const F: ImpostorFactory\nfunction f(e: unknown) { return e instanceof F }"
+      },
+      {
+        name: "object that merely holds a factory (has-a, not is-a)",
+        code: header +
+          "import type { ErrorFactory } from '@friday-friday/core'\ndeclare const holder: { factory: ErrorFactory<'App', {}> }\nfunction f(e: unknown) { return e instanceof holder }"
+      },
+      {
+        name: "member typed any",
+        code: header +
+          "declare const AnyErrors: Record<string, any>\nfunction f(e: unknown) { return e instanceof AnyErrors.NotFound }"
+      },
+      {
+        name: "declared unknown right-hand side",
+        code: header + "declare const U: unknown\nfunction f(e: unknown) { return e instanceof U }"
+      },
+      // #124 known limits, pinned: an indexed-access type spelled on a value (alias or direct
+      // annotation) is not resolved — TS rejects the value-as-type spelling (2749) into an
+      // `any` aliased to the indexed-into object — and the walk stops after 4 interface-extends
+      // hops; the final `ErrorFactory` inspection needs depth >= 1 of the 5-hop budget.
+      {
+        name: "indexed-access type alias to a factory is not resolved",
+        code: header +
+          "import type { ErrorFactory } from '@friday-friday/core'\ndeclare const E2: { NotFound: ErrorFactory<'NotFound', {}> }\ntype M = E2['NotFound']\ndeclare const F: M\nfunction f(e: unknown) { return e instanceof F }"
+      },
+      {
+        name: "direct indexed-access annotation on a value is not resolved",
+        code: header +
+          "import type { ErrorFactory } from '@friday-friday/core'\ndeclare const E2: { NotFound: ErrorFactory<'NotFound', {}> }\ndeclare const F: E2['NotFound']\nfunction f(e: unknown) { return e instanceof F }"
+      },
+      {
+        name: "type parameter constrained to object",
+        code: header + "function h<T extends object>(e: unknown, f: T) { return e instanceof f }"
+      },
+      {
+        name: "interface chain five extends hops past the budget",
+        code: header +
+          "import type { ErrorFactory } from '@friday-friday/core'\ninterface B1 extends ErrorFactory<'App', {}> {}\ninterface B2 extends B1 {}\ninterface B3 extends B2 {}\ninterface B4 extends B3 {}\ninterface B5 extends B4 {}\ndeclare const F: B5\nfunction f(e: unknown) { return e instanceof F }"
       }
     ],
     invalid: [
@@ -307,6 +351,116 @@ describe("no-instanceof-tagged-error", () => {
       {
         name: "aliased factory",
         code: header + "const Alias = NotFound\nfunction f(e: unknown) { return e instanceof Alias }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      // #124: any right-hand-side spelling of a real factory is flagged — the checker, not the
+      // syntax, decides. Each case below pins a distinct is-a relationship the walk covers:
+      // direct symbol, namespace import, union member, alias, interface base, intersection.
+      {
+        name: "namespace import x instanceof Core.NotFound",
+        code:
+          "import * as Core from '@friday-friday/core'\nfunction f(e: unknown) { return e instanceof Core.NotFound }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "member typed a union of factories",
+        code:
+          "import type { ErrorFactory } from '@friday-friday/core'\ndeclare const Mixed: { NotFound: ErrorFactory<'NotFound', {}> | ErrorFactory<'Timeout', { ms?: number }> }\nfunction f(e: unknown) { return e instanceof Mixed.NotFound }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "member typed factory | undefined",
+        code:
+          "import type { ErrorFactory } from '@friday-friday/core'\ndeclare const Maybe: { NotFound?: ErrorFactory<'NotFound', {}> }\nfunction f(e: unknown) { return e instanceof Maybe.NotFound }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "optional-chained member x instanceof Errors?.NotFound",
+        code:
+          "import { NotFound } from '@friday-friday/core'\nconst Errors = { NotFound }\nfunction f(e: unknown) { return e instanceof Errors?.NotFound }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "computed member x instanceof Errors['NotFound']",
+        code:
+          "import { NotFound } from '@friday-friday/core'\nconst Errors = { NotFound }\nfunction f(e: unknown) { return e instanceof Errors['NotFound'] }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "type alias to a factory",
+        code:
+          "import type { ErrorFactory } from '@friday-friday/core'\ntype AppFactory = ErrorFactory<'App', {}>\ndeclare const F: AppFactory\nfunction f(e: unknown) { return e instanceof F }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "interface extending a factory",
+        code:
+          "import type { ErrorFactory } from '@friday-friday/core'\ninterface AppFactory extends ErrorFactory<'App', {}> {}\ndeclare const F: AppFactory\nfunction f(e: unknown) { return e instanceof F }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "intersection with a factory",
+        code:
+          "import type { ErrorFactory } from '@friday-friday/core'\ndeclare const F: ErrorFactory<'App', {}> & { extra: number }\nfunction f(e: unknown) { return e instanceof F }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      // #124: a generic alias's symbol is the alias itself, so only the alias unwrap can see
+      // the factory behind it; a type parameter's constraint is reached through its apparent
+      // type, and when the constraint is an interface (possibly inside an intersection) the
+      // extends clause is recovered from the interface's declared type — the apparent type's
+      // own `getBaseTypes()` is empty; and matching is by declared name.
+      {
+        name: "generic alias FactoryOf<P>",
+        code:
+          "import type { ErrorFactory } from '@friday-friday/core'\ntype FactoryOf<P> = ErrorFactory<'App', P>\ndeclare const F: FactoryOf<{ id?: string }>\nfunction f(e: unknown) { return e instanceof F }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "interface chain four extends hops is flagged",
+        code: header +
+          "import type { ErrorFactory } from '@friday-friday/core'\ninterface B1 extends ErrorFactory<'App', {}> {}\ninterface B2 extends B1 {}\ninterface B3 extends B2 {}\ninterface B4 extends B3 {}\ndeclare const F: B4\nfunction f(e: unknown) { return e instanceof F }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "type parameter constrained to a factory",
+        code: header +
+          "import type { ErrorFactory } from '@friday-friday/core'\nfunction g<T extends ErrorFactory<'App', {}>>(e: unknown, f: T) { return e instanceof f }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "type parameter constrained to a union with a factory",
+        code: header +
+          "import type { ErrorFactory } from '@friday-friday/core'\nfunction g<T extends ErrorFactory<'App', {}> | undefined>(e: unknown, f: T) { return e instanceof f }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "type parameter constrained to an interface extending a factory",
+        code: header +
+          "import type { ErrorFactory } from '@friday-friday/core'\ninterface Fc extends ErrorFactory<'App', {}> {}\nfunction g<T extends Fc>(e: unknown, f: T) { return e instanceof f }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "type parameter constrained to a two-level interface chain",
+        code: header +
+          "import type { ErrorFactory } from '@friday-friday/core'\ninterface Fc extends ErrorFactory<'App', {}> {}\ninterface Fc2 extends Fc {}\nfunction g<T extends Fc2>(e: unknown, f: T) { return e instanceof f }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "type parameter constrained to an intersection with an interface extending a factory",
+        code: header +
+          "import type { ErrorFactory } from '@friday-friday/core'\ninterface Fc extends ErrorFactory<'App', {}> {}\nfunction g<T extends Fc & { extra: number }>(e: unknown, f: T) { return e instanceof f }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "well-formed indexed-access type resolves to the factory",
+        code:
+          "import type { ErrorFactory } from '@friday-friday/core'\ndeclare const E2: { NotFound: ErrorFactory<'NotFound', {}> }\ndeclare const F: typeof E2['NotFound']\nfunction f(e: unknown) { return e instanceof F }",
+        errors: [{ messageId: "noInstanceof" }]
+      },
+      {
+        name: "user-declared type named ErrorFactory",
+        code: header +
+          "interface ErrorFactory { tag: 'x' }\ndeclare const F: ErrorFactory\nfunction f(e: unknown) { return e instanceof F }",
         errors: [{ messageId: "noInstanceof" }]
       }
     ]

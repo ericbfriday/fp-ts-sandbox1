@@ -205,7 +205,12 @@ The checker decides, not the syntax: `Errors.NotFound`, an alias, any right-hand
 type is an `ErrorFactory` reports. Real `Error` classes stay legitimate — `e instanceof
 Error` is valid, and so is `e instanceof Panic` as far as this rule goes; the repo itself
 still bans `instanceof Panic` — recognise a defect with `isPanic`, because a second copy of
-core fails `instanceof` (DEVELOPER.md boundary rules, ADR-0006).
+core fails `instanceof` (DEVELOPER.md boundary rules, ADR-0006). It also follows a factory
+through a union or intersection member, a type alias, an interface base type (at most four
+`extends` hops), a type parameter's constraint, and a barrel re-export across files. Two limits,
+each pinned by a test: an interface chain deeper than four hops is not followed, and an
+indexed-access type spelled on a value (`E2['NotFound']` without `typeof`) is a type error that
+resolves to `any` — write `typeof E2['NotFound']`.
 
 ### `no-inferred-required-error-props`
 
