@@ -15,9 +15,13 @@ type Services = {
   toTSNode: (n: TSESTree.Node) => TSNode
 }
 
+/** The rule's type services, or `undefined` when the parser supplies no program: without
+ * `parserOptions` typescript-eslint sets `program` to `null`, and the type-aware rules
+ * (`must-use-result`, `no-instanceof-tagged-error`) must then report nothing instead of
+ * crashing. A scope-based rule (`no-try-around-redirect`) never consults this. */
 function services(context: Rule.RuleContext): Services | undefined {
   const parserServices = context.sourceCode.parserServices
-  if (parserServices === undefined || parserServices.program === undefined) return undefined
+  if (parserServices === undefined || parserServices.program == null) return undefined
   const program: Program = parserServices.program
   return {
     checker: program.getTypeChecker(),
