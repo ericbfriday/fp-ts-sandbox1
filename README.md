@@ -36,6 +36,7 @@ Functional-light TypeScript suite: a plain-object `Result` core with thin, frame
 - `docs/decisions/` — dated amendment notes (e.g. /async signal handling)
 - `docs/agents/` — issue-tracker, triage-label and domain-doc conventions
 - `docs/documentation-guidelines.md` — how we document the suite (READMEs, TSDoc, examples, agent surface)
+- `packages/*/README.md` — one README per package (business card plus one tutorial); `tooling/gates/README.md`, `tooling/codemods/README.md`, `tooling/eslint-plugin/README.md`
 - `docs/` research reports — authoritative source material (Design Report wins conflicts)
 
 ## Scripts
@@ -49,8 +50,10 @@ Functional-light TypeScript suite: a plain-object `Result` core with thin, frame
 - `pnpm run smoke`: run built `dist` output under plain Node (every package; next's smoke stubs `next/*`, which ships no `exports` map, and checks `/client` refuses to load under `react-server`)
 - `pnpm run smoke:source`: import every package entry from `src` under plain Node 24 with `--conditions=@friday-friday/source` and compare its exports with `dist` (needs `pnpm run build`; next is excluded, see ADR-0002)
 - `pnpm run pack:check`: pack every package into a temp dir and run publint `--strict` and attw `--profile esm-only` on each tarball; the packed manifest must carry no `@friday-friday/source` condition and a `repository.directory` (needs `pnpm run build`; never publishes)
+- `pnpm run docs:check`: typecheck every ```ts block of the READMEs (one module per README) and every TSDoc `@example`; `pnpm run docs:coverage`: list every export without a doc comment. Both also run inside `pnpm test`
+- `pnpm run smoke:bun` / `pnpm run smoke:deno`: the dist smoke under Bun and under Deno (CI runs both in a non-blocking job)
 - `pnpm run ci`: run every gate CI runs, locally, before pushing: lint, typecheck (TS 7 only; CI adds the 6.0 and 7.1-beta matrix), test, size, smoke, source smoke, publish gate, example build. Spell it `pnpm run ci`: in pnpm 12 a bare `pnpm ci` is the built-in clean install and never runs this script
 
 ## Status
 
-Phases 1–4 complete + Phase 5 nearly: core, schema, next, examples/next-app (#9), query, better-auth, http, otel, hono, trpc, tanstack-start, db, env, effect, llms.txt all landed. Phase 5 code scope complete; remaining: per-package AGENTS docs polish. Living status: `docs/plan/IMPLEMENTATION_PLAN.md`. 0.x — nothing is published to npm.
+Phases 1–5 complete: core, schema, next, examples/next-app (#9), query, better-auth, http, otel, hono, trpc, tanstack-start, db, env, effect, codemods, oRPC recipe. Every package has a README and a doc comment on every export, checked by the doc gates in `tooling/gates`. Living status: `docs/plan/IMPLEMENTATION_PLAN.md`. 0.x — nothing is published to npm.
