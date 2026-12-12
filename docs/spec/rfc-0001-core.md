@@ -28,8 +28,25 @@ export interface ErrorFactory<Tag extends string, P extends object> {
   is(u: unknown): u is TaggedError<Tag> & Readonly<P>;
 }
 // A fixed tag (the table below; `FixedProps` is core-internal) takes the first overload, whose
-// `FixedTagRule` checks P against ADR-0005 (#92). App and adapter tags take the second.
-export function taggedError<const Tag extends keyof FixedProps>(tag: Tag): <P extends object & FixedTagRule<Tag, P> = {}>() => ErrorFactory<Tag, P>;
+// `FixedTagRule` checks P against ADR-0005 (#92). An omitted or empty `P` is swapped for the
+// tag's REQUIRED props in the result — distributively over a union `Tag`, derived from
+// `FixedProps` via `RequiredKeys`, written inline — so a factory built props-less, with `<{}>`,
+// or through a union tag that includes a required-props fixed tag, still demands them
+// (`ValidationFailure`'s `issues`; #123 — TS never checks a default against its constraint at a
+// call site, and TS2558 never fires for zero type arguments, so the swap must live in the
+// result). The other fixed tags swap in `{}`, i.e. today's type. App and adapter tags take the
+// second overload, unconstrained; a generic pass-through helper (`<T extends string>(t: T)`)
+// resolves through it too, so wrappers compile — and, their body being checked once against the
+// unconstrained overload, a fixed tag passed THROUGH such a wrapper is not guarded.
+export function taggedError<const Tag extends keyof FixedProps>(
+  tag: Tag
+): <P extends object & FixedTagRule<Tag, P> = {}>() => ErrorFactory<
+  Tag,
+  [keyof P] extends [never]
+    ? { readonly [K in Tag extends keyof FixedProps ? RequiredKeys<FixedProps[Tag]> : never]:
+          Tag extends keyof FixedProps ? (K extends keyof FixedProps[Tag] ? FixedProps[Tag][K] : never) : never }
+    : P
+>;
 export function taggedError<const Tag extends string>(tag: Tag): <P extends object = {}>() => ErrorFactory<Tag, P>;
 ```
 

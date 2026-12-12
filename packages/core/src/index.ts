@@ -104,9 +104,7 @@ type Retyped<Tag extends string, K, P, C> = K extends keyof P & keyof C
  * `taggedError`'s check on `P` for a fixed tag (ADR-0005, #92): every prop is optional unless
  * core requires it, and every prop core declares keeps core's type. A violation turns the
  * constraint into `{ "ADR-0005": { [prop]: why } }`, which no props type satisfies.
- * `{}` always passes, so the `= {}` default type-checks while `Tag` is generic. Known gap:
- * `taggedError("ValidationFailure")()` compiles, since TS never checks a default against its
- * constraint at a call site.
+ * `{}` always passes, so the `= {}` default type-checks while `Tag` is generic.
  */
 type FixedTagRule<Tag extends keyof FixedProps, P> = [keyof P] extends [never] ? object : Ruling<
   {
@@ -135,14 +133,34 @@ type Ruling<Violations> = [keyof Violations] extends [never] ? object : { readon
  * For a fixed tag, import core's factory below (ADR-0005); an app tag may require props.
  * A package that extends a fixed tag may add only optional props and must keep core's prop
  * types: anything else fails `P`'s constraint, naming each bad prop under `"ADR-0005"` (#92).
- * App and adapter tags take the second overload, unconstrained.
+ * A fixed tag with a required prop (only schema's `ValidationFailure`'s `issues`, ADR-0005)
+ * keeps it required on the factory's props however the factory is built: with NO props type,
+ * with `<{}>`, or through a union tag that includes the fixed tag (#123). Write the props type
+ * out, exactly as schema does. `tooling/eslint-plugin`'s `no-inferred-required-error-props`
+ * flags the props-less build call itself. App and adapter tags are unconstrained.
  *
  * `cause` is kept on the object at runtime (server-side only) but is not part of the
  * public type: sanitizers strip it before any boundary (RFC-0001 §5).
  */
+/** First overload: a FIXED tag (ADR-0005). The rule holds in `P`'s constraint (#92). An omitted or
+ * empty `P` is swapped for the tag's required props in the RESULT, so the factory still demands
+ * them (the `issues` of `ValidationFailure`; #123 — TS never checks a default against its
+ * constraint at a call site, and TS2558 never fires for zero type arguments). The swap is
+ * distributive over a union `Tag` and derived from `FixedProps` via `RequiredKeys`, so it cannot
+ * drift from the table; it is written inline so the use-site error renders it expanded and names
+ * the missing prop. */
 export function taggedError<const Tag extends keyof FixedProps>(
   tag: Tag
-): <P extends object & FixedTagRule<Tag, P> = {}>() => ErrorFactory<Tag, P>
+): <P extends object & FixedTagRule<Tag, P> = {}>() => ErrorFactory<
+  Tag,
+  [keyof P] extends [never] ? {
+      readonly [
+        K in Tag extends keyof FixedProps ? RequiredKeys<FixedProps[Tag]> : never
+      ]: Tag extends keyof FixedProps ? (K extends keyof FixedProps[Tag] ? FixedProps[Tag][K] : never) : never
+    }
+    : P
+>
+/** Second overload: app and adapter tags — one producer each — unconstrained. */
 export function taggedError<const Tag extends string>(tag: Tag): <P extends object = {}>() => ErrorFactory<Tag, P>
 export function taggedError<const Tag extends string>(tag: Tag): <P extends object = {}>() => ErrorFactory<Tag, P> {
   return <P extends object = {}>(): ErrorFactory<Tag, P> =>
