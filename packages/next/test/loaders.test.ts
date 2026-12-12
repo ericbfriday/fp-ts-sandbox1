@@ -45,6 +45,25 @@ describe("orForbidden", () => {
     expect(digestOf(() => orForbidden(err(Forbidden({ action: "edit" }))))).toBe("NEXT_HTTP_ERROR_FALLBACK;403")
   })
 
+  it("refuses with a plain digest-less Error naming the flag (experimental.authInterrupts off)", () => {
+    // "" is falsy, so forbidden() takes the same refusal branch as an unset var; stubbing keeps
+    // that branch pinned regardless of the host env (afterEach unstubAllEnvs clears the flag-on
+    // test's stub either way). Probed at 16.4.6 and at the 16.3.0 peer floor: a bare `Error`
+    // (constructor `Error`, no own `digest`, identical message) — never the 403 sentinel.
+    vi.stubEnv("__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS", "")
+    let thrown: unknown
+    try {
+      orForbidden(err(Forbidden({ action: "edit" })))
+    } catch (e) {
+      thrown = e
+    }
+    expect(thrown).toBeInstanceOf(Error)
+    if (!(thrown instanceof Error)) expect.unreachable("orForbidden must throw")
+    expect(thrown.constructor).toBe(Error)
+    expect(Object.prototype.hasOwnProperty.call(thrown, "digest")).toBe(false)
+    expect(thrown.message).toContain("authInterrupts")
+  })
+
   it("returns Ok and other tags as the same Result", () => {
     const fine = ok(1)
     const missing = err(NotFound({ id: "1" }))
