@@ -16,6 +16,7 @@
     "lint-fix": "oxlint --fix && dprint fmt",
     "test": "vitest run",
     "test:types": "vitest run --typecheck.only",
+    "docs:check": "node tooling/gates/src/doc-snippets.ts",
     "size": "pnpm run build && size-limit",
     "smoke": "pnpm -r --filter \"./packages/*\" --filter \"./tooling/eslint-plugin\" run smoke",
     "smoke:source": "node tooling/gates/src/source-smoke.ts",
