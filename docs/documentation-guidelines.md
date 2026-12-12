@@ -79,9 +79,9 @@ keep it growing; it is open differentiation territory.
 
 | Tier | Artifact | Where | Audience | Status |
 |---|---|---|---|---|
-| 0 | API reference source | TSDoc in `packages/*/src` | humans (hover + future generated site), agents | exists, uneven — core has module headers but ~half its exports undocumented and zero TSDoc block tags |
-| 1 | Per-package README | `packages/*/README.md` | humans (GitHub, npm at publish) | **missing — all 14 packages** (P0) |
-| 2 | Suite landing | root `README.md` | humans | exists as a workspace map; gains the onboarding arc (§9) once tier 1 lands |
+| 0 | API reference source | TSDoc in `packages/*/src` | humans (hover + future generated site), agents | complete 2026-12-12 — a doc comment on every export of every workspace (190 in 20 files; gated), `@example` on the flagship exports |
+| 1 | Per-package README | `packages/*/README.md`, `tooling/eslint-plugin/README.md` | humans (GitHub, npm at publish) | complete 2026-12-12 — all 14 packages, plus `examples/next-app` and contributor READMEs for `tooling/gates` and `tooling/codemods` |
+| 2 | Suite landing | root `README.md` | humans | exists as a workspace map with a documentation map; the onboarding arc (§9) is publish-time |
 | 3 | Recipes | `docs/recipes/` | humans | exists (`orpc.md`); the pattern for framework-pairing content |
 | 4 | Terminology | `GLOSSARY.md` | humans + agents | exists; authoritative |
 | 5 | Agent surface | `AGENTS.md` (root), `llms.txt`, per-package notes | agents | root + llms.txt exist; per-package notes are the plan's open "per-package AGENTS docs polish" item |
@@ -93,11 +93,16 @@ docs toggles. Everything stays in-tree; the publish-time site weaves these tiers
 (Effect's model: concept-first guides, one section per package, generated per-package
 reference).
 
-## 4. Per-package READMEs (P0: all 14 are missing)
+## 4. Per-package READMEs (P0: done 2026-12-12)
 
 The README is a business card plus one tutorial — zod (~200 lines), Remeda (83) and valibot
 (94) all hold that line; zod v3's mega-README was the failure they reacted against. Budget:
-**≤ ~150 lines** per package.
+**≤ ~150 lines** per package. A README that needs more says why here. The list so far:
+`packages/core/README.md` (436 lines — core carries the whole suite's vocabulary and keeps
+every template section), `packages/trpc/README.md` (195 lines — two channels, a tag table
+and an outcome table) and `tooling/eslint-plugin/README.md` (292 lines — one section per
+rule, each with its flagged and clean pairs). The eleven other package READMEs run 82–158
+lines. `tooling/gates` and `tooling/codemods` are contributor manuals, not held to it.
 
 ### Template
 
@@ -154,6 +159,9 @@ examples/next-app when relevant. Everything the reader needs is one hop from her
 ```
 
 ### Worked example: `packages/hono/README.md`
+
+A sketch of the template, not a copy. The landed file is `packages/hono/README.md`; where
+the two differ the file is right — it is the one the doc gate holds.
 
 ```markdown
 # @friday-friday/hono
@@ -243,15 +251,15 @@ absorbed, RFC/ADR/issue citations). Keep that style; extend it down to exports:
 - **Every export gets a doc comment before it lands** (PR rule). First sentence = what it
   does at a boundary; then traps, each citing its source (Design Report §5.x, RFC-0001 §x,
   #N) — the convention the best current docs (`toPanic`, `taggedError`) already follow.
-- **Close core's gap list first**, most-used primitives in order: `ok`, `err`, `map`,
+- ~~**Close core's gap list first**, most-used primitives in order: `ok`, `err`, `map`,
   `mapErr`, `andThen`, `orElse`, `match`, `matchTag`, `unwrapOr`, `pipe`, `flow`, then the
-  types (`Ok`, `Err`, `AsyncResult`, `TaggedError`). These are the exports every reader
-  meets first; today they are the least documented.
+  types (`Ok`, `Err`, `AsyncResult`, `TaggedError`).~~ Done 2026-12-12, core first, then
+  every adapter and the plugin. The order stays the rule for a new package: document what
+  a reader meets first.
 - **`@example` on flagship exports**: runnable, both paths, `// =>` expected outputs (the
   true-myth/zod style). Not needed on trivial aliases or re-export shims.
 - **`{@link}` for cross-references** in addition to prose citations — `packages/next/src`
-  already shows the pattern (`{@link resultBoundary}`); it is currently 2 of 2 uses in the
-  suite.
+  shows the pattern (`{@link resultBoundary}`).
 - **Deprecations always name the replacement** ("use X instead") — fp-ts's best-loved docs
   feature.
 - **`@since`**: add at first publish; until then omit (nothing is versioned).
@@ -271,9 +279,8 @@ absorbed, RFC/ADR/issue citations). Keep that style; extend it down to exports:
 4. No imaginary helpers: every function and type in a snippet is defined in it or imported
    from a real package. A "your data layer" stand-in is a two-line `const` with real data,
    never an undefined `insertIntoDb`.
-5. Snippets typecheck against the workspace packages (the `@friday-friday/source` condition
-   means a scratch `.ts` file in the repo resolves them). Until extraction tooling exists
-   (§10), prefer copying snippets out of tests, which CI already verifies.
+5. Snippets typecheck against the workspace packages, and the doc gate compiles every one of
+   them (§10). Copy from tests when possible — CI runs those too.
 6. Show the boundary, not just the call: where sanitize/problem/`reconstruct` behavior is the
    point, the snippet shows what crosses the wire (`cause` never does).
 7. Framework code in examples matches the framework's own idiom of the peer floor we test
@@ -340,6 +347,9 @@ Plus:
 
 ## 10. Keeping docs honest
 
+Status of 2026-12-12: two of the three target gates below are built; the third is still a
+rule kept by hand.
+
 Now (PR checklist, mirrors CONTRIBUTING's review axes):
 
 - New export → doc comment (§5). New tag → a row in every table that union appears in (§8).
@@ -348,33 +358,42 @@ Now (PR checklist, mirrors CONTRIBUTING's review axes):
 - The package README exists, its hero shows an Err, and its pitch matches the package's
   llms.txt line.
 
-Single-sourcing rules exist because drift is already in the tree — found while writing this
-guidance:
+Single-sourcing rules exist because drift was already in the tree when this guidance was
+written. Both cases are fixed and kept as the examples that motivated the rule:
 
 - ~~`packages/hono/src/index.ts` still documented `^4.10 || ^5.0.0-0`~~ while the peer-floors
   decision (#109/#113) had narrowed `package.json` to `^4.10` and banned `||` ranges. Fixed
   2026-12-12 (#118); kept here as the example that motivated the rule.
-- `llms.txt`'s Status line ("Phase 5 remainder: effect bridge, codemods…") lags the actual
-  state (README/AGENTS.md: phase 5 code scope complete).
+- ~~`llms.txt`'s Status line ("Phase 5 remainder: effect bridge, codemods…") lags the actual
+  state (README/AGENTS.md: phase 5 code scope complete).~~ Fixed 2026-12-12. It lagged
+  because the file is hand-maintained — the last gate below.
 
 Target gates (idiomatic to this repo — `tooling/gates` already fails CI for missing size
 budgets and smokes):
 
-- A **docs-coverage gate**: an exported symbol without a doc comment fails CI, like the
-  budget and smoke gates do today. U until built.
-- **Example extraction**: pull README/`@example` snippets into a typecheck (zod's docs
-  parity test / Effect's doctest, at our budget = a vitest pass). U until built.
+- ~~A **docs-coverage gate**~~ **Built 2026-12-12.** `tooling/gates/src/doc-coverage.ts`
+  lists every export without a doc comment (`pnpm run docs:coverage [<file>…]`), and
+  `test/doc-coverage.test.ts` fails `pnpm test` on one.
+- ~~**Example extraction**~~ **Built 2026-12-12.** `tooling/gates/src/doc-snippets.ts`
+  (`pnpm run docs:check [<file>…]`) typechecks every fenced `ts` block of a README as one
+  module and every TSDoc `@example` as its own; `test/doc-snippets.test.ts` runs it over the
+  real tree in `pnpm test`. It compiles code, not the comments around it — a false
+  `// r: Result<…>` comment still passes — so expected outputs are run against the real code
+  when they are written.
 - **llms.txt derived, not hand-maintained** — generated from package READMEs (pitch lines)
-  and the package map, so it cannot lag again.
+  and the package map, so it cannot lag again. Still open (P2).
 
 ## 11. Rollout order
 
+Status of 2026-12-12 in bold at the end of each tier.
+
 - **P0 — READMEs** (the gap everything else hangs on), in dependency order: `core` →
   `schema` → `next` → the ten adapters → `tooling/eslint-plugin` → a short
-  `examples/next-app` README pointing at the future onboarding arc.
-- **P1 — core TSDoc**: the §5 gap list, then `@example` on flagship exports.
+  `examples/next-app` README pointing at the future onboarding arc. **Done.**
+- **P1 — core TSDoc**: the §5 gap list, then `@example` on flagship exports. **Done**, and
+  extended to every adapter and the plugin; the doc-coverage gate (§10) holds the line.
 - **P2 — agent surface**: per-package AGENTS notes (the plan's open polish item), llms.txt
-  regeneration (§10).
+  regeneration (§10). **Open.**
 - **P3 — publish-time** (behind Eric's go-ahead): generated reference, site + `.md` twins +
   `llms-full.txt`, changesets-style release notes, the migration landing page for the
-  codemod.
+  codemod. **Open.**
