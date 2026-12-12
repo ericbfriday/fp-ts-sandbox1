@@ -1,0 +1,127 @@
+# @friday-friday/hono
+
+Hono server adapter: return Results from handlers with status-literal typing (the `hc` client
+infers `res.status` as a narrow union), RFC 9457 problem bodies, Standard Schema validation, and
+a defect-proof `onError`.
+
+## Try it
+
+```ts
+import { err, NotFound, ok, type Result } from "@friday-friday/core"
+import { respond } from "@friday-friday/hono"
+import { Hono } from "hono"
+
+type User = { id: string; name: string }
+
+const getUser = (id: string): Promise<Result<User, NotFound>> =>
+  id === "u1"
+    ? Promise.resolve(ok({ id: "u1", name: "Ada" }))
+    : Promise.resolve(err(NotFound({ resource: "user", id })))
+
+const app = new Hono().get(
+  "/users/:id",
+  (c) => getUser(c.req.param("id")).then((r) => respond(c, r, { NotFound: 404 } as const))
+)
+
+// GET /users/u1 -> 200 application/json: {"id":"u1","name":"Ada"}
+// GET /users/u2 -> 404 application/problem+json:
+//   {"type":"https://friday-friday.dev/errors/not-found","title":"Not Found",
+//    "status":404,"tag":"NotFound","resource":"user","id":"u2"}
+// an hc<typeof app> client infers res.status as 200 | 404 — never number
+```
+
+## Install
+
+```
+pnpm add @friday-friday/hono hono @friday-friday/core @friday-friday/schema
+```
+
+Core and schema are peers of every adapter (ADR-0006), so an app installs one copy of each.
+
+## Compatibility
+
+| peer                                            | range         | floor tested by CI                             |
+| ----------------------------------------------- | ------------- | ---------------------------------------------- |
+| `hono`                                          | `^4.10`       | 4.10.0 (peer-floor matrix; devDep pin 4.13.24) |
+| `@friday-friday/core` / `@friday-friday/schema` | `workspace:^` | workspace                                      |
+
+hono 5 (stable since 2026-12-08) sits outside the peer range for now. The suite was run against
+5.0.1 on 2026-12-12: everything passes, with one absorbed trap — `respond` keeps `Ok(undefined)` a
+200 where hono 5's `c.json(undefined)` throws — and one documented difference: for a non-`Error`
+throw, `onErrorHandler`'s `report` receives hono 5's wrapper `Error`, not the raw value. A
+non-blocking CI job keeps that evidence current. Widening the range is the maintainer's call
+(docs/decisions/2026-12-12-hono-5.md; Design Report §5.2 trap 4).
+
+## Errors
+
+| tag                               | props           | `/wire` status                                                                                             | owner                   |
+| --------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------- |
+| whatever `E` your handlers return | per RFC-0001 §2 | `respond`: your `statuses` map only (an unmapped tag is masked); `problem`: RFC-0001 §6 defaults fill gaps | your app                |
+| `ValidationFailure`               | `issues`        | 422 — what `sv` answers with                                                                               | `@friday-friday/schema` |
+| `InternalDefect`                  | —               | 500 — an unmapped tag, a defect, or a non-`HTTPException` throw; fixed message, nothing from the cause     | core `/wire`            |
+
+## Validate a body
+
+```ts
+import { onErrorHandler, sv } from "@friday-friday/hono"
+import { z } from "zod"
+
+const items = new Hono()
+items.onError(onErrorHandler({ report: (cause) => console.error(cause) }))
+items.post(
+  "/items",
+  sv("json", z.object({ name: z.string().min(2) })),
+  (c) => c.json({ created: c.req.valid("json").name }, 201)
+)
+
+// POST /items {"name":"x"}   -> 422 application/problem+json, tag "ValidationFailure",
+//                               issues: [{ path: ["name"], message: "…" }] (vendor extras dropped)
+// POST /items {"name":"ok!"} -> 201 {"created":"ok!"}   (c.req.valid sees the parsed output)
+// an HTTPException thrown anywhere passes through with its own status AND headers;
+// any other throw is the fixed 500 InternalDefect problem, original only to report
+```
+
+## API
+
+- `respond(c, r, statuses)` — `Ok(v)` to `c.json(v, 200)`; `Err(e)` to the RFC 9457 body at the
+  literal status `statuses[e._tag]` (a `StatusMap`: every tag of `E` mapped), sent as
+  `application/problem+json`. The status-literal return type is what keeps `hc` inference narrow.
+  Strict at runtime — a tag the map doesn't name (a widened `E`, a cast) is a 500 `InternalDefect`;
+  the `Ok(undefined)` degenerate sends an empty 200 JSON body (JSON has no `undefined`).
+- `problem(e, status)` — the RFC 9457 body for a tagged error. A status outside 400–599 falls back
+  to the RFC-0001 §6 tag defaults; a tag with no default is masked `InternalDefect` 500.
+- `sv(target, schema)` — Standard Schema validation middleware (built on hono's `validator`; no
+  hono version ships `sValidator`). Passing values return the parsed output, so `c.req.valid(target)`
+  keeps its type. Failures answer 422 `ValidationFailure` with issues exactly `{ message, path }` —
+  vendor extras (`input`, …) are dropped. A vendor `validate` that throws is a defect and reaches
+  `onErrorHandler` when one is registered (as above); otherwise hono's default error handler
+  answers.
+- `onErrorHandler({ report? })` — an `HTTPException` (checked structurally, so duplicate hono
+  copies are fine) passes through with its own status AND headers; every other throw becomes the
+  fixed 500 `InternalDefect` problem, and the original goes to `report`, never to the client.
+
+Need the `safeProps` allowlist on a body? `respond`/`problem` take no options (RFC-0001 §6, #122):
+build the body with core's `toProblem(e, status, { safeProps })` and send it with hono's
+`c.json(body, status, { "Content-Type": PROBLEM_CONTENT_TYPE })`.
+
+## When not to use this
+
+Client-side error-type inference is the tRPC adapter's data channel, not Hono's; Hono's wire
+contract is problem+json + core's `fromWire`/`reconstruct` on the client (a body round-trips: `fromWire` rebuilds
+the tagged error, so the `NotFound` above arrives as `{ _tag: "NotFound", resource: "user", id: "u2" }`).
+
+## Traps absorbed
+
+- `hc` infers only from chained routes and literal status codes; `c.json(x, status as number)`
+  collapses the union. `respond` maps each tagged error to its LITERAL status (Design Report §5.2).
+- Big monolithic `AppType`s hit TS2589. Split routes into per-slice sub-apps and export per-slice
+  `hc<typeof users>` clients (Design Report §5.2; observed live in `test/hono.test.ts` — `respond`'s
+  status-literal return types degrade generic inference for LATER declarations in the same file).
+- `HTTPException` header loss in `onError`, marked U in the report, is a test case here
+  (`test/hono.test.ts`: custom status AND headers pass through).
+
+## Further
+
+`GLOSSARY.md` · RFC-0001 §5–§6 (`docs/spec/rfc-0001-core.md`) ·
+`docs/decisions/2026-11-19-peer-floors.md` · `docs/recipes/orpc.md` ·
+`packages/core/src/wire.ts` (the body/sanitize rules this package reuses)
