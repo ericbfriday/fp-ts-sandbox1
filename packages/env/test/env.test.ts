@@ -1,7 +1,9 @@
 /**
  * `@friday-friday/env` runtime tests.
  */
+import { isPanic } from "@friday-friday/core"
 import { type EnvLike, envRecord, parseEnv } from "@friday-friday/env"
+import type { StandardSchemaV1 } from "@standard-schema/spec"
 import { type } from "arktype"
 import * as v from "valibot"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -222,6 +224,64 @@ describe("envRecord", () => {
   it("falls back to process.env (live)", () => {
     const rec = envRecord()
     expect(typeof rec).toBe("object")
+  })
+})
+
+// README "Errors": a bad env is Err data and never a throw; only a defect throws, as Panic(cause),
+// never as an Err. parseEnv has no try/catch of its own — the lane is schema's `parse` — so these
+// pin that nothing in env turns a defect into a ValidationFailure. A Panic is read with `isPanic`,
+// never `instanceof` (core: a Panic from another copy of core fails `instanceof`).
+describe("parseEnv defect lane", () => {
+  const thrownBy = (run: () => unknown): unknown => {
+    try {
+      run()
+    } catch (error) {
+      return error
+    }
+    return undefined
+  }
+
+  it("a vendor validate that throws is a defect: Panic carrying the original, never an Err", () => {
+    const boom = new Error("vendor exploded")
+    const throwing: StandardSchemaV1 = {
+      "~standard": {
+        version: 1,
+        vendor: "fixture",
+        validate: () => {
+          throw boom
+        }
+      }
+    }
+    const thrown = thrownBy(() => parseEnv(throwing, { A: "1" }))
+    expect(isPanic(thrown)).toBe(true)
+    if (isPanic(thrown)) expect(thrown.cause).toBe(boom)
+  })
+
+  it("a valibot transform that throws is the same defect", () => {
+    const boom = new Error("transform exploded")
+    const Schema = v.object({
+      A: v.pipe(
+        v.string(),
+        v.transform(() => {
+          throw boom
+        })
+      )
+    })
+    const thrown = thrownBy(() => parseEnv(Schema, { A: "1" }))
+    expect(isPanic(thrown)).toBe(true)
+    if (isPanic(thrown)) expect(thrown.cause).toBe(boom)
+  })
+
+  it("a schema that validates asynchronously throws Panic naming parseAsync, never an Err", () => {
+    const ValibotAsync = v.objectAsync({
+      A: v.pipeAsync(v.string(), v.checkAsync(async (value) => value.length > 0))
+    })
+    const ZodAsync = z.object({ A: z.string().refine(async (value) => value.length > 0) })
+    for (const schema of [ValibotAsync, ZodAsync]) {
+      const thrown = thrownBy(() => parseEnv(schema, { A: "1" }))
+      expect(isPanic(thrown)).toBe(true)
+      if (isPanic(thrown)) expect(thrown.message).toMatch(/parseAsync/)
+    }
   })
 })
 

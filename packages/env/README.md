@@ -50,7 +50,7 @@ No vendor peer: any Standard Schema V1 schema works (Node >= 24 per `engines`). 
 | ------------------- | ------------------------------------------------------- | ------------------------- | ----------------------- |
 | `ValidationFailure` | `issues` (required: `ReadonlyArray<{ message, path }>`) | 422 (RFC-0001 §6 default) | `@friday-friday/schema` |
 
-`parseEnv` produces no other tag: a bad env never throws — it resolves `Err`. Only a defect throws, as `Panic(cause)`, never as an `Err`: a vendor `validate` that throws, or a schema that validates asynchronously — `parseEnv` validates synchronously (through schema's `parse`), so such a schema throws `Panic` at import time.
+`parseEnv` produces no other tag: a bad env never throws — it resolves `Err`. Only a defect throws, never as an `Err`. `parseEnv` validates synchronously (through schema's `parse`), so either of these throws at import time: a vendor `validate` that throws gives `Panic(cause)`; a schema that validates asynchronously — any `validate` that answers with a promise — gives `Panic` naming `parseAsync`.
 
 ## API
 
