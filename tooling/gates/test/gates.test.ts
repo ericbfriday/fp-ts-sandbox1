@@ -13,6 +13,7 @@ import { sourceFiles } from "../src/files.ts"
 import { notShipped, repository, shippedTooling, stripComments, stripSource } from "../src/publish-gate.ts"
 import { excluded as runtimeSmokeExcluded } from "../src/runtime-smoke.ts"
 import { excluded as sourceSmokeExcluded } from "../src/source-smoke.ts"
+import { isUnusableAnnotation, strictAnnotations } from "../src/strict-annotations.ts"
 
 const root = join(import.meta.dirname, "..", "..", "..")
 
@@ -54,8 +55,10 @@ const packages = workspaces("packages")
 
 /**
  * A pure annotation (PURE below) marks the call after it. Before anything else it marks nothing, and
- * the build reports it as INVALID_ANNOTATION. The annotation is a comment itself, so each one is
- * swapped for a same-length stand-in before comments and string contents go blank: a stand-in that
+ * the build refuses it as INVALID_ANNOTATION (strict-annotations.ts). This is the quicker check,
+ * the one `pnpm test` runs: it reads the source, where the build reads none. The annotation is a
+ * comment itself, so each one is swapped for a same-length stand-in before comments and string
+ * contents go blank: a stand-in that
  * survives sits in code position, and a call or a `new` expression has to start right after it
  * (isCallStart). What the build accepts was measured with tsdown, each form built on its own
  * (2026-12-14, 230 forms); the samples in the tests below are from that measurement. It differs
@@ -494,8 +497,9 @@ describe("llms.txt package list (the agent-facing package map)", () => {
 })
 
 describe("pure annotations (build hygiene)", () => {
-  // The annotation marks the call after it. Elsewhere it marks nothing and the build reports it
-  // as INVALID_ANNOTATION on every build: eight such warnings were removed on 2026-12-12.
+  // The annotation marks the call after it. Elsewhere it marks nothing and the build refuses it
+  // as INVALID_ANNOTATION: eight that only warned were removed on 2026-12-12, and since then the
+  // build fails on one (strict-annotations.ts). This block is the quicker check.
   //
   // The two lists are what tsdown (Rolldown) accepted and reported when each form was built on
   // its own, measured 2026-12-14. Every other sample in this block was built the same way. Keep
@@ -604,7 +608,63 @@ describe("pure annotations (build hygiene)", () => {
         misplacedPureAnnotations(`${p.dir}/src/${file}`, readFileSync(join(root, p.dir, "src", file), "utf8"))
       )
     )
-    expect(misplaced, "each one is ignored by the bundler and reported on every build").toEqual([])
+    expect(misplaced, "each one is ignored by the bundler; the build refuses it, this is the quicker check").toEqual([])
+  })
+})
+
+describe("the build refuses a pure annotation it cannot use", () => {
+  // The quicker check above is known to differ from the build on nine forms, and two of those are
+  // blind spots. The build itself is the gate: every tsdown config lists `strictAnnotations`, which
+  // turns Rolldown's INVALID_ANNOTATION warning into a failed build, with the file and line.
+  // Every package and the shipped tooling build with tsdown, and each needs a config: one that has
+  // none fails here instead of being skipped.
+  const built = [...packages.map((p) => p.dir), ...shippedTooling]
+  /** The plugin objects in a tsdown config's `plugins` field, nested arrays included. */
+  const pluginList = (plugins: unknown): ReadonlyArray<unknown> =>
+    Array.isArray(plugins) ? plugins.flatMap(pluginList) : plugins === undefined ? [] : [plugins]
+  /** What a config's default export is, for a message: tsdown also takes a function or a promise. */
+  const kindOf = (value: unknown): string =>
+    typeof value === "function" ?
+      "a function"
+      : typeof value === "object" && value !== null && "then" in value ?
+      "a promise"
+      : value === null || value === undefined ?
+      String(value)
+      : `a ${typeof value}`
+
+  it("every package has a tsdown config, and the config lists the plugin itself", async () => {
+    expect(built.length).toBeGreaterThan(0)
+    for (const dir of built) {
+      const shown = `${dir}/tsdown.config.ts`
+      const file = join(root, shown)
+      expect(existsSync(file), `${dir} has no tsdown.config.ts`).toBe(true)
+      // Resolved, and matched by identity: a config and this test import the same module, so a
+      // comment that mentions the plugin, or an object that only borrows its name, does not pass.
+      // tsdown also takes an array of configs. A function or a promise of one is not read here.
+      const config: unknown = (await import(file)).default
+      for (const one of Array.isArray(config) ? config : [config]) {
+        const readable = typeof one === "object" && one !== null && !("then" in one)
+        expect(
+          readable,
+          `${shown} exports ${kindOf(one)}; this test reads a config object or an array of them`
+        ).toBe(true)
+        const plugins = readable && "plugins" in one ? one.plugins : undefined
+        expect(pluginList(plugins), `${shown} does not list the ${strictAnnotations.name} plugin`).toContain(
+          strictAnnotations
+        )
+      }
+    }
+  })
+
+  it("a log entry is a failure exactly when Rolldown reports an unusable annotation", () => {
+    expect(isUnusableAnnotation({ code: "INVALID_ANNOTATION", message: "ignored due to position" })).toBe(
+      true
+    )
+    expect(isUnusableAnnotation({ code: "CIRCULAR_DEPENDENCY", message: "x" })).toBe(false)
+    expect(isUnusableAnnotation({ message: "no code" })).toBe(false)
+    expect(strictAnnotations.onLog).toBeTypeOf("function")
+    // The name the coverage test's messages quote.
+    expect(strictAnnotations.name).toBe("friday-friday:strict-annotations")
   })
 })
 

@@ -42,7 +42,10 @@ workflow run each gate in the documented order; every tooling directory is eithe
 (`shippedTooling`) or listed in `notShipped` with a reason; the AGENTS.md package map names every
 package and public subpath; `llms.txt` lists every workspace; and every pure annotation
 (`/*#__PURE__*/`) under `packages/*/src` sits directly before a call or a `new` expression, where a
-bundler can use it — anywhere else it marks nothing and the build reports `INVALID_ANNOTATION`.
+bundler can use it — anywhere else it marks nothing. The build itself refuses one: every
+`tsdown.config.ts` lists `src/strict-annotations.ts`, which turns Rolldown's `INVALID_ANNOTATION`
+warning into a failed build, with the file and line. The gate-coverage test is the quicker check
+and says where it is known to differ from the build.
 
 A failure here is the point: you added a package or subpath and skipped a step of
 [Adding a package](#adding-a-package) below. The assertion message names the missing wiring.

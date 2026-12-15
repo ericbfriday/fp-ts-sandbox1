@@ -69,6 +69,15 @@ apostrophe as the start of a string and blanks what follows, so the gate does no
 annotation. One such regex is in the tree today (`packages/db/src/index.ts`), above no
 annotation.
 
+Since the same day the build refuses one as well. Every `tsdown.config.ts` lists a plugin,
+`tooling/gates/src/strict-annotations.ts`, that turns Rolldown's `INVALID_ANNOTATION` warning into a
+failed build: Rolldown's own verdict, with the file and the line, and no reading of the source.
+Measured with it in place: `pnpm run build` exits 0 and prints none; with the `trySync` annotation
+put back, the core build fails at `packages/core/src/index.ts:407:32`; with a misplaced annotation
+below the regex literal with an apostrophe in `packages/db/src/index.ts`, the db build fails at
+that line while the quicker check passes it. The nine differences above are the quicker check's;
+the build has none of them.
+
 ## For Eric to decide
 
 1. IDEA.md §4.5 itself is untouched. Accept the errata reading — "separate named exports,
