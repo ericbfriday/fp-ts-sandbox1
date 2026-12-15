@@ -66,6 +66,7 @@ import {
   prisma7TimedOut,
   prisma7Unique,
   prisma7UniqueByFields,
+  prisma7UniqueNoConstraint,
   prisma7Unreachable,
   socketRefused,
   socketReset,
@@ -243,8 +244,24 @@ describe("mapPrismaError (P-codes)", () => {
   it("Prisma 7 (driver adapter) P2002 -> Conflict from meta.driverAdapterError.cause.constraint", () => {
     const byIndex = prisma7Unique()
     expect(mapPrismaError(byIndex)).toEqual(Conflict({ constraint: "users_email_key", cause: byIndex }))
+    // { fields } is captured since 2026-12-15 (a trigger-raised 23505 with a parseable detail
+    // and no constraint name, `prisma7-unique-raised-detail`).
     const byFields = prisma7UniqueByFields()
+    expect(byFields).toHaveProperty("code", "P2002")
     expect(mapPrismaError(byFields)).toEqual(Conflict({ field: "email", cause: byFields }))
+  })
+
+  it("P2002 with nothing to name (captured #120, 2026-12-15: a trigger-raised 23505 with no detail, both generations) -> Conflict with neither field nor constraint", () => {
+    // Prisma 6: meta.target null. Prisma 7: the adapter cause's constraint an own prop
+    // holding undefined. Either way the engine renders "(not available)".
+    for (const e of [prisma6UniqueNullTarget(), prisma7UniqueNoConstraint()]) {
+      expect(e).toHaveProperty("code", "P2002")
+      const mapped = mapPrismaError(e)
+      expect(mapped).toEqual(Conflict({ cause: e }))
+      expect(mapped).not.toHaveProperty("field")
+      expect(mapped).not.toHaveProperty("constraint")
+      expect(mapDbError(e)).toEqual(Conflict({ cause: e }))
+    }
   })
 
   it("P2003 (Prisma 6 meta.constraint / Prisma 7 adapter index) -> ForeignKeyViolation", () => {
@@ -474,14 +491,6 @@ describe("shapes read from vendor source, not provoked (#120)", () => {
 
   it("Neon non-400 HTTP failure (message only, code undefined) -> null (the caller's defect lane)", () => {
     expect(mapDbError(neonServerFailure())).toBe(null)
-  })
-
-  it("Prisma 6 P2002 with meta.target null (PG: the detail text did not parse) -> Conflict with neither field nor constraint", () => {
-    const e = prisma6UniqueNullTarget()
-    const mapped = mapPrismaError(e)
-    expect(mapped).toEqual(Conflict({ cause: e }))
-    expect(mapped).not.toHaveProperty("field")
-    expect(mapped).not.toHaveProperty("constraint")
   })
 
   it("Prisma 6 P2002 with meta.target as a plain string (MySQL's shape) -> Conflict with the constraint", () => {

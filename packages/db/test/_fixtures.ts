@@ -370,18 +370,23 @@ export const prisma6Unique = (): Error =>
   )
 
 /**
- * `U` (read from the query engine's source at Prisma 6.19.3's commit, see the header; not
- * provoked): on PostgreSQL `meta.target` is the field names parsed from the error's detail text,
- * or — when the text does not parse — `CannotParse`, which serde's untagged serialization emits
- * as `null` (the `null` itself follows from serde, not provoked). The message is the engine's
- * `Unique constraint failed on the {constraint}` template; the mapper reads no message.
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, `packages/db/capture`, scenario
+ * `prisma6-unique-raised-plain`; the fields below are the evidence entry verbatim): on
+ * PostgreSQL `meta.target` is `null` when the engine has nothing to parse — here a BEFORE
+ * INSERT trigger on `users_required` raising `unique_violation` with a message and NO detail,
+ * a 23505 with neither a constraint name nor `Key (…)` text (the source reading's
+ * `CannotParse`, now provoked; the reading also predicted an expression index's
+ * `Key (lower(email))=(…)` detail would not parse — it parsed, see the unique probe's
+ * `prisma6-unique-expression` entry). The message renders the missing constraint as
+ * "(not available)" where the reading had guessed the bare "{constraint}" template; the
+ * mapper reads no message, so only the fixture text changed. Maps to `Conflict` with neither
+ * field nor constraint.
  */
 export const prisma6UniqueNullTarget = (): Error =>
-  new PrismaClientKnownRequestError("Unique constraint failed on the {constraint}", {
-    code: "P2002",
-    meta: { modelName: "users", target: null },
-    clientVersion: "6.19.3"
-  })
+  new PrismaClientKnownRequestError(
+    "\nInvalid `prisma.users_required.create()` invocation:\n\n\nUnique constraint failed on the (not available)",
+    { code: "P2002", meta: { modelName: "users_required", target: null }, clientVersion: "6.19.3" }
+  )
 
 /** `U` (same source read): MySQL's 1062 mapping is `DatabaseConstraint::Index` — a plain index-name string. */
 export const prisma6UniqueStringTarget = (): Error =>
@@ -497,20 +502,62 @@ export const prisma7Unique = (): Error =>
     }
   )
 
-/** Not provoked: adapter-pg emits `{ fields }` when PG reports no constraint name (source read). */
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, `packages/db/capture/prisma7`, scenario
+ * `prisma7-unique-raised-detail`; the fields below are the evidence entry verbatim): the
+ * `{ fields }` shape — a 23505 whose ErrorResponse names NO constraint but carries a parseable
+ * `Key (email)=(…)` detail (here fabricated server-side by a BEFORE INSERT trigger on
+ * `users_required` raising `unique_violation` with a detail and no constraint name);
+ * adapter-pg parses the detail into the field list. The cause also carries `originalMessage`
+ * (the RAISE default, "unique_violation") and `table` present holding `undefined` — both
+ * absent from the source reading this fixture had stood for. Maps to `Conflict` with the
+ * field.
+ */
 export const prisma7UniqueByFields = (): Error =>
-  new PrismaClientKnownRequestError("Unique constraint failed on the fields: (`email`)", {
-    code: "P2002",
-    meta: {
-      driverAdapterError: driverAdapterError({
-        originalCode: "23505",
-        kind: "UniqueConstraintViolation",
-        constraint: { fields: ["email"] }
-      }),
-      modelName: "users"
-    },
-    clientVersion: "7.10.1"
-  })
+  new PrismaClientKnownRequestError(
+    "\nInvalid `prisma.users_required.create()` invocation:\n\n\nUnique constraint failed on the fields: (`email`)",
+    {
+      code: "P2002",
+      meta: {
+        modelName: "users_required",
+        driverAdapterError: driverAdapterError({
+          originalCode: "23505",
+          originalMessage: "unique_violation",
+          kind: "UniqueConstraintViolation",
+          constraint: { fields: ["email"] },
+          table: undefined
+        })
+      },
+      clientVersion: "7.10.1"
+    }
+  )
+
+/**
+ * Captured (#120, 2026-12-15, same run, scenario `prisma7-unique-raised-plain`; the fields
+ * below are the evidence entry verbatim): the same trigger provocation with a message and NO
+ * detail — a 23505 with neither constraint name nor `Key (…)` text — leaves the adapter's
+ * `constraint` an own prop holding `undefined` (`table` undefined too, `originalMessage` the
+ * raise's message) and the engine rendering "(not available)". Maps to `Conflict` with
+ * neither field nor constraint: the Prisma 7 branch the fixtures had not pinned.
+ */
+export const prisma7UniqueNoConstraint = (): Error =>
+  new PrismaClientKnownRequestError(
+    "\nInvalid `prisma.users_required.create()` invocation:\n\n\nUnique constraint failed on the (not available)",
+    {
+      code: "P2002",
+      meta: {
+        modelName: "users_required",
+        driverAdapterError: driverAdapterError({
+          originalCode: "23505",
+          originalMessage: "email already registered (capture-unique-plain)",
+          kind: "UniqueConstraintViolation",
+          constraint: undefined,
+          table: undefined
+        })
+      },
+      clientVersion: "7.10.1"
+    }
+  )
 
 export const prisma7ForeignKey = (): Error =>
   new PrismaClientKnownRequestError(

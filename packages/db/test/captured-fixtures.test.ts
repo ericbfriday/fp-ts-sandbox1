@@ -14,8 +14,11 @@ import {
   prisma6NotNullNoColumn,
   prisma6NotNullRequiredRefused,
   prisma6RawNotNull,
+  prisma6UniqueNullTarget,
   prisma7NotNull,
-  prisma7RawNotNull
+  prisma7RawNotNull,
+  prisma7UniqueByFields,
+  prisma7UniqueNoConstraint
 } from "./_fixtures.ts"
 
 interface EntryError {
@@ -73,8 +76,11 @@ const PAIRS: ReadonlyArray<readonly [string, "prisma6" | "prisma7", () => Error]
   ["prisma6-not-null-domain", "prisma6", prisma6NotNullNoColumn],
   ["prisma6-not-null-required-refused", "prisma6", prisma6NotNullRequiredRefused],
   ["prisma6-raw-not-null", "prisma6", prisma6RawNotNull],
+  ["prisma6-unique-raised-plain", "prisma6", prisma6UniqueNullTarget],
   ["prisma7-not-null-column", "prisma7", prisma7NotNull],
-  ["prisma7-raw-not-null", "prisma7", prisma7RawNotNull]
+  ["prisma7-raw-not-null", "prisma7", prisma7RawNotNull],
+  ["prisma7-unique-raised-detail", "prisma7", prisma7UniqueByFields],
+  ["prisma7-unique-raised-plain", "prisma7", prisma7UniqueNoConstraint]
 ]
 
 describe("Captured fixtures are literal dumps of the evidence document", () => {
