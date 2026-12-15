@@ -25,9 +25,10 @@ import { describe, expect, it } from "vitest"
 /* oxlint-disable no-unsafe-type-assertion -- wire probes: Next error shapes are structurally accessed in tests */
 
 import { GET } from "../src/app/api/profile/route"
-import { Forbidden } from "../src/app/profile/action-contract"
+import { Forbidden, type ProfileInputValues } from "../src/app/profile/action-contract"
 import { updateProfile } from "../src/app/profile/actions"
 import { formErrorsOf } from "../src/app/profile/form-errors"
+import { remembering, submittedValuesOf } from "../src/app/profile/form-values"
 import { getProfile, saveProfile } from "../src/lib/profiles"
 import { signIn, signOut, Unauthenticated } from "../src/lib/session"
 
@@ -209,6 +210,43 @@ describe("form errors (what profile-form renders)", () => {
       expect(form).toMatch(/^[A-Z][^{}]+\.$/)
       expect(form).not.toContain("[object")
     }
+  })
+})
+
+describe("form values (what the form hands back after a submit)", () => {
+  it("reads the two fields the form sends", () => {
+    expect(submittedValuesOf(formData({ displayName: "G", bio: "Pioneer." }))).toEqual({
+      displayName: "G",
+      bio: "Pioneer."
+    })
+  })
+
+  it("a missing field, or a file, reads as empty", () => {
+    const missing = new FormData()
+    expect(submittedValuesOf(missing)).toEqual({ displayName: "", bio: "" })
+    const file = formData()
+    file.set("bio", new File(["x"], "notes.txt", { type: "text/plain" }))
+    expect(submittedValuesOf(file).bio).toBe("")
+  })
+
+  it("the form's action records what was submitted and returns the server action's state unchanged", async () => {
+    const recorded: Array<ProfileInputValues> = []
+    const state = await remembering((values) => recorded.push(values), updateProfile)(
+      { ok: null },
+      formData({ displayName: "G" })
+    )
+    expect(recorded).toEqual([{ displayName: "G", bio: "Compiler pioneer." }])
+    // The real action's answer to the same submit: a returned ValidationFailure, not a throw.
+    expect(state).toEqual(await updateProfile({ ok: null }, formData({ displayName: "G" })))
+    expect(state.ok).toBe(false)
+  })
+
+  it("a valid submit is thrown out of the wrapper as the redirect sentinel, recorded first", async () => {
+    const recorded: Array<ProfileInputValues> = []
+    await expect(
+      remembering((values) => recorded.push(values), updateProfile)({ ok: null }, formData())
+    ).rejects.toSatisfy((e) => redirectOf(e) === "/profile/saved?id=u_1")
+    expect(recorded).toEqual([{ displayName: "Grace Hopper", bio: "Compiler pioneer." }])
   })
 })
 

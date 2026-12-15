@@ -57,18 +57,20 @@ cd examples/next-app && pnpm exec next dev    # or the development server
 ```
 
 (Both serving lines were run locally on 2026-12-12 and the flow below was driven in a browser
-against each; CI runs only the two build commands. The app ships no icon, so the browser's
+against each, and again on 2026-12-15 for the first bullet; CI runs only the two build commands. The app ships no icon, so the browser's
 console shows one 404 for `/favicon.ico`.)
 
 Then open `http://localhost:3000/profile` and try the failure path (each line below was seen in
 a browser on 2026-12-12, under `next start` and under `next dev`):
 
 - Submit a one-character display name — the message "Display name needs at least 2 characters"
-  appears under the field: the failure was returned, not thrown. What you typed does not stay
-  there: React resets a form's uncontrolled fields to their defaults when an action completes
-  without throwing ("Returning a validation error instead of throwing also triggers this
-  reset", says its `<form>` reference), so the field is back at "Ada Lovelace". No test
-  exercises this.
+  appears under the field: the failure was returned, not thrown. What you typed stays in the
+  fields. Until 2026-12-15 it did not: React resets a form's uncontrolled fields to their
+  defaults when an action completes without throwing ("Returning a validation error instead of
+  throwing also triggers this reset", says its `<form>` reference), so the field was back at
+  "Ada Lovelace". The form now keeps what it submitted and hands it back as the `defaultValue`s,
+  the reference's own remedy (`form-values.ts`; its pure part is tested, and the reset was seen
+  gone in a browser under both serving lines).
 - Type the second profile's display name (`charles babbage`, in any letter case) and submit —
   the form shows "That display name is already taken.": the `Conflict` path, below.
 - Submit a valid change — the `redirect()` sentinel leaves the action and the browser lands on
