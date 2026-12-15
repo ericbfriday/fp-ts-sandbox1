@@ -6,6 +6,7 @@ import { respond, sv } from "@friday-friday/hono"
 import type { Context, TypedResponse } from "hono"
 import { Hono } from "hono"
 import { hc } from "hono/client"
+import type { StatusCode } from "hono/utils/http-status"
 import { describe, expectTypeOf, it } from "vitest"
 import { z } from "zod"
 
@@ -100,5 +101,39 @@ describe("sv inference", () => {
     expectTypeOf(client.items).not.toBeNever()
     void client
     void itemsApp
+  })
+})
+
+describe("hc typing limits (both hono majors)", () => {
+  // Verified on hono 4.13.24 and 5.0.1 (2026-12-12) and pinned so the README can say them:
+  // docs/decisions/2026-12-12-hono-5.md, "A real server, under Bun and Deno".
+  const bare = new Hono().get("/guard", () => {
+    throw new Error("no session")
+  })
+  const declared = new Hono().get("/guard", (): Response => {
+    throw new Error("no session")
+  })
+  const conditional = new Hono().get("/guard", (c) => {
+    if (c.req.path === "/guard") throw new Error("no session")
+    return c.text("ok")
+  })
+
+  it("a route whose handler only throws has the return type never, and hc types that app's client as unknown", () => {
+    expectTypeOf(hc<typeof bare>("http://localhost")).toEqualTypeOf<unknown>()
+    expectTypeOf(hc<typeof declared>("http://localhost")).not.toBeUnknown()
+    expectTypeOf(hc<typeof conditional>("http://localhost")).not.toBeUnknown()
+  })
+
+  it("mounted under a parent, the parent's client is typed and simply omits that route", () => {
+    const parent = new Hono().get("/ok", (c) => c.text("hi")).route("/sub", bare)
+    const client = hc<typeof parent>("http://localhost")
+    expectTypeOf(client).not.toBeUnknown()
+    expectTypeOf<"sub" extends keyof typeof client ? true : false>().toEqualTypeOf<false>()
+  })
+
+  it("a respond route whose only response is Ok(undefined): hc widens the status (the documented limit)", async () => {
+    const voidApp = new Hono().get("/done", (c) => respond(c, ok(undefined), {}))
+    const res = await hc<typeof voidApp>("http://localhost").done.$get()
+    expectTypeOf(res.status).toEqualTypeOf<StatusCode>()
   })
 })

@@ -119,6 +119,9 @@ the tagged error, so the `NotFound` above arrives as `{ _tag: "NotFound", resour
 - Big monolithic `AppType`s hit TS2589. Split routes into per-slice sub-apps and export per-slice
   `hc<typeof users>` clients (Design Report §5.2; observed live in `test/hono.test.ts` — `respond`'s
   status-literal return types degrade generic inference for LATER declarations in the same file).
+- A route whose handler only throws has the return type `never`, and hono types `hc<typeof app>`
+  as `unknown` for that app — on hono 4 and 5 alike. Declare a return type (`(): Response =>`) or
+  throw conditionally; mounted under a parent, the parent's client just omits the route.
 - `HTTPException` header loss in `onError`, marked U in the report, is a test case here
   (`test/hono.test.ts`: custom status AND headers pass through).
 
