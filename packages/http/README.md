@@ -12,9 +12,9 @@ import { z } from "zod"
 
 const User = z.object({ id: z.string(), name: z.string() })
 
-// `schema` validates the body at runtime; it is typed `unknown`, so it does not drive `T` —
-// name the decoded type yourself or `T` is `unknown`.
-const r = await fetchResult<{ id: string; name: string }>("https://api.example.com/users/1", {
+// the schema drives `T`: the call infers the schema's output (no type argument needed), and an
+// explicit type argument disagreeing with the schema is a compile error (TS2322)
+const r = await fetchResult("https://api.example.com/users/1", {
   schema: User,
   timeoutMs: 5_000,
   retries: 1
@@ -69,12 +69,12 @@ Import `NetworkError`/`Timeout` from `@friday-friday/core` — http declares and
 
 ## API
 
-- `fetchResult<T>(url, opts?: FetchOptions): AsyncResult<T, FetchError>` — one boundary map: transport failure → `Err(NetworkError{reason})`; the per-attempt `timeoutMs` timer → `Err(Timeout{ms})`; non-2xx → `Err(HttpError{status, problem?})` (the body kept as `problem` only when it reads as problem+json); 204/205 → `Ok(undefined)`; other 2xx → schema decode (`Err(ValidationFailure)` on mismatch), then `Ok(json)` — an empty body is `Ok(undefined)`, invalid 2xx JSON is `Err(NetworkError)`. `retries` re-attempts transport arms only (backoff 50 ms · 2^attempt), never 4xx/5xx responses or aborts.
+- `fetchResult<T>(url, opts?: FetchOptions<T>): AsyncResult<T, FetchError>` — one boundary map: transport failure → `Err(NetworkError{reason})`; the per-attempt `timeoutMs` timer → `Err(Timeout{ms})`; non-2xx → `Err(HttpError{status, problem?})` (the body kept as `problem` only when it reads as problem+json); 204/205 → `Ok(undefined)`; other 2xx → schema decode (`Err(ValidationFailure)` on mismatch), then `Ok(json)` — an empty body is `Ok(undefined)`, invalid 2xx JSON is `Err(NetworkError)`. `opts.schema`'s output drives `T`: the call infers it, and an explicit type argument disagreeing with the schema is TS2322; without a schema, `T` is the raw-JSON contract (`unknown` unless you write it). `retries` re-attempts transport arms only (backoff 50 ms · 2^attempt), never 4xx/5xx responses or aborts.
 - `reconstruct(problem?: ProblemBody): WireError | null` — problem body → the server's tagged error via core `/wire` `fromWire`: `_tag` from `tag`, `message` from `detail`, safe props, and props that collided with reserved members (carried in `shadowed`); `null` when the body can't be attributed to a tag.
 - Type `FetchError` — the union above, exactly the adapter tag plus core's and schema's types (type-tested).
 - Type `HttpError` — the factory and the error type; `problem` holds the RFC 9457 body as received.
 - Type `ProblemBody` — a problem+json body as received; `tag` is the suite's extension carrying the server error `_tag`.
-- Type `FetchOptions` — `schema?`, `signal?` (forwarded, combined with the timer via `AbortSignal.any`), `timeoutMs?`, `retries?`.
+- Type `FetchOptions<T = unknown>` — `schema?` (a Standard Schema whose output drives `T`), `signal?` (forwarded, combined with the timer via `AbortSignal.any`), `timeoutMs?`, `retries?`.
 
 ## When not to use this
 
@@ -92,7 +92,10 @@ Import `NetworkError`/`Timeout` from `@friday-friday/core` — http declares and
 - Which signal fired decides the tag: user abort → defect, `timeoutMs` timer → `Timeout{ms}` — even when it expires while the body is being read (decision 2026-11-16-async-signal-handling).
 - Infrastructure tags cross the wire as tag + status only, so a `NetworkError` rebuilt from a server's problem body has no `reason` — the driver text stays server-side (ADR-0005; RFC-0001 §6; #90).
 - `fetchResult` always fills `reason` on a transport failure and `ms` on a timeout, but the rebuilt server-side twins carry neither — the asymmetry is the contract, not a bug (module header; tested).
-- 204 and 205 carry no content per RFC 9110 §15.3.5/§15.3.6, so there is nothing to decode — they answer `Ok(undefined)` before any schema runs (tested).
+- 204 and 205 carry no content per RFC 9110 §15.3.5/§15.3.6, so there is nothing to decode — they answer `Ok(undefined)` before any schema runs (tested). A call
+  that passes a schema is typed as the schema's output there (the runtime value is still
+  `Ok(undefined)`), and `fetchResult<void>(url, { schema })` no longer compiles: with a schema,
+  leave the type argument out.
 
 ## Further
 

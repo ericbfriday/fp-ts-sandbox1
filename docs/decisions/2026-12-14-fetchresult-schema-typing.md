@@ -1,8 +1,26 @@
 # 2026-12-14 — `fetchResult`: let the schema drive `T` (`FetchOptions<T>`, `schema: StandardSchemaV1<unknown, T>`)
 
-**Status: proposed (awaiting Eric).** A type-level change to a shipped export's shape
-(`FetchOptions` becomes generic, `fetchResult` takes `FetchOptions<T>`); the register row asks for
-this note first. The prototype lives in a scratch copy; nothing in the tree changes here.
+**Status: proposed (awaiting Eric) at the time; decided 2026-12-15 and implemented — see below.**
+A type-level change to a shipped export's shape (`FetchOptions` becomes generic, `fetchResult`
+takes `FetchOptions<T>`); the register row asks for this note first. The prototype lived in a
+scratch copy when this was written; nothing in the tree had changed yet.
+
+**Decision (2026-12-15).** Eric delegated the choice. The agent landed the prototype verbatim as
+a type-only slice: `FetchOptions<T = unknown>` with `schema?: StandardSchemaV1<unknown, T>` and
+`fetchResult<T>(url, opts?: FetchOptions<T>): AsyncResult<T, FetchError>` (`StandardSchemaV1` from
+`@friday-friday/schema`'s types-only re-export; the `opts.schema as never` and `decoded.value as T`
+assertions and the `Result<unknown, ValidationFailure>` annotation on `decoded` dropped;
+`json as T` in no-schema mode and `undefined as T` for 204/205 kept). The +572 instantiation delta
+was accepted as-is — no `tooling/type-budget` fixture pair added — and re-measured with the note's
+exact probe and flags at the landed slice: 861 → 1433 instantiations and 1322 → 1779 types,
+identical across two runs (the probe imports this package's source by its `.ts` path, so both runs
+report the same lone TS5097 on the import specifier; it does not affect the counters). The
+204/205-with-schema typing is documented, not changed: it is stated in `FetchOptions.schema`'s
+TSDoc, and runtime behavior is untouched — the rebuilt dist's token stream is identical to the
+parent's (736 = 736 tokens, byte-identical modulo comments) and `pnpm run size` keeps
+`@friday-friday/http` at 946 B of its 2 kB limit. Type tests pin the note's (a)-(d) on zod
+(the package's devDependency; valibot is not installed in `packages/http`, so it stays unprobed
+here).
 
 ## What was wrong (register row, "Found while documenting" 2026-12-12)
 
@@ -124,7 +142,9 @@ do not need.
 ## What it can break
 
 - **The one class of call that stops compiling**: an explicit type argument that disagrees with
-  the schema's output. That is the point — today it compiles and lies. Nothing in-repo does it
+  the schema's output — which includes `fetchResult<void>(url, { schema })`, the shape a
+  schema-validated 204 call used to be written in: it is TS2322 now, and the call needs no type
+  argument (named by the review of the implementing commit; pinned by a type test). That is the point — today it compiles and lies. Nothing in-repo does it
   (the package's own tests re-run green against the prototype; the README example's type argument
   agrees with its schema, and stays valid as-is or can drop the argument).
 - **`FetchOptions` becomes generic** — with a default, so `FetchOptions` as a bare type name keeps
@@ -160,24 +180,32 @@ do not need.
    Cost: +572 instantiations on the probe, a generic interface in the public surface, and the
    204/205 wart above.
 
-## For Eric to decide
+## Decided (was: for Eric to decide)
 
-- Land the signature (a type-only slice: source edits, README/TSDoc updates, and type tests pinning
-  (a)–(d)), or keep option 1.
-- The instantiation delta (+572 on the probe): acceptable as-is, or add an http fixture pair to
-  `tooling/type-budget` (today the budget covers core, hono and tRPC only).
-- The 204/205-with-schema typing: document it (recommended — runtime behavior is unchanged), or
-  make schema-mode results `AsyncResult<T | undefined, …>`, which is more honest but noisier for
-  every ordinary 200 call.
+- **Land the signature — landed.** The slice changed `packages/http/src/index.ts` (signatures +
+  TSDoc), rewrote the README's example and API lines to the schema-drives-`T` contract, and pinned
+  (a)-(d) in `packages/http/test/http.test-d.ts`: (a) inference through the zod schema; (b) every
+  pre-change call shape still compiles (explicit type argument with a schema, no-schema with and
+  without a type argument, `fetchResult<void>`); (c) a disagreeing explicit type argument is
+  TS2322, pinned with `@ts-expect-error` (the flip proof fails that test against the parent
+  source, where the call compiles); (d) a hand-rolled validate-only `StandardSchemaV1` (no
+  `types` property) still compiles and infers `unknown`. Zod only — it is the devDependency;
+  valibot was not added.
+- **The instantiation delta — accepted as-is.** No http fixture pair in `tooling/type-budget`;
+  the probe re-run at the landed slice reproduces the delta exactly (861 → 1433, +572;
+  1322 → 1779, +457; identical across two runs each way), and `pnpm run check` (which runs the
+  type budget for core, hono and tRPC) passes unchanged.
+- **The 204/205-with-schema typing — documented.** `FetchOptions.schema`'s TSDoc states that a
+  schema-bearing call to a 204/205 is typed as the schema's output while the runtime value is
+  `Ok(undefined)` (the schema never runs there, RFC 9110); runtime behavior is unchanged.
 
 ## Not verified (U)
 
-- TypeScript 6.0 and 7.1 (beta / rc): the matrix runs three compilers; everything above ran on the
-  local 7.0.2 only. Inference through the spec's `InferOutput` (an indexed access under
+- TypeScript 6.0 and 7.1 (beta / rc): the matrix runs three compilers; the landed slice was
+  checked on the local 7.0.2 only (`pnpm run check` and the type tests do not run the other
+  compiler legs locally). Inference through the spec's `InferOutput` (an indexed access under
   `NonNullable`) is exactly the kind of type that pre-releases have moved on before (#115).
-- arktype (installed as a fixture) was not probed; only zod and valibot were.
-- `pnpm run size` / `size` budget and `pack:check` (publint + attw) were not run against the
-  scratch build; the runtime bundle is byte-identical (measured), so the budget should not move,
-  but the packed declaration output was not exercised.
+- arktype (installed as a fixture) was not probed; only zod was (and valibot only in this note's
+  2026-12-14 scratch measurements — the landed slice pins zod alone).
 - Vendors that type `~standard.validate` to reject the spec's `(value: unknown)` signature, or
   that implement an older spec draft, were not surveyed.

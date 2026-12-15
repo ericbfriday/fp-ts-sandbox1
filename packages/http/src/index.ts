@@ -2,7 +2,10 @@
  * `@friday-friday/http` — HTTP client adapter (Design Report §5.9).
  *
  * `fetchResult(url, { schema, signal, timeoutMs, retries })` returns
- * `AsyncResult<T, HttpError | NetworkError | Timeout | ValidationFailure>`.
+ * `AsyncResult<T, HttpError | NetworkError | Timeout | ValidationFailure>`. With `opts.schema`,
+ * the schema's Standard Schema output drives `T` (the call infers it, and a disagreeing explicit
+ * type argument is TS2322 — decision note 2026-12-14-fetchresult-schema-typing); without one,
+ * `T` is the caller's raw-JSON contract (`unknown` unless you write it).
  *
  * Round-trip contract: a non-2xx `application/problem+json` (RFC 9457) body is kept raw on
  * `HttpError.problem`, and `reconstruct()` rebuilds the server's tagged error from it through
@@ -30,7 +33,7 @@ import {
   toPanic
 } from "@friday-friday/core"
 import { fromWire, type WireError } from "@friday-friday/core/wire"
-import { parseAsync, type ValidationFailure } from "@friday-friday/schema"
+import { parseAsync, type StandardSchemaV1, type ValidationFailure } from "@friday-friday/schema"
 
 /** RFC 9457 problem+json body, as received. `tag` is our extension carrying the server error `_tag`. */
 export interface ProblemBody {
@@ -76,20 +79,28 @@ const isProblemBody = (body: unknown): body is ProblemBody =>
   ["type", "title", "tag"].some((k) => typeof Reflect.get(body, k) === "string")
 
 /**
- * Options for {@link fetchResult}: `schema` decodes the 2xx body with any Standard Schema — it
- * is typed `unknown`, so it does NOT drive `T`: write `fetchResult<T>` yourself (a schema/type
- * mismatch is an unchecked assertion); `signal` aborts (a user abort rejects with `Panic` — a
- * defect — and is never retried); `timeoutMs` is a per-attempt timer whose firing alone is
- * `Err(Timeout{ms})`; `retries` re-fires only on transport failures (`NetworkError`/`Timeout`),
- * never on 4xx/5xx or aborts.
+ * Options for {@link fetchResult}: `schema` decodes the 2xx body with any Standard Schema and
+ * drives `T` — a call with a schema infers the schema's output type, and an explicit type
+ * argument that disagrees with it is TS2322 (decision note 2026-12-14-fetchresult-schema-typing);
+ * `signal` aborts (a user abort rejects with `Panic` — a defect — and is never retried);
+ * `timeoutMs` is a per-attempt timer whose firing alone is `Err(Timeout{ms})`; `retries` re-fires
+ * only on transport failures (`NetworkError`/`Timeout`), never on 4xx/5xx or aborts.
  */
-export interface FetchOptions {
+export interface FetchOptions<T = unknown> {
   /**
-   * Standard Schema validated against a 2xx JSON body (via `@friday-friday/schema`). Typed
-   * `unknown` on purpose: it does not drive `T` — a mismatch with the `fetchResult<T>` you
-   * wrote is an unchecked assertion, so keep them in step (the README's example pairs them).
+   * Standard Schema validated against a 2xx JSON body (via `@friday-friday/schema`). Its output
+   * type drives `T`: the call infers it, and an explicit type argument disagreeing with the
+   * schema is a compile error (TS2322) — the unchecked assertion this option used to be is gone.
+   * A spec-legal vendor with no `types` property (validate-only) still compiles and infers the
+   * default `T = unknown`. One documented gap: 204/205 carry no content (RFC 9110), so they
+   * answer `Ok(undefined)` before any schema runs — a schema-bearing call to such a response is
+   * typed as the schema's output while the runtime value is `Ok(undefined)`. The mismatch is
+   * documented, not widened (the README's 204 note says the same). One call shape that used to
+   * compile no longer does: `fetchResult<void>(url, { schema })` is TS2322, because `void`
+   * disagrees with a schema's output — a call with a schema needs no type argument. A schema
+   * whose type is a union of schemas does need one: `fetchResult<A | B>(url, { schema })`.
    */
-  readonly schema?: unknown
+  readonly schema?: StandardSchemaV1<unknown, T>
   /**
    * Forwarded to `fetch` (combined with `timeoutMs` via `AbortSignal.any`). A user abort is a
    * defect, as everywhere in core (`tryAsync`, `/async` `timeout`): the promise rejects with
@@ -116,9 +127,11 @@ const sleep = (ms: number, signal: AbortSignal | undefined): Promise<void> =>
 /**
  * `fetch` as an AsyncResult. Transport errors → `Err(NetworkError)`; the `timeoutMs` timer →
  * `Err(Timeout{ms})`; non-2xx → `Err(HttpError)` with the parsed problem body (if any; rebuild
- * the server's tagged error with `reconstruct`); 204/205 → `Ok(undefined)`; other 2xx → schema
- * decode (`Err(ValidationFailure)` on mismatch) then `Ok(json)`, where an empty body is
- * `undefined`. A user abort rejects with `Panic` (see `FetchOptions.signal`).
+ * the server's tagged error with `reconstruct`); 204/205 → `Ok(undefined)` (before any schema
+ * runs); other 2xx → schema decode (`Err(ValidationFailure)` on mismatch) then `Ok(json)`, where
+ * an empty body is `undefined`. `T` comes from `opts.schema`'s output when one is given (the
+ * call infers it; a disagreeing explicit type argument is TS2322) and is the caller's raw-JSON
+ * contract otherwise. A user abort rejects with `Panic` (see `FetchOptions.signal`).
  *
  * @example
  * ```ts
@@ -127,17 +140,17 @@ const sleep = (ms: number, signal: AbortSignal | undefined): Promise<void> =>
  *
  * const User = z.object({ id: z.string() })
  *
- * const r = await fetchResult<z.infer<typeof User>>("https://api.example.com/user", {
- *   schema: User,
+ * const r = await fetchResult("https://api.example.com/user", {
+ *   schema: User, // the schema drives T: `r` is Result<{ id: string }, FetchError>
  *   timeoutMs: 5_000,
  *   retries: 1 // transport failures only, never 4xx/5xx
  * })
  * if (r.ok) r.value.id // => the decoded 2xx JSON body
- * else if (r.error._tag === "HttpError") reconstruct(r.error.problem) // => server's tagged error, or null
+ * else if (r.error._tag === "HttpError") reconstruct(r.error.problem) // => the server's tagged error, or null
  * else r.error._tag // => "NetworkError" | "Timeout" | "ValidationFailure"
  * ```
  */
-export function fetchResult<T>(url: string, opts?: FetchOptions): AsyncResult<T, FetchError> {
+export function fetchResult<T>(url: string, opts?: FetchOptions<T>): AsyncResult<T, FetchError> {
   return (async () => {
     for (let attempt = 0;; attempt++) {
       const r = await attempt_<T>(url, opts)
@@ -152,7 +165,7 @@ export function fetchResult<T>(url: string, opts?: FetchOptions): AsyncResult<T,
 
 const reasonOf = (cause: unknown): string => cause instanceof Error ? cause.message : String(cause)
 
-const attempt_ = async <T>(url: string, opts: FetchOptions | undefined): Promise<Result<T, FetchError>> => {
+const attempt_ = async <T>(url: string, opts: FetchOptions<T> | undefined): Promise<Result<T, FetchError>> => {
   const user = opts?.signal
   const ms = opts?.timeoutMs
   const budget = ms === undefined ? undefined : AbortSignal.timeout(ms)
@@ -205,11 +218,9 @@ const attempt_ = async <T>(url: string, opts: FetchOptions | undefined): Promise
     return err(NetworkError({ reason: `invalid JSON body: ${reasonOf(cause)}` }))
   }
   if (opts?.schema !== undefined) {
-    // oxlint-disable-next-line no-unsafe-type-assertion -- schema is validated as StandardSchemaV1 at the boundary; keep the adapter generic
-    const decoded: Result<unknown, ValidationFailure> = await parseAsync(opts.schema as never, json)
+    const decoded = await parseAsync(opts.schema, json)
     if (!decoded.ok) return err(decoded.error)
-    // oxlint-disable-next-line no-unsafe-type-assertion -- schema decode guarantees the T shape (adapter contract)
-    return ok(decoded.value as T)
+    return ok(decoded.value)
   }
   // oxlint-disable-next-line no-unsafe-type-assertion -- no-schema mode: T is the caller's raw-JSON contract
   return ok(json as T)
