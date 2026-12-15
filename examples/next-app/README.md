@@ -78,9 +78,11 @@ a browser on 2026-12-12, under `next start` and under `next dev`):
 - Submit a valid change — the `redirect()` sentinel leaves the action and the browser lands on
   `/profile/saved?id=u_1`, which shows the saved profile
   (`src/app/profile/saved/page.tsx`). `test/redirect-targets.test.ts` checks that every literal
-  redirect target in the app resolves to a route. `/profile` itself is prerendered at build
-  time, so a later visit shows the fixture's original values; only `/profile/saved` is rendered
-  per request.
+  redirect target in the app resolves to a route. `/profile` renders per request since
+  2026-12-15 (`export const dynamic = "force-dynamic"`; `test/mutable-store-pages.test.ts` keeps
+  every page that reads a mutable store out of prerendering), so a later visit shows the saved
+  profile. Until then it was prerendered at build time and showed the fixture's original values
+  after a save.
 - `/profile/saved?id=ghost`, or with no id, shows Next's 404 page: the `notFound()` sentinel.
 - `GET /api/profile?id=ghost` answers 404 `application/problem+json` with `"tag": "NotFound"`;
   `?id=u_1` answers 200 JSON.
