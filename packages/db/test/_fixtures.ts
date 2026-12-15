@@ -33,6 +33,29 @@
  * 1062 → the index name. The `TypeError("fetch failed")` → socket chain is the Node 24.18.0
  * shape measured against a refused loopback port the same day.
  *
+ * Read, not provoked (2026-12-15): Prisma's code for a database NOT NULL violation, `P2011`,
+ * and the shapes it arrives in. Prisma 6.19.3 (prisma/prisma-engines at tag `6.19.3`): quaint
+ * turns SQLSTATE 23502 into `NullConstraintViolation { constraint:
+ * DatabaseConstraint::fields(column) }` (`quaint/src/connector/postgres/error.rs` 73–76); the
+ * query connector wraps that kind as the user-facing error `P2011`
+ * (`query-engine/connectors/query-connector/src/error.rs` 22–26), defined as "Null constraint
+ * violation on the {constraint}" (`libs/user-facing-errors/src/query_engine/mod.rs` 139–143;
+ * 7–14 defines `DatabaseConstraint`, serialized untagged — a field list is an array), and
+ * `meta` is that struct serialized (`libs/user-facing-errors/src/lib.rs` 50–56). `@prisma/client`
+ * 6.19.3 hands `meta` on unchanged, `modelName` added for a model query (`runtime/library.mjs`,
+ * bundled). Prisma 7.10.1: `@prisma/adapter-pg`'s `case "23502"` names the kind
+ * `NullConstraintViolation` but lifts a column list only out of a `Key (…)` detail, which a NOT
+ * NULL violation does not carry (PostgreSQL 16 reports it with `Failing row contains …` or no
+ * detail at all: `src/backend/executor/execMain.c` 2073–2079 at `REL_16_STABLE`), so
+ * `constraint` is left undefined (`dist/index.js` 436–452,
+ * 493–499; its one conversion site, 702, serves raw queries too); the client engine maps the
+ * kind to `P2011` and renders a missing constraint as "(not available)"
+ * (`packages/client-engine-runtime/src/user-facing-error.ts` 159–160, 267–275; a raw query is
+ * wrapped as `P2010` with `{ driverAdapterError }`, 82–88), and `@prisma/client` 7.10.1 passes
+ * `meta` through (`runtime/client.mjs`, bundled). The "Invalid `prisma.…()` invocation" prefix
+ * is the client's, as in the captured fixtures. Not read: what Prisma 6 emits when PG names
+ * no column.
+ *
  * Connection failures (#88), captured 2026-11-19 on Node 24.22 against the same PostgreSQL
  * 16.15, from the same driver versions plus `@prisma/adapter-pg` 7.10.1 and a generated
  * Prisma 6.19.3 client:
@@ -65,7 +88,7 @@
  *
  * Shapes marked `U` below are hand-built from the vendor's docs or source and were not
  * provoked: class-08 SQLSTATEs other than 08P01, 57P02, Prisma P1002, and everything in the
- * dated 2026-12-14 paragraph above.
+ * dated 2026-12-14 and 2026-12-15 paragraphs above.
  */
 
 /** Rebuilt pg-protocol `DatabaseError`: `name` is the protocol message name ("error"). */
@@ -298,6 +321,23 @@ export const prisma6NotFound = (): Error =>
     }
   )
 
+/**
+ * `U` (read from the vendors' source at Prisma 6.19.3, see the header; not provoked): a database
+ * NOT NULL violation on a model query is P2011. `meta.constraint` is the column PG names, as an
+ * array (`DatabaseConstraint::Fields`, serialized untagged); the message's tail is the engine's
+ * "Null constraint violation on the {constraint}" with `{constraint}` rendered as
+ * `fields: (`title`)`.
+ */
+export const prisma6NotNull = (): Error =>
+  new PrismaClientKnownRequestError(
+    "\nInvalid `prisma.posts.create()` invocation:\n\n\nNull constraint violation on the fields: (`title`)",
+    {
+      code: "P2011",
+      meta: { modelName: "posts", constraint: ["title"] },
+      clientVersion: "6.19.3"
+    }
+  )
+
 // --- Prisma 7 (driver adapters, @prisma/adapter-pg) -----------------------------------
 
 const driverAdapterError = (cause: Record<string, unknown>): Record<string, unknown> => ({
@@ -351,6 +391,30 @@ export const prisma7ForeignKey = (): Error =>
           originalMessage: "insert or update on table \"posts\" violates foreign key constraint \"posts_user_id_fkey\"",
           kind: "ForeignKeyConstraintViolation",
           constraint: { index: "posts_user_id_fkey" }
+        })
+      },
+      clientVersion: "7.10.1"
+    }
+  )
+
+/**
+ * `U` (same reading, at Prisma 7.10.1): the adapter names the kind `NullConstraintViolation` but
+ * finds no column — it reads one only out of a `Key (…)` detail — so `constraint` is an own prop
+ * holding `undefined` and no column reaches `meta`; the engine renders the missing constraint as
+ * "(not available)".
+ */
+export const prisma7NotNull = (): Error =>
+  new PrismaClientKnownRequestError(
+    "\nInvalid `prisma.posts.create()` invocation:\n\n\nNull constraint violation on the (not available)",
+    {
+      code: "P2011",
+      meta: {
+        modelName: "posts",
+        driverAdapterError: driverAdapterError({
+          originalCode: "23502",
+          originalMessage: "null value in column \"title\" of relation \"posts\" violates not-null constraint",
+          kind: "NullConstraintViolation",
+          constraint: undefined
         })
       },
       clientVersion: "7.10.1"
@@ -596,6 +660,45 @@ export const prisma7RawUndefinedTable = (): Error =>
     meta: { driverAdapterError: prisma7Postgres("42P01", "relation \"nope\" does not exist") },
     clientVersion: "7.10.1"
   })
+
+/**
+ * `U` (the captured P2010 pair above with 23502 in place of 57P01): a raw query's NOT NULL
+ * violation. Prisma 6 keeps the SQLSTATE in `meta.code`.
+ */
+export const prisma6RawNotNull = (): Error =>
+  new PrismaClientKnownRequestError(
+    "\nInvalid `prisma.$queryRawUnsafe()` invocation:\n\n\nRaw query failed. Code: `23502`. Message: `null value in column \"title\" of relation \"posts\" violates not-null constraint`",
+    {
+      code: "P2010",
+      meta: {
+        code: "23502",
+        message: "null value in column \"title\" of relation \"posts\" violates not-null constraint"
+      },
+      clientVersion: "6.19.3"
+    }
+  )
+
+/**
+ * `U`: the same through Prisma 7. A raw query is wrapped as P2010 whatever the adapter mapped,
+ * so the cause carries the kind `NullConstraintViolation` (`originalCode` 23502) rather than the
+ * `kind: "postgres"` + `code` pair of an unrecognized SQLSTATE (the captured pair above).
+ */
+export const prisma7RawNotNull = (): Error =>
+  new PrismaClientKnownRequestError(
+    "\nInvalid `prisma.$queryRawUnsafe()` invocation:\n\n\nRaw query failed. Code: `23502`. Message: `null value in column \"title\" of relation \"posts\" violates not-null constraint`",
+    {
+      code: "P2010",
+      meta: {
+        driverAdapterError: driverAdapterError({
+          originalCode: "23502",
+          originalMessage: "null value in column \"title\" of relation \"posts\" violates not-null constraint",
+          kind: "NullConstraintViolation",
+          constraint: undefined
+        })
+      },
+      clientVersion: "7.10.1"
+    }
+  )
 
 /** Captured (#99): Prisma 6 model query hit by 57P01: no code, the SQLSTATE only in Rust debug text. */
 export const prisma6ModelAdminShutdown = (): Error =>

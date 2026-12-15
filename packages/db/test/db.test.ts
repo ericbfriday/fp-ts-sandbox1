@@ -39,7 +39,9 @@ import {
   prisma6ForeignKey,
   prisma6ModelAdminShutdown,
   prisma6NotFound,
+  prisma6NotNull,
   prisma6RawAdminShutdown,
+  prisma6RawNotNull,
   prisma6ReachedButTimedOut,
   prisma6Unique,
   prisma6UniqueNullTarget,
@@ -50,7 +52,9 @@ import {
   prisma7ForeignKey,
   prisma7ModelAdminShutdown,
   prisma7NotFound,
+  prisma7NotNull,
   prisma7RawAdminShutdown,
+  prisma7RawNotNull,
   prisma7RawUndefinedTable,
   prisma7TimedOut,
   prisma7Unique,
@@ -209,6 +213,25 @@ describe("mapPrismaError (P-codes)", () => {
   it("unknown P-codes and SQLSTATEs -> null", () => {
     expect(mapPrismaError({ code: "P9999" })).toBe(null)
     expect(mapPrismaError(pgUnique())).toBe(null)
+  })
+
+  // The two tests below pin a documented gap (README, "Errors"): Prisma's not-null code is known
+  // and not mapped. Each asserts the fixture's code first, so a pin of `null` cannot pass on a
+  // mistyped fixture. The first flips the day a `P2011` mapping lands.
+  it("P2011, a database NOT NULL violation on a model query (U, read from source) -> null: pins the gap", () => {
+    for (const e of [prisma6NotNull(), prisma7NotNull()]) {
+      expect(e).toHaveProperty("code", "P2011")
+      expect(mapPrismaError(e)).toBe(null)
+      expect(mapDbError(e)).toBe(null)
+    }
+  })
+
+  it("P2010 wrapping 23502, a raw query's NOT NULL violation (U) -> null: not a connection failure", () => {
+    for (const e of [prisma6RawNotNull(), prisma7RawNotNull()]) {
+      expect(e).toHaveProperty("code", "P2010")
+      expect(mapPrismaError(e)).toBe(null)
+      expect(mapDbError(e)).toBe(null)
+    }
   })
 })
 

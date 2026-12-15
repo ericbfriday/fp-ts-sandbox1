@@ -52,8 +52,9 @@ export type ForeignKeyViolation = ReturnType<typeof ForeignKeyViolation>
 
 /**
  * Adapter tag for a NOT NULL violation: `{ _tag, constraint?, column? }`. Produced only by
- * `mapPgError` (SQLSTATE `23502`) — `mapPrismaError` maps no Prisma P-code to it; check with
- * `NotNullViolation.is` (Design Report §5.9).
+ * `mapPgError` (SQLSTATE `23502`): Prisma's own code for it, `P2011` (`U`: read from source,
+ * not provoked), is not mapped (see {@link mapPrismaError}); check with `NotNullViolation.is`
+ * (Design Report §5.9).
  */
 export const NotNullViolation: ErrorFactory<"NotNullViolation", ConstraintLocation> = taggedError(
   "NotNullViolation"
@@ -215,6 +216,8 @@ const prismaCode = (node: Probe): string | undefined =>
  * engine) and 7.10 (`@prisma/adapter-pg`) on PostgreSQL 16, except P1002 (`U`, not provoked).
  * Deliberately not read (#99): a Prisma 6 model query cut off by 57P01 throws
  * `PrismaClientUnknownRequestError` with no code, the SQLSTATE only inside Rust debug text.
+ * Also not mapped: `P2011`, a database NOT NULL violation on a model query (`U`: read
+ * 2026-12-15 from the vendors' source at 6.19.3 and 7.10.1, not provoked; README).
  * Returns `null` otherwise.
  */
 export function mapPrismaError(e: unknown): Conflict | ForeignKeyViolation | NotFound | DbUnavailable | null {

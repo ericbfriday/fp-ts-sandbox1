@@ -67,7 +67,7 @@ a red matrix, so re-verify before relying on a shape across a driver upgrade.
 | --------------------- | ------------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `Conflict`            | `field?`, `constraint?`  | 409                                                  | core (ADR-0005) — produced from unique violations (pg `23505`, Prisma `P2002`) |
 | `ForeignKeyViolation` | `constraint?`, `column?` | 500 `InternalDefect` unless your status map names it | `@friday-friday/db` (pg `23503`, Prisma `P2003`)                               |
-| `NotNullViolation`    | `column?`, `constraint?` | 500 `InternalDefect` unless your status map names it | `@friday-friday/db` (pg `23502`)                                               |
+| `NotNullViolation`    | `column?`, `constraint?` | 500 `InternalDefect` unless your status map names it | `@friday-friday/db` (pg `23502`; Prisma's `P2011` is not mapped — see below)   |
 | `NotFound`            | `resource?`, `id?`       | 404                                                  | core — produced from Prisma `P2025`                                            |
 | `DbUnavailable`       | none                     | 503 (tag + status only, ADR-0005/#87)                | core — produced from connection failures                                       |
 
@@ -93,6 +93,17 @@ them). Honesty about the shapes:
   `ECONNREFUSED` / `ECONNRESET` / `ENOTFOUND` / `ETIMEDOUT` (e.g. `EPIPE`); a Prisma 6
   `PrismaClientInitializationError` whose text is not "Can't reach database server" (e.g. bad
   credentials).
+- Not mapped, pending a decision — Prisma's not-null violation. A database NOT NULL violation on a
+  Prisma **model** query is `P2011` in both generations (read 2026-12-15 from the vendors' source
+  at Prisma 6.19.3 and 7.10.1, not provoked — `U`): Prisma 6's engine turns SQLSTATE `23502` into
+  `P2011` with the column PG names in `meta.constraint` (an array); Prisma 7's `@prisma/adapter-pg`
+  names the kind `NullConstraintViolation` but lifts a column only out of a `Key (…)` detail line,
+  which a NOT NULL violation does not carry, so no column reaches `meta`. `mapPrismaError` returns
+  `null` for both today, as it does for a **raw** query's not-null violation (`P2010` wrapping
+  `23502`): the caller rethrows, as for any unrecognized error (pinned in `test/db.test.ts`).
+  A prototype that maps `P2011` → `NotNullViolation` measures 1017 B gzipped against this
+  package's 1 kB budget (995 B today; 1013 B if Prisma 6's column is not read), so it waits on
+  the maintainer (the plan's register).
 
 ## API
 
@@ -101,8 +112,8 @@ them). Honesty about the shapes:
   connection codes), on the error or up to 5 hops down `cause` (drizzle wrappers map).
 - `mapPrismaError(e: unknown): Conflict | ForeignKeyViolation | NotFound | DbUnavailable | null` —
   reads the P-code on `code` or `errorCode`; `P2010`/`P2039` map only when the wrapped SQLSTATE
-  is a connection failure; the one message read is Prisma 6's codeless lazy-connect text, and
-  only on `PrismaClientInitializationError`.
+  is a connection failure; `P2011` (not null) is not mapped; the one message read is Prisma 6's
+  codeless lazy-connect text, and only on `PrismaClientInitializationError`.
 - `mapDbError(e: unknown): MappedDbError | null` — Prisma first, then PG (one codebase can carry
   both vocabularies). Every mapper returns `null` for anything it does not recognize, and the original
   throw rides on the mapped error's `cause` for server-side logging. They read codes — one
