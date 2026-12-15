@@ -788,8 +788,9 @@ export const fetchFailedTypeError = (): TypeError => new TypeError("fetch failed
 /**
  * `U` (built from index.js 1311–1317, not provoked): Neon's HTTP transport catches a throwing
  * `fetch` and throws `new NeonDbError(\`Error connecting to database: ${G}\`)` with the original
- * on `sourceError` — `cause` stays unset and `code` undefined, the one chain the cause walk
- * never reaches.
+ * on `sourceError` — `cause` stays unset and `code` undefined. The walk reads `sourceError`, so
+ * this maps to `DbUnavailable` (decided 2026-12-15,
+ * `docs/decisions/2026-12-14-db-neon-sourceerror.md`).
  */
 export const neonFetchFailure = (): Error =>
   new NeonDbError("Error connecting to database: TypeError: fetch failed", { sourceError: fetchFailedTypeError() })

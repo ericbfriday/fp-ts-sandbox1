@@ -78,8 +78,9 @@ them). Honesty about the shapes:
 - `U` — read from vendor source, not provoked: class-08 SQLSTATEs other than `08P01`; `57P02` (PG 16
   sent it as a WARNING notice in the capture); Prisma `P1002`; Prisma 7's `{ fields }` constraint shape
   (adapter-pg's source). Also, since 2026-12-14: Neon's serverless driver (pg-style SQLSTATE fields on
-  both transports; a fetch failure's original sits on `sourceError`, which the `cause` walk never reads,
-  so a lost connection stays a defect — `docs/decisions/2026-12-14-db-neon-sourceerror.md`, proposed)
+  both transports; a fetch failure's original sits on `sourceError`, which the walk also reads, so a
+  lost connection maps to `DbUnavailable` like every other driver's —
+  `docs/decisions/2026-12-14-db-neon-sourceerror.md`, decided 2026-12-15)
   and Prisma 6's PostgreSQL `meta.target` (field names or `null`; the plain index-name string is MySQL's).
 - Deliberately unmapped — pg's codeless "Connection terminated unexpectedly" / "timeout expired"
   (a bare `Error`: an app's `new Error` with the same text is indistinguishable); a Prisma 6
@@ -112,7 +113,8 @@ them). Honesty about the shapes:
 
 - `mapPgError(e: unknown): Conflict | ForeignKeyViolation | NotNullViolation | DbUnavailable | null` —
   reads the SQLSTATE on `code` (pg and postgres-js shapes, Node socket codes, postgres-js
-  connection codes), on the error or up to 5 hops down `cause` (drizzle wrappers map).
+  connection codes), on the error or up to 5 hops down `cause` (drizzle wrappers map; Neon's
+  fetch-failure `sourceError` too).
 - `mapPrismaError(e: unknown): Conflict | ForeignKeyViolation | NotFound | DbUnavailable | null` —
   reads the P-code on `code` or `errorCode`; `P2010`/`P2039` map only when the wrapped SQLSTATE
   is a connection failure; `P2011` (not null) is not mapped; the one message read is Prisma 6's
@@ -141,7 +143,8 @@ them). Honesty about the shapes:
 ## Traps absorbed
 
 - ORM wrappers hiding the driver error — the code is read on the error or up to 5 hops down
-  `cause`, so drizzle-orm's `DrizzleQueryError` maps (Design Report §5.9; #35/#48).
+  `cause` (Neon's fetch-failure `sourceError` read too), so drizzle-orm's `DrizzleQueryError`
+  maps (Design Report §5.9; #35/#48).
 - Row values leaking to clients — props carry schema names only; `detail` ("Key (email)=…"),
   messages and query parameters stay on the server-only `cause`, which every sanitizer drops
   (IDEA §4.2, RFC-0001 §5.3; pinned by a leak-scanning test over every captured shape).

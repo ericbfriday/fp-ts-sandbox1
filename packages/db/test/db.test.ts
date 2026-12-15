@@ -93,6 +93,7 @@ describe("driver detail and row values stay server-side", () => {
     ["postgres-js ECONNREFUSED", postgresJsRefused],
     ["neon 23505 (HTTP 400 body copy)", neonUnique],
     ["neon 57P01 (HTTP 400 body copy)", neonAdminShutdown],
+    ["neon fetch failure (sourceError)", neonFetchFailure],
     ["pg 57P01", pgAdminShutdown],
     ["prisma 7 P1001", prisma7Unreachable],
     ["prisma 6 P1001", prisma6UnreachableOnConnect],
@@ -182,6 +183,39 @@ describe("cause chain (drizzle-orm wraps the driver error in DrizzleQueryError)"
     Object.assign(a, { cause: b })
     expect(mapPgError(a)).toBe(null)
     expect(mapPrismaError(a)).toBe(null)
+  })
+})
+
+// The walk reads `sourceError` where a node has no `cause` — Neon's HTTP transport hangs a thrown
+// `fetch`'s original there (docs/decisions/2026-12-14-db-neon-sourceerror.md, decided 2026-12-15).
+describe("the cause walk also reads sourceError", () => {
+  it("a coded cause wins over a sourceError on the same node", () => {
+    // `cause` is entered first (`??`), so a `sourceError` holding a different code cannot
+    // hijack the mapping.
+    const node = Object.assign(new Error("wrapped"), { cause: pgUnique(), sourceError: pgAdminShutdown() })
+    expect(mapPgError(node)).toEqual(Conflict({ constraint: "users_email_key", cause: node }))
+  })
+
+  it("the walk continues through sourceError and then cause", () => {
+    const coded = pgForeignKey()
+    const middle = new Error("middle")
+    Object.assign(middle, { cause: coded })
+    const outer = Object.assign(new Error("outer"), { sourceError: middle })
+    expect(mapPgError(outer)).toEqual(ForeignKeyViolation({ constraint: "posts_user_id_fkey", cause: outer }))
+  })
+
+  it("is depth-limited down sourceError too: a code 5 hops down maps, 6 does not", () => {
+    const wrap = (inner: unknown, times: number): unknown =>
+      times === 0 ? inner : wrap(Object.assign(new Error("wrapped"), { sourceError: inner }), times - 1)
+    const five = wrap(pgUnique(), 5)
+    expect(mapPgError(five)).toEqual(Conflict({ constraint: "users_email_key", cause: five }))
+    expect(mapPgError(wrap(pgUnique(), 6))).toBe(null)
+  })
+
+  it("a sourceError with no recognizable code -> null (caller rethrows as defect)", () => {
+    expect(mapPgError(Object.assign(new Error("wrapped"), { sourceError: new Error("boom") }))).toBe(null)
+    // 42P01 is not in PG_CODE, so a recognizable-but-unmapped code under sourceError stays null.
+    expect(mapDbError({ sourceError: pgUndefinedTable() })).toBe(null)
   })
 })
 
@@ -423,13 +457,16 @@ describe("shapes read from vendor source, not provoked (#120)", () => {
     expect(mapPrismaError(e)).toEqual(Conflict({ constraint: "users_email_key", cause: e }))
   })
 
-  it("GAP (docs/decisions/2026-12-14-db-neon-sourceerror.md, proposed): Neon's fetch failure puts the original on sourceError, which the cause walk never reads -> null; the identical chain on cause maps", () => {
+  it("Neon's fetch failure puts the original on sourceError, which the walk also reads -> DbUnavailable, like the identical chain on cause (decided 2026-12-15)", () => {
     const fetchFailure = neonFetchFailure()
-    // The original sits on `sourceError` (index.js 1311–1317); `cause` is unset and no node in
-    // reach carries a code, so nothing maps. Pinned as it stands today — see the note.
-    expect(mapDbError(fetchFailure)).toBe(null)
+    // The original sits on `sourceError` (index.js 1311–1317); `cause` is unset and the wrapper
+    // carries no code, so the walk descends into `sourceError` and finds the socket error's
+    // ECONNREFUSED (docs/decisions/2026-12-14-db-neon-sourceerror.md, option 1).
+    expect(mapPgError(fetchFailure)).toEqual(DbUnavailable({ cause: fetchFailure }))
+    expect(mapDbError(fetchFailure)).toEqual(DbUnavailable({ cause: fetchFailure }))
     // Control: the identical TypeError -> socket-error chain reached through `cause` (what every
-    // other driver does) maps. The mapper is structural, so the wrapper's class does not matter.
+    // other driver does) maps the same way. The mapper is structural, so the wrapper's class does
+    // not matter.
     const onCause = new Error("Error connecting to database: TypeError: fetch failed", {
       cause: fetchFailedTypeError()
     })

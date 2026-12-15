@@ -3,9 +3,10 @@
  *
  * Mappers read vendor error shapes STRUCTURALLY, without importing any vendor: a string
  * `code` (SQLSTATE for `mapPgError`, P-code for `mapPrismaError`) found on the error or up
- * to 5 hops down its `cause` chain, so ORM wrappers such as drizzle-orm's
- * `DrizzleQueryError` map too. Shapes were captured from pg 8.23, postgres-js 4.1,
- * drizzle-orm 0.45 and Prisma 6.19 / 7.10 against PostgreSQL 16 (see test/_fixtures.ts).
+ * to 5 hops down its `cause` chain (Neon's fetch-failure `sourceError` read too, see
+ * {@link findCoded}), so ORM wrappers such as drizzle-orm's `DrizzleQueryError` map too.
+ * Shapes were captured from pg 8.23, postgres-js 4.1, drizzle-orm 0.45 and Prisma 6.19 /
+ * 7.10 against PostgreSQL 16 (see test/_fixtures.ts).
  *
  * Wire safety (IDEA §4.2, RFC-0001 §5.3): mapped errors carry only schema names
  * (`constraint`, `column`, `field`) as props. Driver `detail` (e.g. `Key (email)=(a@b.c)`),
@@ -84,9 +85,14 @@ const asProbe = (u: unknown): Probe | null =>
 const MAX_CAUSE_DEPTH = 5
 
 /**
- * Look at `e`, then `e.cause`, `e.cause.cause`… and return the first node for which `pick` reads
- * a code the mapper recognises, with that code. The hop bound is also what makes it cycle-safe: a
- * self-referencing chain is visited at most `MAX_CAUSE_DEPTH + 1` times, then gives `null`.
+ * Look at `e`, then down its chain — `cause`, and `sourceError` where `cause` is unset — and
+ * return the first node for which `pick` reads a code the mapper recognises, with that code.
+ * `cause` wins when a node carries both. The one `sourceError` a mapper cares about is Neon's:
+ * its HTTP transport hangs a thrown `fetch`'s original there and leaves `cause` unset (read
+ * 2026-12-14 from `@neondatabase/serverless` 1.2.2's shipped code;
+ * `docs/decisions/2026-12-14-db-neon-sourceerror.md`). The hop bound is also what makes it
+ * cycle-safe: a self-referencing chain is visited at most `MAX_CAUSE_DEPTH + 1` times, then
+ * gives `null`.
  */
 const findCoded = (
   e: unknown,
@@ -96,7 +102,7 @@ const findCoded = (
   const node = asProbe(e)
   if (node === null || depth > MAX_CAUSE_DEPTH) return null
   const code = pick(node)
-  return code !== undefined ? [node, code] : findCoded(node["cause"], pick, depth + 1)
+  return code !== undefined ? [node, code] : findCoded(node["cause"] ?? node["sourceError"], pick, depth + 1)
 }
 
 /** The first of `values` that is a string `pattern` matches (any string by default). */
@@ -146,10 +152,12 @@ const PG_CODE =
  * serverless driver (read 2026-12-14 from `@neondatabase/serverless` 1.2.2's shipped code, not
  * provoked): its errors carry pg-style `code`/`constraint`/`column` own props on both transports
  * — over HTTP a `NeonDbError` copies them from a 400 response body, over WebSocket it throws its
- * bundled pg's `DatabaseError` — so its SQLSTATEs map like pg's. A fetch failure hangs the
- * original error on `sourceError`, which the `cause` walk does not read (a gap, see
- * `docs/decisions/2026-12-14-db-neon-sourceerror.md`); `code` stays `undefined` there. Returns
- * `null` for anything else — callers rethrow as defect.
+ * bundled pg's `DatabaseError` — so its SQLSTATEs map like pg's. A thrown `fetch` hangs the
+ * original error on `sourceError` with `code` left `undefined` on the wrapper; the walk reads
+ * `sourceError` too, so the chain it carries (`TypeError("fetch failed")` → the socket error)
+ * maps to `DbUnavailable` like every other driver's connection failure (decided 2026-12-15,
+ * `docs/decisions/2026-12-14-db-neon-sourceerror.md`). Returns `null` for anything else —
+ * callers rethrow as defect.
  */
 export function mapPgError(e: unknown): Conflict | ForeignKeyViolation | NotNullViolation | DbUnavailable | null {
   const found = findCoded(e, (node) => firstString([node["code"]], PG_CODE))

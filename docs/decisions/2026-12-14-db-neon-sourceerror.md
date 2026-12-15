@@ -1,9 +1,18 @@
 # 2026-12-14 — Neon's serverless driver puts a fetch failure's original on `sourceError`, which db's `cause` walk never reads
 
-**Status: proposed (awaiting Eric).** Nothing in the tree changes: this slice's fixtures, tests and
-doc comments only restate what the mapper already does and what the vendor's shipped code says, and
-the fix is prototyped only by a reverted edit. This note is the decision first, as the plan's
+**Status: proposed (awaiting Eric) at the time; decided 2026-12-15 — see below.** Nothing in the
+tree changed when this was written: this slice's fixtures, tests and doc comments only restate
+what the mapper did before the fix and what the vendor's shipped code says, and the fix was
+prototyped only by a reverted edit. This note is the decision first, as the plan's
 "Found while documenting" row asks.
+
+**Decision (2026-12-15).** Eric mapped it: option 1, the generic `sourceError` walk, applied
+verbatim (`findCoded(node["cause"] ?? node["sourceError"], pick, depth + 1)`, the 5-hop bound
+kept), and delegated the budget call to the agent — db's gate in `.size-limit.json` went from
+1 kB to 1.1 kB, which covers this fix and the `P2011` mapping of
+`2026-12-15-db-prisma-not-null.md` together (1027 B min+gz measured at the landed tip). The
+false-positive surface of the generic walk (any node's `sourceError`) was taken over the
+name-gated variant's extra bytes and second hardcoded vendor class name.
 
 ## What was found (2026-12-14)
 
