@@ -141,8 +141,13 @@ const PG_CODE =
  * (`PostgresError`) shapes and Node socket errors, directly or wrapped on `cause` (drizzle-orm's
  * `DrizzleQueryError`). Deliberately not read (#99): pg's codeless errors ("Connection terminated
  * unexpectedly", "timeout expired"), which pg throws as a bare `Error` with nothing but the
- * message, so they are indistinguishable from an app's `new Error` with the same text. `U`:
- * Neon's serverless driver is a pg fork and is assumed to share pg's shape; not run. Returns
+ * message, so they are indistinguishable from an app's `new Error` with the same text. Neon's
+ * serverless driver (read 2026-12-14 from `@neondatabase/serverless` 1.2.2's shipped code, not
+ * provoked): its errors carry pg-style `code`/`constraint`/`column` own props on both transports
+ * — over HTTP a `NeonDbError` copies them from a 400 response body, over WebSocket it throws its
+ * bundled pg's `DatabaseError` — so its SQLSTATEs map like pg's. A fetch failure hangs the
+ * original error on `sourceError`, which the `cause` walk does not read (a gap, see
+ * `docs/decisions/2026-12-14-db-neon-sourceerror.md`); `code` stays `undefined` there. Returns
  * `null` for anything else — callers rethrow as defect.
  */
 export function mapPgError(e: unknown): Conflict | ForeignKeyViolation | NotNullViolation | DbUnavailable | null {
@@ -162,11 +167,13 @@ export function mapPgError(e: unknown): Conflict | ForeignKeyViolation | NotNull
 const firstOf = (u: unknown): string | undefined => firstString([Array.isArray(u) && u[0]])
 
 /**
- * Where Prisma says a constraint failed. Two generations of shape (both captured, see
- * test/_fixtures.ts):
+ * Where Prisma says a constraint failed. Two generations of shape (see test/_fixtures.ts):
  * - Rust engine (Prisma <= 6): `meta.target` = field names (P2002), `meta.constraint` (P2003).
- *   `U`: `meta.target` as a plain index-name string (other connectors) is from Prisma's
- *   error reference, not provoked here; it is read as the constraint name.
+ *   Read 2026-12-14 from the query engine's source at Prisma 6.19.3's commit, not provoked: on
+ *   PostgreSQL `target` is the field names parsed from the error's detail text, or — when the
+ *   text does not parse — `null` (`CannotParse`, via serde's untagged serialization; the `null`
+ *   itself is not provoked). The plain index-name string is MySQL's shape. All three are read
+ *   structurally: the array gives `field`, the string `constraint`, `null` neither.
  * - Driver adapters (Prisma 7): `meta.driverAdapterError.cause.constraint` is `{ index }`
  *   or `{ fields }`.
  */

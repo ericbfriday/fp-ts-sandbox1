@@ -75,11 +75,12 @@ a red matrix, so re-verify before relying on a shape across a driver upgrade.
 so core's `is()` guards narrow db's errors soundly (the type tests pin that db exports none of
 them). Honesty about the shapes:
 
-- `U` — read from vendor docs or source, not provoked: class-08 SQLSTATEs other than `08P01`;
-  `57P02` (PG 16 sent it as a WARNING notice in the capture); Prisma `P1002`; Prisma 7's
-  `{ fields }` constraint shape (read from adapter-pg's source); Prisma 6's `meta.target` as a
-  plain index-name string (from Prisma's error reference); the Neon serverless driver (assumed
-  pg-shaped, never run).
+- `U` — read from vendor source, not provoked: class-08 SQLSTATEs other than `08P01`; `57P02` (PG 16
+  sent it as a WARNING notice in the capture); Prisma `P1002`; Prisma 7's `{ fields }` constraint shape
+  (adapter-pg's source). Also, since 2026-12-14: Neon's serverless driver (pg-style SQLSTATE fields on
+  both transports; a fetch failure's original sits on `sourceError`, which the `cause` walk never reads,
+  so a lost connection stays a defect — `docs/decisions/2026-12-14-db-neon-sourceerror.md`, proposed)
+  and Prisma 6's PostgreSQL `meta.target` (field names or `null`; the plain index-name string is MySQL's).
 - Deliberately unmapped — pg's codeless "Connection terminated unexpectedly" / "timeout expired"
   (a bare `Error`: an app's `new Error` with the same text is indistinguishable); a Prisma 6
   model query cut off by `57P01` (`PrismaClientUnknownRequestError`, no code); `08P01`

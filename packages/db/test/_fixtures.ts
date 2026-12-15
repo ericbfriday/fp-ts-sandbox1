@@ -19,6 +19,20 @@
  *   `{ index }` when PG names the constraint (captured) or `{ fields }` otherwise (read
  *   from adapter-pg's `convertDriverError` source, not provoked).
  *
+ * Read, not provoked (2026-12-14, #120): two of #120's shapes came out of the vendors' shipped
+ * code, not a server session. `@neondatabase/serverless` 1.2.2 (registry `latest`, `npm pack`
+ * tarball) below: `index.d.ts` 834–854 and `index.js` 1263–1266 (`NeonDbError`'s own props, in
+ * order), 1268 (the HTTP 400 body's key list), 1311–1317 (a fetch failure's original lands on
+ * `sourceError`, `code` stays undefined); the WebSocket transport parses the server's
+ * ErrorResponse into the bundled pg 8.8.0's `DatabaseError` (index.js 953–956) — the shape the pg
+ * fixtures above already stand for. Prisma 6's `meta.target` shapes are read from the Rust query
+ * engine at commit `c2990dca591cba766e3b7ef5d9e8a84796e47ab7` (`@prisma/engines-version`
+ * 7.1.1-3, the engine of Prisma 6.19.3): `user-facing-errors/src/query_engine/mod.rs`
+ * (`DatabaseConstraint`, `UniqueKeyViolation`) and `lib.rs` 50–56 (`meta` is `{ target }` and
+ * nothing else), with quaint's postgres 23505 → field names or `CannotParse` and mysql
+ * 1062 → the index name. The `TypeError("fetch failed")` → socket chain is the Node 24.18.0
+ * shape measured against a refused loopback port the same day.
+ *
  * Connection failures (#88), captured 2026-11-19 on Node 24.22 against the same PostgreSQL
  * 16.15, from the same driver versions plus `@prisma/adapter-pg` 7.10.1 and a generated
  * Prisma 6.19.3 client:
@@ -50,7 +64,8 @@
  * - Prisma 6 model query hit by 57P01: `PrismaClientUnknownRequestError`, no code at all.
  *
  * Shapes marked `U` below are hand-built from the vendor's docs or source and were not
- * provoked: class-08 SQLSTATEs other than 08P01, 57P02 and Prisma P1002.
+ * provoked: class-08 SQLSTATEs other than 08P01, 57P02, Prisma P1002, and everything in the
+ * dated 2026-12-14 paragraph above.
  */
 
 /** Rebuilt pg-protocol `DatabaseError`: `name` is the protocol message name ("error"). */
@@ -105,6 +120,39 @@ class PrismaClientKnownRequestError extends Error {
     this.code = opts.code
     this.meta = opts.meta
     this.clientVersion = opts.clientVersion
+  }
+}
+
+/**
+ * Rebuilt `@neondatabase/serverless` `NeonDbError` (read from 1.2.2's shipped code, see the
+ * header): a native `class … extends Error` whose every pg-style field is an OWN property — the
+ * constructor assigns `name` first ("NeonDbError"), then the pg-style fields in the vendor's
+ * declaration order, then `sourceError`, `undefined` when unset.
+ */
+class NeonDbError extends Error {
+  constructor(message: string, fields: Record<string, unknown> = {}) {
+    super(message)
+    Object.assign(this, {
+      name: "NeonDbError",
+      severity: undefined,
+      code: undefined,
+      detail: undefined,
+      hint: undefined,
+      position: undefined,
+      internalPosition: undefined,
+      internalQuery: undefined,
+      where: undefined,
+      schema: undefined,
+      table: undefined,
+      column: undefined,
+      dataType: undefined,
+      constraint: undefined,
+      file: undefined,
+      line: undefined,
+      routine: undefined,
+      sourceError: undefined,
+      ...fields
+    })
   }
 }
 
@@ -211,6 +259,28 @@ export const prisma6Unique = (): Error =>
     "\nInvalid `prisma.users.create()` invocation:\n\n\nUnique constraint failed on the fields: (`email`)",
     { code: "P2002", meta: { modelName: "users", target: ["email"] }, clientVersion: "6.19.3" }
   )
+
+/**
+ * `U` (read from the query engine's source at Prisma 6.19.3's commit, see the header; not
+ * provoked): on PostgreSQL `meta.target` is the field names parsed from the error's detail text,
+ * or — when the text does not parse — `CannotParse`, which serde's untagged serialization emits
+ * as `null` (the `null` itself follows from serde, not provoked). The message is the engine's
+ * `Unique constraint failed on the {constraint}` template; the mapper reads no message.
+ */
+export const prisma6UniqueNullTarget = (): Error =>
+  new PrismaClientKnownRequestError("Unique constraint failed on the {constraint}", {
+    code: "P2002",
+    meta: { modelName: "users", target: null },
+    clientVersion: "6.19.3"
+  })
+
+/** `U` (same source read): MySQL's 1062 mapping is `DatabaseConstraint::Index` — a plain index-name string. */
+export const prisma6UniqueStringTarget = (): Error =>
+  new PrismaClientKnownRequestError("Unique constraint failed on the {constraint}", {
+    code: "P2002",
+    meta: { modelName: "users", target: "users_email_key" },
+    clientVersion: "6.19.3"
+  })
 
 export const prisma6ForeignKey = (): Error =>
   new PrismaClientKnownRequestError(
@@ -559,3 +629,45 @@ export const prisma6ReachedButTimedOut = (): Error =>
     "6.19.3",
     "P1002"
   )
+
+// --- Neon serverless (@neondatabase/serverless 1.2.2, HTTP transport; read from source) ------
+
+/** The HTTP 400 body copy of PG's unique violation: pg-style keys, SQLSTATE on `code` (index.js 1268). */
+export const neonUnique = (): Error =>
+  new NeonDbError("duplicate key value violates unique constraint \"users_email_key\"", {
+    severity: "ERROR",
+    code: "23505",
+    detail: "Key (email)=(a@b.c) already exists.",
+    schema: "public",
+    table: "users",
+    constraint: "users_email_key"
+  })
+
+/** The HTTP 400 body copy of 57P01: same key list, no constraint. */
+export const neonAdminShutdown = (): Error =>
+  new NeonDbError("terminating connection due to administrator command", {
+    severity: "FATAL",
+    code: "57P01",
+    file: "postgres.c",
+    line: "3328",
+    routine: "ProcessInterrupts"
+  })
+
+/**
+ * Captured on Node 24.18.0 against a refused loopback port (2026-12-14): `fetch` throws a
+ * `TypeError("fetch failed")` whose `cause` is the socket error — the same own props as the
+ * captured {@link socketRefused} (host and ephemeral port differ only).
+ */
+export const fetchFailedTypeError = (): TypeError => new TypeError("fetch failed", { cause: socketRefused() })
+
+/**
+ * `U` (built from index.js 1311–1317, not provoked): Neon's HTTP transport catches a throwing
+ * `fetch` and throws `new NeonDbError(\`Error connecting to database: ${G}\`)` with the original
+ * on `sourceError` — `cause` stays unset and `code` undefined, the one chain the cause walk
+ * never reaches.
+ */
+export const neonFetchFailure = (): Error =>
+  new NeonDbError("Error connecting to database: TypeError: fetch failed", { sourceError: fetchFailedTypeError() })
+
+/** Any other non-2xx: message only, every field left undefined (index.js sets none on this path). */
+export const neonServerFailure = (): Error => new NeonDbError("Server error (HTTP status 502): Bad Gateway")

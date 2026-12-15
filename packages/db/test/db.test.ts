@@ -12,6 +12,11 @@ import { describe, expect, it } from "vitest"
 import {
   dnsNotFound,
   drizzleWrapped,
+  fetchFailedTypeError,
+  neonAdminShutdown,
+  neonFetchFailure,
+  neonServerFailure,
+  neonUnique,
   pgAdminShutdown,
   pgCannotConnectNow,
   pgConnectionException,
@@ -37,6 +42,8 @@ import {
   prisma6RawAdminShutdown,
   prisma6ReachedButTimedOut,
   prisma6Unique,
+  prisma6UniqueNullTarget,
+  prisma6UniqueStringTarget,
   prisma6UnreachableOnConnect,
   prisma6UnreachableOnQuery,
   prisma7ConnectionClosed,
@@ -79,6 +86,8 @@ describe("driver detail and row values stay server-side", () => {
     ["prisma 7 P2025", prisma7NotFound],
     ["ECONNREFUSED", socketRefused],
     ["postgres-js ECONNREFUSED", postgresJsRefused],
+    ["neon 23505 (HTTP 400 body copy)", neonUnique],
+    ["neon 57P01 (HTTP 400 body copy)", neonAdminShutdown],
     ["pg 57P01", pgAdminShutdown],
     ["prisma 7 P1001", prisma7Unreachable],
     ["prisma 6 P1001", prisma6UnreachableOnConnect],
@@ -350,6 +359,57 @@ describe("connection failures -> core's DbUnavailable (#88, ADR-0005)", () => {
         expect(JSON.stringify(body)).not.toContain(leak)
       }
     }
+  })
+})
+
+describe("shapes read from vendor source, not provoked (#120)", () => {
+  // Neon's WebSocket transport parses the server's ErrorResponse into the bundled pg's
+  // DatabaseError (index.js 953–956) — the shape the existing pg fixtures already stand for;
+  // these tests cover its own NeonDbError on the HTTP transport (see _fixtures.ts, 2026-12-14).
+  it("Neon HTTP 400 unique violation (23505) -> Conflict with the constraint; driver detail stays on cause only", () => {
+    const e = neonUnique()
+    const mapped = mapDbError(e)
+    expect(mapped).toEqual(Conflict({ constraint: "users_email_key", cause: e }))
+    expect(mapped).not.toHaveProperty("detail")
+    for (const leak of ["a@b.c", "Key (", "already exists"]) {
+      expect(wireJson(mapped)).not.toContain(leak)
+    }
+  })
+
+  it("Neon HTTP 400 57P01 -> DbUnavailable, like pg's", () => {
+    const e = neonAdminShutdown()
+    expect(mapPgError(e)).toEqual(DbUnavailable({ cause: e }))
+    expect(mapDbError(e)).toEqual(DbUnavailable({ cause: e }))
+  })
+
+  it("Neon non-400 HTTP failure (message only, code undefined) -> null (the caller's defect lane)", () => {
+    expect(mapDbError(neonServerFailure())).toBe(null)
+  })
+
+  it("Prisma 6 P2002 with meta.target null (PG: the detail text did not parse) -> Conflict with neither field nor constraint", () => {
+    const e = prisma6UniqueNullTarget()
+    const mapped = mapPrismaError(e)
+    expect(mapped).toEqual(Conflict({ cause: e }))
+    expect(mapped).not.toHaveProperty("field")
+    expect(mapped).not.toHaveProperty("constraint")
+  })
+
+  it("Prisma 6 P2002 with meta.target as a plain string (MySQL's shape) -> Conflict with the constraint", () => {
+    const e = prisma6UniqueStringTarget()
+    expect(mapPrismaError(e)).toEqual(Conflict({ constraint: "users_email_key", cause: e }))
+  })
+
+  it("GAP (docs/decisions/2026-12-14-db-neon-sourceerror.md, proposed): Neon's fetch failure puts the original on sourceError, which the cause walk never reads -> null; the identical chain on cause maps", () => {
+    const fetchFailure = neonFetchFailure()
+    // The original sits on `sourceError` (index.js 1311–1317); `cause` is unset and no node in
+    // reach carries a code, so nothing maps. Pinned as it stands today — see the note.
+    expect(mapDbError(fetchFailure)).toBe(null)
+    // Control: the identical TypeError -> socket-error chain reached through `cause` (what every
+    // other driver does) maps. The mapper is structural, so the wrapper's class does not matter.
+    const onCause = new Error("Error connecting to database: TypeError: fetch failed", {
+      cause: fetchFailedTypeError()
+    })
+    expect(mapDbError(onCause)).toEqual(DbUnavailable({ cause: onCause }))
   })
 })
 
