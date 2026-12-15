@@ -575,6 +575,10 @@ const doc = {
   node: process.version,
   mappers: "mapPgError/mapDbError imported live from ../src/index.ts (node --conditions=@friday-friday/source, plain Node 24 type stripping)",
   drivers: versions(),
+  // capture-prisma.mjs writes this block into the same document. This script rebuilds the
+  // document, so a phase of it that runs after the probe (the README's order) must carry the
+  // block over; without this line five phases silently dropped it.
+  ...(previous?.prisma === undefined ? {} : { prisma: previous.prisma }),
   scenarios: [...(previous?.scenarios ?? [])]
 }
 

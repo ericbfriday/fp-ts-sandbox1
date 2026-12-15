@@ -81,8 +81,10 @@ them). Honesty about the shapes:
   `08P01`/`08001`/`08003` (`08001` and `08003` captured 2026-12-15, #120 — `dblink_connect` to a dead
   port and `dblink_disconnect` of an unknown connection; `08000`/`08004`/`08006`/`08007` still unseen
   from a server); the `57P02` ErrorResponse (PG 16.15 and 16.16 both send it as a WARNING notice while
-  the drivers throw codeless — captured twice now); Prisma `P1002`; Prisma 7's `{ fields }` constraint
-  shape (adapter-pg's source). Also, since 2026-12-14: Neon's serverless driver (pg-style SQLSTATE fields on
+  the drivers throw codeless — captured twice now); Prisma `P1002` (attempted 2026-12-15 per the docs —
+  a listener that accepts and never answers with `connect_timeout=2` — and Prisma 6.19.3 still answered
+  P1001 or its codeless lazy shape, so `P1002` keeps its docs-sourced message); Prisma 7's
+  `{ fields }` constraint shape (adapter-pg's source). Also, since 2026-12-14: Neon's serverless driver (pg-style SQLSTATE fields on
   both transports; a fetch failure's original sits on `sourceError`, which the walk also reads, so a
   lost connection maps to `DbUnavailable` like every other driver's —
   `docs/decisions/2026-12-14-db-neon-sourceerror.md`, decided 2026-12-15)

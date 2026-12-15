@@ -1,6 +1,6 @@
 {
   "harness": "packages/db/capture capture.mjs (issue #120)",
-  "capturedAt": "2026-12-15T17:30:12.117Z",
+  "capturedAt": "2026-12-15T17:37:46.071Z",
   "phase": "killed-idle",
   "phasesSoFar": [
     "queries",
@@ -8,7 +8,8 @@
     "admin-57p01",
     "crash-57p02",
     "shutdown-57p03",
-    "killed-idle"
+    "killed-idle",
+    "prisma6-p1002"
   ],
   "postgres": {
     "version": "PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
@@ -2170,6 +2171,133 @@
         "props": {},
         "causeIsOriginal": true
       }
+    },
+    {
+      "id": "prisma6-live-query",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "no-error",
+        "note": "control: the engine connects and queries fine"
+      },
+      "mapPrismaError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "prisma6-reached-silent-query",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "\nInvalid `prisma.users.findFirst()` invocation:\n\n\nCan't reach database server at `127.0.0.1:55435`\n\nPlease make sure your database server is running at `127.0.0.1:55435`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "<undefined>",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "prisma6-reached-silent-connect",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "Can't reach database server at `127.0.0.1:55435`\n\nPlease make sure your database server is running at `127.0.0.1:55435`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "P1001",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "prisma6-syns-dropped",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "\nInvalid `prisma.users.findFirst()` invocation:\n\n\nCan't reach database server at `10.255.255.1:5432`\n\nPlease make sure your database server is running at `10.255.255.1:5432`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "<undefined>",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "prisma6-accept-then-reset",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "\nInvalid `prisma.users.findFirst()` invocation:\n\n\nCan't reach database server at `127.0.0.1:55436`\n\nPlease make sure your database server is running at `127.0.0.1:55436`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "<undefined>",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
     }
-  ]
+  ],
+  "prisma": {
+    "prisma": "6.19.3",
+    "@prisma/client": "6.19.3",
+    "engine": "c2990dca591cba766e3b7ef5d9e8a84796e47ab7"
+  }
 }

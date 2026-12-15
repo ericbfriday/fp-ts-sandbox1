@@ -58,6 +58,23 @@ container in 2 s, and it stayed up; its tmpfs is fresh (the `users` table is gon
 `killed-idle` phase the container has already exited, and there the plain `up -d --wait` restarts
 it with a fresh tmpfs.
 
+The Prisma probe is separate (it needs a generated client — `prisma generate` on demand, engines'
+build scripts allowed only in this directory's own `pnpm-workspace.yaml`). Its control entry
+(`prisma6-live-query`) queries the `users` table, which the `queries` phase creates — run the
+probe AFTER that phase on the same container; on a fresh tmpfs the control throws P2021 ("The
+table `public.users` does not exist"), measured on the 2026-12-15 rerun:
+
+```sh
+pnpm add -D prisma@6.19.3 @prisma/client@6.19.3   # already in package.json; exact pins
+./node_modules/.bin/prisma generate
+CAPTURE_DATABASE_URL=postgresql://postgres:fp-db-capture-throwaway-not-a-secret@127.0.0.1:55432/capture \
+  node --conditions=@friday-friday/source capture-prisma.mjs --out captured-<date>.json
+```
+
+The probe's five scenario ids: `prisma6-live-query` (the control), `prisma6-reached-silent-query`
+and `prisma6-reached-silent-connect` (the P1002 attempts), `prisma6-syns-dropped`,
+`prisma6-accept-then-reset`.
+
 The script connects with each driver, provokes the scenario, runs the live error object through
 `mapPgError` and `mapDbError` imported from `../src/index.ts` (plain Node 24 type stripping, run
 with `--conditions=@friday-friday/source` like `tooling/gates/src/source-smoke.ts`), and prints
@@ -92,8 +109,9 @@ ONE JSON document — also written to the `--out` path.
 | `connect-timeout`                             | `connectionTimeoutMillis` / `connect_timeout` against a listener that accepts and stays silent | pg's codeless "timeout expired", postgres-js `CONNECT_TIMEOUT`                                                                                                                                                                                                                                         |
 | `server-killed-idle-then-query`               | `SIGQUIT` the postmaster under an idle connection, then query                                  | pg: a bare codeless client-state error + the 57P01 as a WARNING notice; postgres-js: CONNECTION_CLOSED                                                                                                                                                                                                 |
 
-Each JSON entry records: the scenario id; the driver (each driver's version is in the document's
-top-level `drivers` block, once); **what arrived** (a thrown
+Each JSON entry records: the scenario id; the driver (the drivers' versions are in the document's
+top-level `drivers` block, Prisma's in its `prisma` block; a `raw-tcp` entry has none); **what
+arrived** (a thrown
 error / rejected promise, a `notice` or `error` event, or a dropped connection) with `name`,
 `message`, constructor name, own enumerable properties, and the full `cause`/`sourceError` chain
 in the same fields; and what `mapPgError` / `mapDbError` returned for the live error object (tag
@@ -152,5 +170,11 @@ Everything else in `captured-2026-12-15.json` was provoked. What stayed out, and
   needed a raw socket, and what a driver's caller sees for a protocol bug is the closed socket.
 - The pg FATAL 57P02 ErrorResponse — PG does not send it to clients; twice captured (16.15, 16.16)
   as a WARNING NoticeResponse plus codeless driver throws.
-- Prisma `P1002` and the Prisma `P2011` model-query shapes are separate (Prisma needs a generated
-  client, which this harness does not pin; the `P2011` shapes remain source-read `U`).
+- Prisma `P1002` — attempted (capture-prisma.mjs, Prisma 6.19.3 with a generated client, pinned
+  here only): a listener that accepts and never answers with `connect_timeout=2` produced P1001
+  from `$connect()` and the codeless lazy-connect shape from the first query; dropped SYNs and an
+  accept-then-reset listener came out as the same "Can't reach database server" shapes (Prisma 6
+  has no P1008/P1017 — those are Prisma 7 adapter-pg shapes). "Reached but timed out" never
+  surfaced, so the fixture keeps its docs-sourced message.
+- The Prisma `P2011` model-query shapes remain source-read `U` (provoking them needs the full
+  Prisma model stack; decided 2026-12-15, see the fixtures' header).

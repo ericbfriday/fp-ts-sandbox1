@@ -4,3 +4,9 @@
 # (measured 2026-12-15; see README.md). DEVELOPER.md "Supply-chain policy" applies here too:
 # every version must be at least 24 h old before pnpm resolves it.
 minimumReleaseAge: 1440
+# The Prisma P1002 probe (commit-scoped): Prisma's engines download binaries in
+# postinstall/generate, so their build scripts are allowed HERE and nowhere else in the repo.
+allowBuilds:
+  prisma: true
+  "@prisma/client": true
+  "@prisma/engines": true

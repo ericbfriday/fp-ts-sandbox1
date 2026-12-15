@@ -118,7 +118,11 @@
  * postmaster.c 2375->2373 and 2380->2378); every other field reproduced byte for byte. One
  * driver-version drift: postgres-js 4.3.0's connection errors carry only
  * `code`/`errno`/`syscall`/`address`/`port` - the `query`/`parameters`/`args`/`types` the fixtures below
- * hold are the 4.1.1 shapes (#88/#99).
+ * hold are the 4.1.1 shapes (#88/#99). The same run's Prisma probe (capture-prisma.mjs, Prisma
+ * 6.19.3): dropped SYNs (non-routable address, `connect_timeout=2`) and an accept-then-reset
+ * listener BOTH come out as the "Can't reach database server" P1001 shapes below - on Prisma 6
+ * there is no P1008/P1017 (those are Prisma 7 adapter-pg shapes) - and P1002 stayed unprovoked
+ * (see {@link prisma6ReachedButTimedOut}).
  *
  * Shapes marked `U` below are hand-built from the vendor's docs or source and were not
  * provoked: the class-08 SQLSTATEs other than 08P01/08001/08003, the 57P02 ErrorResponse
@@ -870,7 +874,13 @@ export const prisma6UnreachableOnQuery = (): Error =>
     undefined
   )
 
-/** `U`: P1002 not provoked (a silent server gave P1001); message from Prisma's error reference. */
+/**
+ * `U`: P1002 still not provoked. Attempted per the docs (#120, 2026-12-15, `packages/db/capture`'s
+ * capture-prisma.mjs, Prisma 6.19.3 against a TCP listener that accepts and never answers, with
+ * `connect_timeout=2` in the URL): the first query gave the codeless lazy-connect shape (see
+ * {@link prisma6UnreachableOnQuery}) and `$connect()` gave P1001 - "reached" never turned P1002.
+ * Message from Prisma's error reference, as before. Maps to DbUnavailable by the P-code.
+ */
 export const prisma6ReachedButTimedOut = (): Error =>
   new PrismaClientInitializationError(
     "The database server at `10.0.0.5`:`5432` was reached but timed out. Please try again.",

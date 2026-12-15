@@ -1,0 +1,14 @@
+// Throwaway schema for the P1002 probe: the model mirrors the harness's users table.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("CAPTURE_DATABASE_URL")
+}
+
+model users {
+  id    Int    @id @default(autoincrement())
+  email String @unique
+}

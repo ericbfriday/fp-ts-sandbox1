@@ -11,8 +11,10 @@
     "capture": "node --conditions=@friday-friday/source capture.mjs"
   },
   "devDependencies": {
+    "@prisma/client": "6.19.3",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1",
-    "postgres": "4.3.0"
+    "postgres": "4.3.0",
+    "prisma": "6.19.3"
   }
 }
