@@ -135,8 +135,9 @@ jobs:
   # when it breaks) without blocking CI; it runs the full suite for the hono package plus
   # `pnpm run check` (the typecheck and the type-instantiation budget, measured against hono 5).
   # Re-pin deliberately, and re-pin BOTH places the job names the version. Pin a release older
-  # than a day (DEVELOPER.md, "Supply-chain policy": pnpm does not enforce that here). 5.0.3
-  # was the newest stable 5.x on 2026-12-15 (5.0.1 when the job was added).
+  # than a day (DEVELOPER.md, "Supply-chain policy"): since 2026-12-15 pnpm refuses a younger
+  # one here too, `minimumReleaseAge: 1440` being configured. 5.0.3 was the newest stable 5.x on
+  # 2026-12-15 (5.0.1 when the job was added).
   hono-5:
     name: hono 5 (non-blocking)
     continue-on-error: true
