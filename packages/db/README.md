@@ -105,7 +105,8 @@ them). Honesty about the shapes:
   `23502`): the caller rethrows, as for any unrecognized error (pinned in `test/db.test.ts`).
   A prototype that maps `P2011` → `NotNullViolation` measures 1017 B gzipped against this
   package's 1 kB budget (995 B today; 1013 B if Prisma 6's column is not read), so it waits on
-  the maintainer (the plan's register).
+  the maintainer: `docs/decisions/2026-12-15-db-prisma-not-null.md` (proposed) has the prior art
+  and every option priced.
 
 ## API
 

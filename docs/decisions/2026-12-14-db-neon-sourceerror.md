@@ -174,14 +174,18 @@ bytes (the number `pnpm run size` compares with the 1 kB limit), `vitest run pac
 4. **Raise the budget.** 995 B of 1 kB leaves 5 B of headroom; the smallest fix costs 8. Raising
    the ceiling for `@friday-friday/db` (e.g. to 1.1 kB) is honest — the budget's job is to force a
    decision at exactly this kind of moment — but it weakens the wall for every future db change,
-   and it is Eric's line to draw, not a drive-by.
+   and it is Eric's line to draw, not a drive-by. For scale: the rule the repo writes down is
+   "adapters ≤ 2 kB of their own code" (IDEA §8, `CONTRIBUTING.md`); db's entry is 1 kB. The other
+   open db fix, mapping Prisma's `P2011`, needs the same raise — measured together on 2026-12-15,
+   this walk and that mapping are 1027 B (`2026-12-15-db-prisma-not-null.md`).
 5. **Rejected: reading the message text** ("Error connecting to database: …") — codes are read, not
    messages (#99); this exact text on any other error would map too, and the one message-read
    exception (Prisma 6's lazy connect) is scoped to a named class for that reason.
 
 ## For Eric to decide
 
-- Option 1, 2, or 3 — and if 1 or 2, whether the budget moves (option 4), and by how much.
+- Option 1, 2, or 3 — and if 1 or 2, whether the budget moves (option 4), and by how much. The
+  budget question is shared with `2026-12-15-db-prisma-not-null.md`: one number settles both.
 - Whether the false-positive surface of the generic walk (any node's `sourceError`) is acceptable,
   or the name gate is worth its extra bytes and the second hardcoded vendor name.
 - Whether the WebSocket transport's plain-`Error` failures (no `code`, e.g. the all-attempts-exhausted
