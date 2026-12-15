@@ -57,8 +57,10 @@ cd examples/next-app && pnpm exec next dev    # or the development server
 ```
 
 (Both serving lines were run locally on 2026-12-12 and the flow below was driven in a browser
-against each, and again on 2026-12-15 for the first bullet; CI runs only the two build commands. The app ships no icon, so the browser's
-console shows one 404 for `/favicon.ico`.)
+against each, and again on 2026-12-15 for the first bullet; CI runs only the two build commands.
+The app has shipped an icon since 2026-12-15 — `src/app/icon.svg`. Before it, a browser run under
+`next start` showed one console error, a 404 for `/favicon.ico`; after it, Chrome 159.0.0.0 fetches
+`/icon.svg` and asks for no `/favicon.ico`.)
 
 Then open `http://localhost:3000/profile` and try the failure path (each line below was seen in
 a browser on 2026-12-12, under `next start` and under `next dev`):
