@@ -44,7 +44,7 @@ _Not on npm yet — 0.x, unpublished; see the repository README for status._
 | `@friday-friday/schema` | `workspace:^` | workspace          |
 | `@friday-friday/core`   | `workspace:^` | workspace          |
 
-No vendor peer: any Standard Schema V1 schema works (Node >= 24 per `engines`). Zod ^4.6.7, Valibot ^1.5.0 and ArkType ^2.2.9 are dev-only test fixtures; the CI peer-floor matrix has no row for this package because it has no vendor peer.
+No vendor peer: any Standard Schema V1 schema works (Node >= 24 per `engines`). Zod ^4.6.7, Valibot ^1.5.0 and ArkType ^2.2.9 are dev-only test fixtures; the CI peer-floor matrix has no row for this package because it has no vendor peer. `@t3-oss/env-core` 0.13.11 is a dev-only fixture too — never a dependency or peer: it compiles the T3 interop recipe (module doc, `packages/env/src/index.ts`) under `pnpm run docs:check` and runs it in `packages/env/test/t3-env.test.ts`. The pin is exact so a range cannot re-resolve the recipe's checked facts (what T3 Env logs, what it throws) onto a version nobody verified; a re-pin re-checks them against the shipped source (DEVELOPER.md's supply-chain policy also requires a version at least 24 h old).
 
 ## Errors
 
