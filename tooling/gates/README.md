@@ -52,6 +52,12 @@ and says where it is known to differ from the build.
 A failure here is the point: you added a package or subpath and skipped a step of
 [Adding a package](#adding-a-package) below. The assertion message names the missing wiring.
 
+One test pins a behaviour rather than wiring: `test/lint-directives.test.ts` runs the real oxlint
+and ESLint, each once and with a minimal config, over a probe of its own, and fails when either
+stops treating a disable directive the way `DEVELOPER.md`'s "Lint directives" says (added
+2026-12-15, when those sentences were corrected: they had said each tool errors on the other's
+unknown rule ids, and to stack the two directives).
+
 ## `pnpm run smoke:source` — src loads under plain Node (ADR-0002)
 
 Needs `pnpm run build` first. For every `packages/*` export entry with an `@friday-friday/source`

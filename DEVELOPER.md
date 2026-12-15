@@ -68,6 +68,7 @@ Status was probed on 7.0.2, 7.1.0-beta and 7.1.1-rc. What to do today, per quirk
 - ESLint rules: `// eslint-disable-next-line @friday-friday/must-use-result -- reason`
 - A `disable-next-line` comment covers exactly the next line, so two stacked ones cannot both reach the code: the lower tool's rule is silenced, the upper tool's still fires, and when ESLint's is the upper one it also reports that directive as unused. A line that needs one of each takes the `oxlint-disable-next-line` above it and a `// eslint-disable-line <rule>` at its end — only for a statement dprint keeps on one line, since a wrapped one carries the comment to its last line (oxlint 1.93.0, ESLint 10.15.0 — measured 2026-12-15).
 - ESLint does not read `oxlint-` directives, and fails an `eslint-disable-next-line` that names a rule it does not have or does not need; oxlint honors either prefix for its own rules and silently ignores an id it does not know, so a mistyped `oxlint-disable-next-line` does nothing (same versions — measured 2026-12-14).
+- `tooling/gates/test/lint-directives.test.ts` runs both linters on a probe and fails `pnpm test` when one of them changes.
 - `no-unsafe-type-assertion` reports at the EXPRESSION START of multi-line statements — put the disable directly above the statement's first line, not above the cast token.
 
 ## Supply-chain policy
