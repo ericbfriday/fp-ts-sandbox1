@@ -28,7 +28,7 @@ import { GET } from "../src/app/api/profile/route"
 import { Forbidden } from "../src/app/profile/action-contract"
 import { updateProfile } from "../src/app/profile/actions"
 import { formErrorsOf } from "../src/app/profile/form-errors"
-import { getProfile } from "../src/lib/profiles"
+import { getProfile, saveProfile } from "../src/lib/profiles"
 import { signIn, signOut, Unauthenticated } from "../src/lib/session"
 
 const formData = (overrides: Record<string, string> = {}): FormData => {
@@ -110,6 +110,28 @@ describe("action: redirect after save (exit criterion)", () => {
       caught = e
     }
     expect(redirectOf(caught)).toBe("/profile/saved?id=u_1")
+  })
+})
+
+describe("action: a profile may keep its own name", () => {
+  it("saving your own current display name is a save, not a Conflict", async () => {
+    // The store's rule skips the profile being saved (`p.id !== id`), so a name is compared with
+    // the OTHER profiles only. Without that clause a save that changes nothing would be a
+    // Conflict: the name matches the profile's own, verbatim or in another letter case.
+    const current = await getProfile("u_1")
+    expect(current.ok).toBe(true)
+    if (!current.ok) return
+    const name = current.value.displayName
+    // Another spelling of it, whichever way the stored one is written.
+    const recased = name === name.toUpperCase() ? name.toLowerCase() : name.toUpperCase()
+    for (const displayName of [name, recased]) {
+      await expect(updateProfile({ ok: null }, formData({ displayName }))).rejects.toSatisfy((e) =>
+        redirectOf(e) === "/profile/saved?id=u_1"
+      )
+    }
+    expect(await getProfile("u_1")).toEqual(ok({ ...current.value, displayName: recased, bio: "Compiler pioneer." }))
+    // Later tests read u_1: put its name back.
+    expect((await saveProfile("u_1", current.value)).ok).toBe(true)
   })
 })
 
