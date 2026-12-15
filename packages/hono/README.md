@@ -49,7 +49,8 @@ hono 5 (stable since 2026-12-08) sits outside the peer range for now. The suite 
 5.0.1 on 2026-12-12: everything passes, with one absorbed trap — `respond` keeps `Ok(undefined)` a
 200 where hono 5's `c.json(undefined)` throws — and one documented difference: for a non-`Error`
 throw, `onErrorHandler`'s `report` receives hono 5's wrapper `Error`, not the raw value. A
-non-blocking CI job keeps that evidence current. Widening the range is the maintainer's call
+non-blocking CI job keeps that evidence current. `hc` has also been driven against a real hono 5
+server, under Bun and under Deno. Widening the range is the maintainer's call
 (docs/decisions/2026-12-12-hono-5.md; Design Report §5.2 trap 4).
 
 ## Errors
