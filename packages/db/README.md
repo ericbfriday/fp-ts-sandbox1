@@ -132,7 +132,9 @@ them). Honesty about the shapes:
 - The vocabulary is PostgreSQL's (SQLSTATE + Prisma P-codes + Node socket codes). Other
   databases' codes are not recognized and return `null`. For fuller Drizzle integration (query
   glue, not error mapping) the Design Report points at `@unthrown/drizzle` (§5.9) — this
-  package is deliberately not that.
+  package is deliberately not that. Its 0.3.0 peers, read from its `package.json` on 2026-12-15,
+  are drizzle-orm at ^1.0.0-rc.5-0, pg at ^8.16.0 and unthrown at ^5.10.0. Whether it installs
+  alongside the drizzle-orm 0.45.4 this package's captures used was not tried (`U`).
 - It runs server-side by nature: the driver errors it reads exist behind your data layer, and
   the mapped error's `cause` must stay there (every sanitizer drops it — RFC-0001 §5.3).
 
