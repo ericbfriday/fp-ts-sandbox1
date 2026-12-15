@@ -1,0 +1,6 @@
+# This file makes `packages/db/capture` its own pnpm root: a standalone project inside the
+# package, NOT a member of the repo workspace at the root - `pnpm install` here resolves
+# against this file and writes only this directory's `pnpm-lock.yaml` and `node_modules`
+# (measured 2026-12-15; see README.md). DEVELOPER.md "Supply-chain policy" applies here too:
+# every version must be at least 24 h old before pnpm resolves it.
+minimumReleaseAge: 1440

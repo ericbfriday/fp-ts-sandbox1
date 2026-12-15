@@ -45,6 +45,7 @@ Every `packages/*` entry has a size budget (`.size-limit.json`) and a plain-Node
 - `packages/http` — `@friday-friday/http`: `fetchResult`, `reconstruct`
 - `packages/otel` — `@friday-friday/otel`: `traced`/`tracedSync` spans tagged with the error tag
 - `packages/db` — `@friday-friday/db`: Postgres/Prisma driver errors to tagged errors
+- `packages/db/capture` — the #120 shape-capture harness for `packages/db`: `compose.yaml` (throwaway PostgreSQL 16 pinned by digest, `127.0.0.1:55432`, tmpfs data) + `capture.mjs` (provokes each driver-error scenario, prints one JSON) + its own README. Plain directory inside the package, not a workspace package (own `pnpm-workspace.yaml` = own pnpm root; its lockfile never touches the root one). Needs a container runtime (`podman compose` / `docker compose`), so it is not part of `pnpm test` / `pnpm run ci`; never published (`packages/db` ships `files: ["dist"]`).
 - `packages/env` — `@friday-friday/env`: `parseEnv` (redacted issues), `envRecord`
 - `packages/effect` — `@friday-friday/effect`: Result/Effect bridge (`toEffect`, `fromExit`, `runResult`)
 - `tooling/eslint-plugin` — `@friday-friday/eslint-plugin`: the four custom rules, run on `packages/*/src` and `examples/*/src` (from `src`). Publish-ready (#106, #44 decision 8): tsdown build to `dist`, dist smoke, a 6 kB size budget, and covered by `pnpm run pack:check` via `shippedTooling`; peers `eslint`, `typescript-eslint`. Not published until Eric says so.
