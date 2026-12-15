@@ -129,9 +129,9 @@ jobs:
   # and revisiting that gate rule. Until then this job keeps the hono 5 evidence green (or visible
   # when it breaks) without blocking CI; it runs the full suite for the hono package plus
   # `pnpm run check` (the typecheck and the type-instantiation budget, measured against hono 5).
-  # 5.0.1 was the newest stable 5.x when the job was added: re-pin deliberately (an exact pin
-  # younger than pnpm's built-in 24 h minimum-release-age window fails `pnpm add`), and re-pin
-  # BOTH places the job names the version.
+  # 5.0.1 was the newest stable 5.x when the job was added: re-pin deliberately, and re-pin
+  # BOTH places the job names the version. Pin a release older than a day (DEVELOPER.md,
+  # "Supply-chain policy": pnpm does not enforce that here).
   hono-5:
     name: hono 5 (non-blocking)
     continue-on-error: true

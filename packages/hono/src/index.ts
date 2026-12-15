@@ -31,8 +31,9 @@
  * (docs/decisions/2026-11-19-peer-floors.md; the `^5.0.0-0` arm was dropped there as untested).
  * The devDependency pin is hono 4.13.24 (newest 4.13.x, verified 2026-12-12; the old
  * "4.13.19 violates minimumReleaseAge" claim is obsolete — this repo sets no
- * `minimumReleaseAge`, so pnpm's built-in 24 h window is the only constraint and 4.13.19
- * is long past it).
+ * `minimumReleaseAge`, and pnpm's built-in 24 h window is non-strict: it fails no install
+ * (DEVELOPER.md "Supply-chain policy", measured 2026-12-15). The pin is simply older than a
+ * day, as that section asks.
  *
  * hono 5 (5.0.1, stable since 2026-12-08) was verified live on 2026-12-12: the full suite
  * (runtime + type tests) and `pnpm run check` pass against it; HTTPException passthrough keeps
