@@ -63,11 +63,21 @@ server, under Bun and under Deno. Widening the range is the maintainer's call
 | `ValidationFailure`               | `issues`        | 422 — what `sv` answers with                                                                               | `@friday-friday/schema` |
 | `InternalDefect`                  | —               | 500 — an unmapped tag, a defect, or a non-`HTTPException` throw; fixed message, nothing from the cause     | core `/wire`            |
 
-**A known gap in `sv`** (measured 2026-12-15, pinned in `test/sv-unread-body.test.ts`; proposed
-decision: `docs/decisions/2026-12-15-hono-sv-unread-body.md`). For `json` and `form`, `sv` sees the
-body only when the request's `Content-Type` names that format. Otherwise hono hands it `{}`: a schema
-that rejects `{}` answers the 422 as if the field were missing, and one that accepts `{}` lets the
-handler run with `{}` in place of the body. Send the header.
+**A body hono would not read** (decided 2026-12-15; pinned in `test/sv-unread-body.test.ts`;
+decision note: `docs/decisions/2026-12-15-hono-sv-unread-body.md`). hono's `validator` reads a
+request body only when the request's `Content-Type` names the target's format — a `fetch` whose
+body is a JSON string sends `text/plain;charset=UTF-8`, and a missing header does the same. For
+`json`, `sv` therefore reads the body itself (`c.req.json()`), whatever the header says: without
+that read hono would hand it `{}`, a schema that accepts `{}` would let the handler run without the
+client's body, and one that rejects `{}` would answer a 422 about a field the client did send. hono
+caches the body's text, so the read is a no-op where hono already read it and a handler's later
+`c.req.json()` still gets the real body. A body that cannot be read or parsed — none, not JSON,
+or a read that fails mid-stream — reaches the schema as `undefined`, so the schema's own 422 answers — its issue says the schema was given
+`undefined`, not that a field was missing. Under a `Content-Type` naming JSON, an unparsable body
+is still hono's own 400 `Malformed JSON in request body` text, thrown before `sv` runs. For `form`
+the gap stays, documented: hono hands `{}` over for a header that does not name a form format and
+`sv` validates that `{}` — hono's `parseBody()` has a media-type rule of its own (a different one
+on 4.10.0), and a browser always sends a form body with a form `Content-Type`.
 
 ## Validate a body
 
@@ -83,7 +93,8 @@ items.post(
   (c) => c.json({ created: c.req.valid("json").name }, 201)
 )
 
-// hono reads the body only when Content-Type names the format (see the sv gap under Errors):
+// sv("json", …) reads the body itself, Content-Type or not (see "A body hono would not read"
+// under Errors); a body it cannot parse reaches the schema as undefined, so the schema answers:
 // POST /items {"name":"x"}   -> 422 application/problem+json, tag "ValidationFailure",
 //                               issues: [{ path: ["name"], message: "…" }] (vendor extras dropped)
 // POST /items {"name":"ok!"} -> 201 {"created":"ok!"}   (c.req.valid sees the parsed output)
@@ -101,8 +112,13 @@ items.post(
 - `problem(e, status)` — the RFC 9457 body for a tagged error. A status outside 400–599 falls back
   to the RFC-0001 §6 tag defaults; a tag with no default is masked `InternalDefect` 500.
 - `sv(target, schema)` — Standard Schema validation middleware (built on hono's `validator`; no
-  hono version ships `sValidator`). Passing values return the parsed output, so `c.req.valid(target)`
-  keeps its type. Failures answer 422 `ValidationFailure` with issues exactly `{ message, path }` —
+  hono version ships `sValidator`). For `json`, `sv` reads the body itself (`c.req.json()`),
+  whatever the request's `Content-Type` — hono caches the body's text, so the read is a no-op where
+  hono already read it — and a body it cannot read or parse (none, not JSON, a read that fails
+  mid-stream) reaches the schema as `undefined`, so the schema's own 422 answers. For `form`, hono still hands `{}` over for a header
+  that does not name a form format, and `sv` validates that `{}` (the trap under Errors). Passing
+  values return the parsed output, so `c.req.valid(target)` keeps its type. Failures answer 422
+  `ValidationFailure` with issues exactly `{ message, path }` —
   vendor extras (`input`, …) are dropped — and that 422 is in the route's types, as it is for
   hono's own `validator`: an `hc<typeof app>` client's status for a validated route is the
   handler's statuses plus 422. A vendor `validate` that throws is a defect and reaches

@@ -1,8 +1,23 @@
 # 2026-12-15 — `sv`: a body hono does not read is validated as `{}`
 
-**Status: proposed (awaiting Eric).** Nothing under `src/` changes. This slice pins the behaviour in
+**Status: decided (2026-12-15), implemented as option D for `json`.** Written while the behaviour
+was unpinned: `src/` was unchanged then, the slice pinned the behaviour in
 `packages/hono/test/sv-unread-body.test.ts`, measured on hono 4.10.0, 4.13.24, 4.13.27, 5.0.1 and
 5.0.3, and records the ways to close it with their measured cost.
+
+**Decision (2026-12-15).** Eric delegated the choice. Option D, for the `json` target: `sv` calls
+`c.req.json()` itself, unconditionally, before validating — one rule on every hono version in the
+peer range, and no `Content-Type` rule to mirror, which is what makes it the same on 4.10.0,
+4.13.27 and 5.0.3. A body that cannot be read or parsed (none, not JSON, or a read that fails
+mid-stream) reaches the schema as `undefined`, so the schema's own 422 answers when the schema
+rejects `undefined`. `form` stays a
+documented trap exactly as this note records it: hono's `parseBody()` has its own media-type rule
+(a different one on 4.10.0), and a browser always sends a form body with a form `Content-Type`.
+Measured on the landed change: 634 B gzipped against the hono package's 1 kB gate (599 B before),
+the type budget unchanged at 165246, and in the package's suite exactly the `json` pins flipped
+(5 failed / 46 passed / 8 skipped on 4.13.27; the four pre-4.13.27 two-media-types `json` pins,
+skipped there, flipped with them on 4.10.0: 9 failed / 46 passed / 4 skipped) while every `form`
+pin stood.
 
 ## What was found (2026-12-15)
 
@@ -221,28 +236,32 @@ tRPC and Fastify answer 415 before any user code. h3 and Effect read the body as
 mismatch fails through parsing or validation. Express and hono's validator family are the ones
 that let the handler run without the request's data.
 
-## For Eric to decide
+## Decided (was: For Eric to decide)
 
-1. Close the gap in `sv`, or document it (A)?
-2. If close: read the body and let the schema answer (D: 634 B, `json` only, `Content-Type`
-   ignored), refuse with 422 `ValidationFailure` (B: 873–905 B), or 415 with a new tag (C: 833 B)?
-3. If B: mirror the floor's rule and refuse some spellings newer hono reads, or mirror the current
-   rule and raise the peer floor (E) so no version in range reads differently?
-4. May a missing `Content-Type` be read as the target's format, or is it refused? D reads it, for
-   `json`; B refuses it.
+Answered by the decision of 2026-12-15 (above):
+
+1. Close the gap in `sv` — yes, not document it (A).
+2. Option D (634 B, `json` only, `Content-Type` ignored). B (873–905 B) and C (833 B) not taken.
+3. Moot: B was not taken, so no media-type rule had to be mirrored and the floor stayed at 4.10.0
+   (E not taken).
+4. A missing `Content-Type` is read as the target's format, for `json` — that is D.
+
+Still open, not part of this decision:
+
 5. Should hono be told that the advisory's remaining spellings produce the same effect? Filing an
    issue is outward-facing and is not done.
 6. Should hono's three text answers from an `sv` route (the comma case, the unparsable JSON body,
    the unparsable form body) become Problems too? None is in this note's prototypes.
 
-Until then the README says what to send, and `sv-unread-body.test.ts` pins each row above, per
-version.
+The README states the new `json` behaviour and keeps the `form` trap with its reason, and
+`sv-unread-body.test.ts` pins the new behaviour per hono version, with every `form` pin unchanged.
 
 ## Not verified (U)
 
 - Reading a form body hono did not read — parsing the raw text as
-  `application/x-www-form-urlencoded` when no header is sent, say — is not prototyped. hono's
-  `parseBody()` does not do it (option D).
+  `application/x-www-form-urlencoded` when no header is sent, say — is not prototyped, and the
+  decision keeps it that way: `form` stays documented, so this is the reason the trap stands, not
+  an open question. hono's `parseBody()` does not do it (option D).
 - Other browsers than Chrome 159.0.0.0 on macOS, where `fetch` was measured on 2026-12-15: a
   string body is sent as `text/plain;charset=UTF-8` for `POST`, `PUT` and `PATCH`; a `FormData`
   as `multipart/form-data; boundary=…`; `URLSearchParams` as

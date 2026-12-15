@@ -19,6 +19,14 @@
  * - `sv(target, schema)` answers validation failures with a 422 `ValidationFailure` problem whose
  *   issues are exactly `{ message, path }` (root = `[]`, vendor extras such as `input` dropped).
  *   A vendor `validate` that throws is a defect (`Panic`), handled by `onErrorHandler`.
+ * - For the `json` target `sv` reads the body itself (decision note
+ *   2026-12-15-hono-sv-unread-body.md): hono's validator hands `{}` over whenever the request's
+ *   `Content-Type` does not name JSON — a `fetch` whose body is a JSON string sends
+ *   `text/plain;charset=UTF-8`, and a missing header does the same — which let a schema that
+ *   accepts `{}` run the handler without the client's body. hono caches the body's text, so the
+ *   read is a no-op where hono already read it; a body that cannot be read or parsed reaches the
+ *   schema as `undefined`, so the schema's own 422 answers. `form` still validates hono's `{}` (the README
+ *   documents the trap).
  * - `onErrorHandler` maps `HTTPException` to its own response (status AND headers preserved -
  *   the report marks header loss in onError as U, so it is a test case; verified on 4.13.x AND
  *   5.0.1, 2026-12-12) and every other throw to core's `InternalDefect` problem (fixed message);
@@ -135,6 +143,21 @@ export type SvMiddleware<Target extends keyof ValidationTargets, Out> = Middlewa
  * 422 is part of the route's types: an `hc<typeof app>` client's status for a validated route is the
  * handler's statuses plus 422. Passing values return the parsed output so c.req.valid(target) works. A throwing vendor rejects with
  * `Panic` and reaches `onErrorHandler` as a defect.
+ *
+ * For the `json` target `sv` reads the body itself before validating: `c.req.json()`, whatever the
+ * request's `Content-Type` says (option D of docs/decisions/2026-12-15-hono-sv-unread-body.md,
+ * decided 2026-12-15). hono's validator reads a body only when the header names JSON and hands `{}`
+ * over otherwise, so without this read a schema that accepts `{}` let the handler run with `{}` in
+ * place of the body. hono caches the body's text (`#cachedBody`; the JSON is parsed again on each
+ * call), so the call is a no-op on the stream where hono already read it and a handler's later
+ * `c.req.json()` still returns the real body. A body that cannot be read or parsed — none, not
+ * JSON, or a read that fails mid-stream — reaches the schema as `undefined`, so the schema's own
+ * 422 answers when the schema rejects `undefined`. hono's own answers still come first where hono
+ * gives them: under a JSON `Content-Type` an unparsable body is hono's 400 `Malformed JSON in
+ * request body` text, thrown by hono's validator before this callback runs. For `form` nothing is
+ * read: hono hands `{}` over for a header that does not name a form format, and that `{}` is what
+ * the schema validates — a documented trap (hono's `parseBody()` has a media-type rule of its own,
+ * a different one on 4.10.0, and a browser always sends a form body with a form `Content-Type`).
  */
 export function sv<Target extends keyof ValidationTargets, Schema extends StandardSchemaV1>(
   target: Target,
@@ -142,6 +165,7 @@ export function sv<Target extends keyof ValidationTargets, Schema extends Standa
 ): SvMiddleware<Target, StandardSchemaV1.InferOutput<Schema>> {
   // oxlint-disable-next-line no-unsafe-type-assertion -- hono validator's generic shape cannot express the in/out metadata directly (zValidator uses the same boundary cast)
   return honoValidator(target as never, async (value: unknown, c) => {
+    if (target === "json") value = await c.req.json().catch(() => undefined)
     const r = await parseAsync(schema, value)
     // oxlint-disable-next-line no-unsafe-type-assertion -- validated output is InferOutput<Schema> by the Standard Schema contract
     return r.ok ? r.value as never : send(c, toProblem(r.error, 422))
