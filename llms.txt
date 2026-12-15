@@ -1,6 +1,6 @@
 # fp-ts-sandbox1 — Functional-Light TypeScript Library Suite
 
-> Plain-object `Result` core with thin, framework-boundary-trap adapters. Everything is plain data: Results survive JSON, structuredClone (both property-tested), RSC payloads, "use cache" and tRPC transformers (those three by the plain-data contract, RFC-0001 §1 — no test here exercises them). Tagged errors are plain objects with a `_tag` and a structural `.is()` guard (no `instanceof`). Defects are thrown as `Panic` and sanitized at the edge. No HKTs, no Option. ESM-only, TypeScript ^7, erasable syntax, `isolatedDeclarations`-clean.
+> Plain-object `Result` core with thin, framework-boundary-trap adapters. Everything is plain data: Results survive JSON, structuredClone (both property-tested), RSC payloads, "use cache" and tRPC transformers (those three by the plain-data contract, RFC-0001 §1 — no test here passes a Result through them; `packages/next/test/flight.test.ts` runs the real RSC renderer, for thrown errors only). Tagged errors are plain objects with a `_tag` and a structural `.is()` guard (no `instanceof`). Defects are thrown as `Panic` and sanitized at the edge. No HKTs, no Option. ESM-only, TypeScript ^7, erasable syntax, `isolatedDeclarations`-clean.
 
 ## Packages
 
@@ -35,7 +35,7 @@
 - One README per package (`packages/*/README.md`, `tooling/*/README.md`); how we document: `docs/documentation-guidelines.md`
 - Living plan: `docs/plan/IMPLEMENTATION_PLAN.md`
 - Philosophy and conventions: `DEVELOPER.md`; contribution flow and decision records: `CONTRIBUTING.md`; locked decisions: `IDEA.md` §4; ADRs: `docs/adr/`
-- Commands: `pnpm run lint` (oxlint + local ESLint rules + dprint), `pnpm run check` (tsc; TS 6.0/7.1-beta matrix in CI), `pnpm test` (Vitest + type tests), `pnpm run build`, `pnpm run size`, `pnpm run docs:check` (every README and TSDoc example typechecks), `pnpm run docs:coverage` (every export has a doc comment), `pnpm run ci` (every gate incl. smoke; not `pnpm ci`, which is pnpm 12's clean install)
+- Commands: `pnpm run lint` (oxlint + local ESLint rules + dprint), `pnpm run check` (tsc; TS 6.0/7.1-beta matrix in CI), `pnpm test` (Vitest + type tests), `pnpm run build`, `pnpm run size`, `pnpm run docs:check` (every README and TSDoc example typechecks), `pnpm run docs:coverage` (every export has a doc comment), `pnpm run ci` (the local gates incl. the Node smokes; CI alone runs the TypeScript 6.0/7.1-beta legs, the peer floors, and the non-blocking hono 5 and Bun/Deno jobs; not `pnpm ci`, which is pnpm 12's clean install)
 
 ## Status
 

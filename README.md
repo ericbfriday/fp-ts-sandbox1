@@ -24,7 +24,7 @@ Functional-light TypeScript suite: a plain-object `Result` core with thin, frame
 | [`@friday-friday/db`](packages/db)                                              | ✅ implemented | DB error mappers: SQLSTATE / P-codes → core's fixed tags (`Conflict`, `NotFound`, `DbUnavailable`) + FK/not-null tags, zero vendor imports                                                                                                          |
 | [`@friday-friday/env`](packages/env)                                            | ✅ implemented | `parseEnv`: Standard Schema over `process.env`/`import.meta.env`; ValidationFailure field errors, no throw at import time (a defect throws `Panic`)                                                                                                 |
 | [`@friday-friday/effect`](packages/effect)                                      | ✅ implemented | Effect bridge: `fromExit` (Fail -> Err, Die/Interrupt -> Panic), `runResult` (failures as data), `toEffect`; stable modules only                                                                                                                    |
-| [`tooling/codemods`](tooling/codemods) + [`docs/recipes`](docs/recipes/orpc.md) | ✅ implemented | neverthrow import rewriter (internal; flags method calls for REVIEW) + oRPC v2 pairing recipe (`llms.txt` shipped at the repo root)                                                                                                                 |
+| [`tooling/codemods`](tooling/codemods) + [`docs/recipes`](docs/recipes/orpc.md) | ✅ implemented | neverthrow import rewriter (internal; flags method calls for REVIEW) + oRPC v2 pairing recipe                                                                                                                                                       |
 | [`tooling/eslint-plugin`](tooling/eslint-plugin)                                | ✅ implemented | must-use-result, no-try-around-redirect, no-instanceof-tagged-error, no-inferred-required-error-props (enforced repo-wide; publish-ready, peers `eslint` + `typescript-eslint`)                                                                     |
 
 ## Documentation map
@@ -37,6 +37,7 @@ Functional-light TypeScript suite: a plain-object `Result` core with thin, frame
 - `docs/agents/` — issue-tracker, triage-label and domain-doc conventions
 - `docs/documentation-guidelines.md` — how we document the suite (READMEs, TSDoc, examples, agent surface)
 - `packages/*/README.md` — one README per package (business card plus one tutorial); `tooling/gates/README.md`, `tooling/codemods/README.md`, `tooling/type-budget/README.md`, `tooling/eslint-plugin/README.md`
+- `llms.txt` — the suite summary for LLM agents at the repo root; its `## Packages` list is generated from the READMEs (`pnpm run docs:llms`)
 - `docs/` research reports — authoritative source material (Design Report wins conflicts)
 
 ## Scripts
@@ -52,7 +53,7 @@ Functional-light TypeScript suite: a plain-object `Result` core with thin, frame
 - `pnpm run pack:check`: pack every package into a temp dir and run publint `--strict` and attw `--profile esm-only` on each tarball; the packed manifest must carry no `@friday-friday/source` condition and a `repository.directory` (needs `pnpm run build`; never publishes)
 - `pnpm run docs:check`: typecheck every ```ts block of the READMEs (one module per README) and every TSDoc `@example`; `pnpm run docs:coverage`: list every export without a doc comment. Both also run inside `pnpm test`
 - `pnpm run smoke:bun` / `pnpm run smoke:deno`: the dist smoke under Bun and under Deno (CI runs both in a non-blocking job)
-- `pnpm run ci`: run every gate CI runs, locally, before pushing: lint, typecheck (TS 7 only; CI adds the 6.0 and 7.1-beta matrix), test, size, smoke, source smoke, publish gate, example build. Spell it `pnpm run ci`: in pnpm 12 a bare `pnpm ci` is the built-in clean install and never runs this script
+- `pnpm run ci`: run the local gates before pushing: lint, typecheck (TS 7 only), test, size, smoke, source smoke, publish gate, example build. CI adds the TypeScript 6.0 and 7.1-beta legs, the peer-floor job, and the non-blocking hono 5 job and Bun/Deno smokes. Spell it `pnpm run ci`: in pnpm 12 a bare `pnpm ci` is the built-in clean install and never runs this script
 
 ## Status
 

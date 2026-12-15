@@ -34,7 +34,7 @@ Boundary rules: `core` imports nothing; `schema` imports only `core`; adapters i
 
 All via pnpm at the root (see also `README.md`):
 
-- `pnpm run ci` — the full local gate: lint, typecheck (TS 7 only; the 6.0/7.1-beta matrix runs in CI), test, size, smoke, source smoke (`smoke:source`), publish gate (`pack:check`), example build. **Run this before pushing.** Not `pnpm ci`: in pnpm 12 that is the built-in clean install and never runs the script.
+- `pnpm run ci` — the full local gate: lint, typecheck (TS 7 only), test, size, smoke, source smoke (`smoke:source`), publish gate (`pack:check`), example build. CI alone adds the TypeScript 6.0/7.1-beta legs, the peer-floor job, and the non-blocking hono 5 and Bun/Deno jobs. **Run this before pushing.** Not `pnpm ci`: in pnpm 12 that is the built-in clean install and never runs the script.
 - `pnpm run pack:check` — publish gate (#65): packs every `packages/*` package into a temp dir and runs publint `--strict` + attw `--profile esm-only` on the tarball, and checks the packed manifest (no `@friday-friday/source`, no `workspace:`, `repository.directory`, every imported package declared). Needs `pnpm run build`. Never publishes.
 - `pnpm run smoke:bun` — every package's dist smoke under Bun (`tooling/gates` `runtime-smoke.ts`; skips `@friday-friday/next`, which is Node-only, #119). Needs `pnpm run build`; not in `pnpm run ci`. The workflow's `runtime-matrix` job runs it, non-blocking (#119).
 - `pnpm run smoke:deno` — the same under Deno (`deno run -A`).
@@ -64,9 +64,10 @@ Status was probed on 7.0.2, 7.1.0-beta and 7.1.1-rc. What to do today, per quirk
 
 ## Lint directives (both tools run)
 
-- oxlint rules: `// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- reason`
-- ESLint rules: `// eslint-disable-next-line typescript/no-unsafe-type-assertion -- reason`
-- Each tool errors on the other's unknown rule ids; when a line needs both, stack both comments.
+- oxlint rules: `// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- reason` (several ids on one line, comma-separated)
+- ESLint rules: `// eslint-disable-next-line @friday-friday/must-use-result -- reason`
+- A `disable-next-line` comment covers exactly the next line, so two stacked ones cannot both reach the code: the lower tool's rule is silenced, the upper tool's still fires, and when ESLint's is the upper one it also reports that directive as unused. A line that needs one of each takes the `oxlint-disable-next-line` above it and a `// eslint-disable-line <rule>` at its end — only for a statement dprint keeps on one line, since a wrapped one carries the comment to its last line (oxlint 1.93.0, ESLint 10.15.0 — measured 2026-12-15).
+- ESLint does not read `oxlint-` directives, and fails an `eslint-disable-next-line` that names a rule it does not have or does not need; oxlint honors either prefix for its own rules and silently ignores an id it does not know, so a mistyped `oxlint-disable-next-line` does nothing (same versions — measured 2026-12-14).
 - `no-unsafe-type-assertion` reports at the EXPRESSION START of multi-line statements — put the disable directly above the statement's first line, not above the cast token.
 
 ## Supply-chain policy
@@ -85,4 +86,4 @@ Status was probed on 7.0.2, 7.1.0-beta and 7.1.1-rc. What to do today, per quirk
 1. `packages/<name>/package.json` — `@friday-friday/<name>`, core (+schema) as **peers** `workspace:^` plus devDeps `workspace:*`, never `dependencies` (ADR-0006; `tooling/gates` checks it), framework vendors as **peers** with conservative ranges (lower bound = oldest CI-matrix version), vendors as devDeps for fixtures. Add `repository` (with `directory`) and `publishConfig.exports` = `exports` without the `@friday-friday/source` condition (pnpm uses it on pack; `tooling/gates` checks both).
 2. `tsconfig.json` extending `../../tsconfig.base.json`, `tsdown.config.ts` (see `packages/core`), `test/` suite, size-limit entry (≤ 2 kB adapters) in `.size-limit.json`.
 3. Wire docs: README table row + plan checkbox. Root `tsconfig.json`/vitest globs pick everything else up automatically.
-4. Peer caveat: some frameworks (next@16.4) ship empty `exports` maps, so their dist cannot import them under plain Node. The smoke stubs just those modules with an in-thread resolve hook (`module.registerHooks`; see `packages/next/test/smoke.mjs`) and keeps everything else real; cover runtime behavior in vitest + an example app.
+4. Peer caveat: some frameworks (next@16.4) ship no `exports` map, so their dist cannot import them under plain Node. The smoke stubs just those modules with an in-thread resolve hook (`module.registerHooks`; see `packages/next/test/smoke.mjs`) and keeps everything else real; cover runtime behavior in vitest + an example app.

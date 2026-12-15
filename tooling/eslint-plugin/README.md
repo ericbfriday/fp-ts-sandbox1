@@ -268,8 +268,8 @@ through a generic wrapper (docs/decisions/2026-12-12-required-props-fixed-tags.m
 - Four rules, nothing else. Oxlint (type-aware, ADR-0003) owns every other check and runs
   alongside; directives differ per tool — `// eslint-disable-next-line
   @friday-friday/must-use-result -- reason` for these, `// oxlint-disable-next-line …` for
-  Oxlint's, each tool errors on the other's ids (AGENTS.md), and an unused disable is an
-  error (`reportUnusedDisableDirectives`).
+  Oxlint's. ESLint does not read `oxlint-` directives, and an unused disable is an error
+  (`reportUnusedDisableDirectives`); oxlint silently ignores an id it does not know.
 - Limits: `must-use-result` nudges consumption, it is not a totality proof;
   `no-try-around-redirect` models exiting statements, not calls that might throw, so a
   catch whose earlier statement might throw is assumed safe; `no-instanceof-tagged-error`

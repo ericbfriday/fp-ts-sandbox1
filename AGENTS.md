@@ -15,20 +15,20 @@ Project brief: see **`IDEA.md`** (read it first). The authoritative design sourc
 - `pnpm run docs:coverage` — every export has a doc comment (`tooling/gates/src/doc-coverage.ts`); also runs inside `pnpm test`
 - `pnpm run docs:llms` — the `## Packages` list of `llms.txt`, generated from the AGENTS.md package map and each workspace README's `<!-- llms … -->` line (`tooling/gates/src/llms.ts`); the same check runs inside `pnpm test`
 - `pnpm run build:examples` — `next build` of each example (needs `pnpm run build` first: the app resolves package `dist`)
-- `pnpm run ci` — everything CI runs, locally
+- `pnpm run ci` — the local gates: lint, `check`, `test`, `size`, `smoke`, `smoke:source`, `pack:check`, `build:examples`. CI also runs what needs other versions or runtimes, none of it in this script: the TypeScript 6.0 and 7.1-beta legs of `check` and the type tests, the peer-floor job (eight adapters, each peer pinned at its floor), and the non-blocking hono 5 job and Bun/Deno smokes (`pnpm run smoke:bun`, `smoke:deno`)
 
 ## Conventions
 
 - ESM-only, TypeScript 7, **erasable syntax only** (no `enum`, `namespace`, parameter properties); `isolatedDeclarations`-clean — explicit return types on every export.
 - Relative imports name the file on disk: `./internal.ts`, not `./internal.js` (src and tests). Node type stripping reads no tsconfig; `rewriteRelativeImportExtensions` + tsdown keep `.js` in dist. ADR-0002, #63.
-- **Module resolution is `bundler`** (not NodeNext): next@16.4.6 ships an empty exports map, so NodeNext cannot resolve `next/*` subpaths. See ADR-0004.
+- **Module resolution is `bundler`** (not NodeNext): next@16.4.6 ships no `exports` map, so NodeNext cannot resolve `next/*` subpaths. See ADR-0004.
 - Small PR-sized steps: one package or concern at a time, each landing with its own tests, feature branch → PR → CI → review → merge to main.
 - Source of truth for locked design decisions is `IDEA.md` §4. To change one, stop and write a note in `docs/decisions/` first.
 - Cite the research doc section in commit messages / ADRs when implementing a trap-absorbing behavior.
 - Mark unverified claims with `U` in docs and comments; verify before removing the mark.
 - Never publish to npm from this repo without Eric's explicit say-so. Public repo: never commit secrets.
 - Scope names in code: `@friday-friday/*` (not the report's `@fl/*` placeholders).
-- Lint directives: this repo runs BOTH oxlint and ESLint. Use `// oxlint-disable-next-line <rule>` for oxlint rules and `// eslint-disable-next-line <rule>` for ESLint rules — each tool errors on the other's unknown rule ids.
+- Lint directives: this repo runs BOTH oxlint and ESLint. Use `// oxlint-disable-next-line <rule>` for oxlint rules and `// eslint-disable-next-line <rule>` for ESLint rules. ESLint does not read `oxlint-` directives, and fails an `eslint-disable-next-line` that names a rule it does not have or does not need; oxlint honors either prefix for its own rules and silently ignores an id it does not know, so a mistyped `oxlint-disable-next-line` does nothing (oxlint 1.93.0, ESLint 10.15.0 — measured 2026-12-14).
 
 ## Package map (implemented)
 
