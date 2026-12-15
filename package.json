@@ -24,6 +24,7 @@
     "smoke:source": "node tooling/gates/src/source-smoke.ts",
     "smoke:bun": "node tooling/gates/src/runtime-smoke.ts bun",
     "smoke:deno": "node tooling/gates/src/runtime-smoke.ts deno run -A",
+    "smoke:example": "node tooling/gates/src/example-smoke.ts",
     "pack:check": "node tooling/gates/src/publish-gate.ts",
     "build:examples": "pnpm -r --filter \"./examples/*\" run build",
     "ci": "pnpm run lint && pnpm run check && pnpm run test && pnpm run size && pnpm run smoke && pnpm run smoke:source && pnpm run pack:check && pnpm run build:examples"
