@@ -16,8 +16,8 @@
  *   `meta.target` (field names), P2003 `meta.constraint`.
  * - Prisma 7.10.1 + `@prisma/adapter-pg` 7.10.1 (driver adapters): P2002/P2003 carry no
  *   `target`; the constraint is at `meta.driverAdapterError.cause.constraint`, which is
- *   `{ index }` when PG names the constraint (captured) or `{ fields }` otherwise (read
- *   from adapter-pg's `convertDriverError` source, not provoked).
+ *   `{ index }` when PG names the constraint or `{ fields }` when it does not (both
+ *   captured 2026-12-15, see the unique-probe paragraphs below).
  *
  * Read, not provoked (2026-12-14, #120): two of #120's shapes came out of the vendors' shipped
  * code, not a server session. `@neondatabase/serverless` 1.2.2 (registry `latest`, `npm pack`
@@ -30,7 +30,12 @@
  * 7.1.1-3, the engine of Prisma 6.19.3): `user-facing-errors/src/query_engine/mod.rs`
  * (`DatabaseConstraint`, `UniqueKeyViolation`) and `lib.rs` 50–56 (`meta` is `{ target }` and
  * nothing else), with quaint's postgres 23505 → field names or `CannotParse` and mysql
- * 1062 → the index name. The `TypeError("fetch failed")` → socket chain is the Node 24.18.0
+ * 1062 → the index name. The 2026-12-15 unique probe (`capture-prisma-unique.mjs`, below)
+ * exercised the postgres 23505 branches: a trigger-raised 23505 with NO detail arrived as
+ * `target: null` — the reading's `CannotParse` ({@link prisma6UniqueNullTarget}) — and an
+ * expression index's
+ * `Key (lower(email))=(…)` detail — the text this reading suspected would fail to parse —
+ * parsed to the field name `lower(email)`. The `TypeError("fetch failed")` → socket chain is the Node 24.18.0
  * shape measured against a refused loopback port the same day.
  *
  * Read from source 2026-12-15, then provoked the same day (#120's harness gained a Prisma probe,
@@ -80,8 +85,10 @@
  * available)" message — and its raw `P2010` (kind `NullConstraintViolation`; unlike Prisma 6,
  * the wrapper's Message carries the PRIMARY "null value in column …" message, exactly what this
  * paragraph read); the domain-typed column came out the same shape with PG's "domain email_domain
- * does not allow null values" as `originalMessage`. Still read, not provoked: adapter-pg's
- * `{ fields }` unique shape ({@link prisma7UniqueByFields}). The raw-query reading was
+ * does not allow null values" as `originalMessage`. Adapter-pg's `{ fields }` unique shape,
+ * read here too, arrived the same day from the unique probe
+ * (`capture-prisma7-unique.mjs`: {@link prisma7UniqueByFields}, and its no-constraint sibling
+ * {@link prisma7UniqueNoConstraint}). The raw-query reading was
  * wrong about one field: `prisma6-raw-not-null` ($executeRawUnsafe of an INSERT putting NULL
  * into users.name) arrived as P2010 with `meta.code` "23502" as read, but `meta.message` is
  * PostgreSQL's DETAIL line ("Failing row contains …"), not the "null value in column …" primary
@@ -151,8 +158,10 @@
  * Shapes marked `U` below are hand-built from the vendor's docs or source and were not
  * provoked: the class-08 SQLSTATEs other than 08P01/08001/08003, the 57P02 ErrorResponse
  * (PG sends a WARNING notice instead - the ErrorResponse's exact fields stay a vendor-source
- * reconstruction), Prisma P1002, the 2026-12-14 paragraph's shapes (Neon's own fields, Prisma 6's
- * `meta.target` variants), and adapter-pg's `{ fields }` unique shape — the 2026-12-15
+ * reconstruction), Prisma P1002, Neon's own fields, and Prisma 6's MySQL `meta.target` string
+ * ({@link prisma6UniqueStringTarget}; the PostgreSQL `null` variant is captured, see
+ * {@link prisma6UniqueNullTarget}, and adapter-pg's `{ fields }` unique shape too, see
+ * {@link prisma7UniqueByFields}) — the 2026-12-15
  * paragraph's Prisma 6 and Prisma 7 P2011/P2010 shapes are all captured now (see those fixtures'
  * comments; the `capture/prisma7/` probe generated the second client).
  */

@@ -119,6 +119,42 @@ CAPTURE_DATABASE_URL=postgresql://postgres:fp-db-capture-throwaway-not-a-secret@
   node --conditions=@friday-friday/source capture-prisma7-not-null.mjs --out ../captured-<date>.json
 ```
 
+The UNIQUE probe (`capture-prisma-unique.mjs`, added 2026-12-15) runs after the same `queries`
+phase and provokes the P2002 location shapes that PG's own constraint naming hides. PostgreSQL
+named a constraint for each ordinary unique violation the harness has produced, so the unusual
+shapes need unusual sources: an EXPRESSION unique index (`create unique index if not exists
+users_email_lower_key on users (lower(email))` — PG's detail is then
+`Key (lower(email))=(unique-base@capture.invalid) already exists.`, a function call where the
+engines' parsers expect a plain field list) and BEFORE INSERT triggers on `users_required`
+raising `unique_violation` themselves, once with a parseable DETAIL and no constraint name,
+once with a message and NO detail. The probe also creates the NOT NULL probe's drift columns,
+the `email_domain` domain and the `users_required` twin table itself (the generated clients'
+models expect the `name`/`dom` columns — measured on its first run: without them the creates
+fail with a missing-column error before any unique violation), and seeds the base row
+`unique-base@capture.invalid`; the expression scenario duplicates it in another letter case.
+Its four scenario ids: `prisma6-unique-expression`, `prisma6-unique-raised-detail`,
+`prisma6-unique-raised-plain`, and `prisma6-unique-control` (the ordinary duplicate of the
+`a@example.com` row the `queries` phase seeds — expected the 2026-11-17 shapes, which proves
+the probe reached the server). The triggers drop themselves after recording; reruns are
+byte-identical. Same conventions, same upsert:
+
+```sh
+./node_modules/.bin/prisma generate   # after editing schema.prisma; output stays in node_modules
+CAPTURE_DATABASE_URL=postgresql://postgres:fp-db-capture-throwaway-not-a-secret@127.0.0.1:55432/capture \
+  node --conditions=@friday-friday/source capture-prisma-unique.mjs --out captured-<date>.json
+```
+
+The Prisma 7 unique half is the sibling `prisma7/capture-prisma7-unique.mjs` over the same
+four scenarios (`prisma7-unique-*` ids), the second generated client from the `prisma7/`
+project above (its own `pnpm install && prisma generate`):
+
+```sh
+cd prisma7
+pnpm install && ./node_modules/.bin/prisma generate   # client lands in prisma7/generated (git-ignored)
+CAPTURE_DATABASE_URL=postgresql://postgres:fp-db-capture-throwaway-not-a-secret@127.0.0.1:55432/capture \
+  node --conditions=@friday-friday/source capture-prisma7-unique.mjs --out ../captured-<date>.json
+```
+
 The script connects with each driver, provokes the scenario, runs the live error object through
 `mapPgError` and `mapDbError` imported from `../src/index.ts` (plain Node 24 type stripping, run
 with `--conditions=@friday-friday/source` like `tooling/gates/src/source-smoke.ts`), and prints
@@ -164,6 +200,14 @@ ONE JSON document — also written to the `--out` path.
 | `prisma7-not-null-control`                    | the same insert with valid values                                                                                                                        | the row is created and reads back (`queryEvents: 3`)                                                                                                                                                                                                                                                   |
 | `prisma7-raw-not-null`                        | `$executeRawUnsafe` of the same INSERT through adapter-pg                                                                                                | P2010 wrapping the kind `NullConstraintViolation` (no `code`/`message` pair) — and the wrapper's Message slot carries the PRIMARY "null value in column …" message, unlike Prisma 6's raw P2010                                                                                                        |
 | `prisma7-not-null-trigger`                    | the same trigger through adapter-pg                                                                                                                      | P2011, the adapter cause's `constraint` undefined, "(not available)" — and `queryEvents: 0`: this failed query emitted none while the control's three successful ones emitted 3, so on Prisma 7 a count of 0 does not show that no query was sent                                                      |
+| `prisma6-unique-expression`                   | a create colliding on the unique index over `lower(email)` (base row `unique-base@capture.invalid`, the create hands `UNIQUE-BASE@capture.invalid`)      | P2002 `meta.target: ["lower(email)"]` — the engine parsed the expression detail the source reading suspected would fail; message "fields: (`lower(email)`)", maps to Conflict{field "lower(email)"}                                                                                                    |
+| `prisma6-unique-raised-detail`                | a BEFORE INSERT trigger on `users_required` executing `raise unique_violation using detail = 'Key (email)=(…)'` (no constraint name)                     | P2002 `meta.target: ["email"]` — the engine parses the secondhand detail like PG's own; message "fields: (`email`)"                                                                                                                                                                                    |
+| `prisma6-unique-raised-plain`                 | the same trigger raising `unique_violation` with a message and NO detail                                                                                 | P2002 `meta.target: null` — the source reading's CannotParse, live; the message renders "(not available)" where the reading had guessed the bare "{constraint}" template; maps to Conflict with neither field nor constraint (fixture `prisma6UniqueNullTarget`)                                       |
+| `prisma6-unique-control`                      | the ordinary duplicate of the seeded `a@example.com` row                                                                                                 | P2002 `meta.target: ["email"]` — the 2026-11-17 shape reproduced on 16.16 (the probe reached the server)                                                                                                                                                                                               |
+| `prisma7-unique-expression`                   | the same expression-index collision through adapter-pg                                                                                                   | P2002, the adapter cause's `constraint: { index: "users_email_lower_key" }` (PG names the index) → Conflict{constraint}                                                                                                                                                                                |
+| `prisma7-unique-raised-detail`                | the raised-detail trigger through adapter-pg                                                                                                             | P2002, `constraint: { fields: ["email"] }` — the source-read `{ fields }` shape, live; the cause also carries `originalMessage` "unique_violation" and `table` undefined, both absent from the reading; → Conflict{field "email"} (fixture `prisma7UniqueByFields`)                                    |
+| `prisma7-unique-raised-plain`                 | the no-detail trigger through adapter-pg                                                                                                                 | P2002, `constraint` an own prop holding `undefined` (`table` too), message "(not available)" — maps to Conflict with neither field nor constraint (fixture `prisma7UniqueNoConstraint`)                                                                                                                |
+| `prisma7-unique-control`                      | the ordinary duplicate of the seeded row through adapter-pg                                                                                              | P2002 `constraint: { index: "users_email_key" }` — the 2026-11-17 shape reproduced on 16.16                                                                                                                                                                                                            |
 
 Each JSON entry records: the scenario id; the driver (the drivers' versions are in the document's
 top-level `drivers` block, Prisma's in its `prisma` block, Prisma 7's in its `prisma7` block; a
@@ -242,6 +286,10 @@ Everything else in `captured-2026-12-15.json` was provoked. What stayed out, and
   source-read `U` until the same day's NOT NULL probes provoked them against this PostgreSQL
   16.16 — Prisma 6 first (`capture-prisma-not-null.mjs`, above), then Prisma 7 through the
   driver adapters (`prisma7/`, a second generated client); the entries are in the evidence
-  document and the fixtures say so. Still source-read `U`: Prisma's `P1002` (see above) and
-  adapter-pg's `{ fields }` unique shape (a 23505 whose detail does not parse was never
-  provoked).
+  document and the fixtures say so. The unique-violation location shapes joined them later the
+  same day (the unique probes, above): Prisma 6's `meta.target: null` (the trigger-raised 23505
+  with NO detail — the reading's `CannotParse`) and adapter-pg's `{ fields }` (the trigger-raised
+  23505 with a parseable detail and no constraint name); the expression index's
+  `Key (lower(email))=(…)` detail parsed on both generations, contrary to the reading's
+  suspicion. Still source-read `U`: Prisma's `P1002` (see above) and Prisma 6's MySQL
+  `meta.target` string (no MySQL here).

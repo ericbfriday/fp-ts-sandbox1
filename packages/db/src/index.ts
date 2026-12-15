@@ -181,16 +181,21 @@ const firstOf = (u: unknown): string | undefined => firstString([Array.isArray(u
 /**
  * Where Prisma says a constraint failed. Two generations of shape (see test/_fixtures.ts):
  * - Rust engine (Prisma <= 6): `meta.target` = field names (P2002), `meta.constraint` (P2003,
- *   and for `P2011` the column names, as an array). `meta.target` is read 2026-12-14 from the
- *   query engine's source at Prisma 6.19.3's commit, not provoked: on PostgreSQL `target` is
- *   the field names parsed from the error's detail text, or — when the text does not parse —
- *   `null` (`CannotParse`, via serde's untagged serialization; the `null` itself is not
- *   provoked). The plain index-name string is MySQL's shape. All three are read structurally:
- *   the array gives `field`, the string `constraint`, `null` neither. The `P2011` array IS
- *   provoked (captured 2026-12-15, `packages/db/capture`): `["name"]` through schema/DB drift,
- *   `[]` through a NOT NULL domain.
+ *   and for `P2011` the column names, as an array). On PostgreSQL `target` is the field names
+ *   parsed from the error's detail text, or — when there is nothing to parse — `null`
+ *   (`CannotParse`, via serde's untagged serialization). Both variants are captured
+ *   (2026-12-15, `packages/db/capture`'s unique probe): a trigger-raised 23505 with a parseable
+ *   `Key (email)=(…)` detail arrived as `["email"]`, one with NO detail as `null` (the message
+ *   rendering "(not available)"), and the expression index's `Key (lower(email))=(…)` detail —
+ *   the text the source reading suspected would not parse — parsed to `["lower(email)"]`. The
+ *   plain index-name string is MySQL's shape (still not provoked). All three are read
+ *   structurally: the array gives `field`, the string `constraint`, `null` neither. The `P2011`
+ *   array IS provoked (captured 2026-12-15, `packages/db/capture`): `["name"]` through
+ *   schema/DB drift, `[]` through a NOT NULL domain.
  * - Driver adapters (Prisma 7): `meta.driverAdapterError.cause.constraint` is `{ index }`
- *   or `{ fields }`.
+ *   (PG names the constraint) or `{ fields }` (it does not — a trigger-raised 23505 whose
+ *   detail parses gave `{ fields: ["email"] }`; with neither constraint nor detail the prop
+ *   holds `undefined`), both captured 2026-12-15.
  */
 const prismaLocationOf = (node: Probe): { readonly constraint?: string; readonly field?: string } => {
   const meta = asProbe(node["meta"])

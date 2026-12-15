@@ -83,12 +83,12 @@ them). Honesty about the shapes:
   from a server); the `57P02` ErrorResponse (PG 16.15 and 16.16 both send it as a WARNING notice while
   the drivers throw codeless — captured twice now); Prisma `P1002` (attempted 2026-12-15 per the docs —
   a listener that accepts and never answers with `connect_timeout=2` — and Prisma 6.19.3 still answered
-  P1001 or its codeless lazy shape, so `P1002` keeps its docs-sourced message); Prisma 7's
-  `{ fields }` constraint shape (adapter-pg's source). Also, since 2026-12-14: Neon's serverless driver (pg-style SQLSTATE fields on
+  P1001 or its codeless lazy shape, so `P1002` keeps its docs-sourced message); and Prisma 6's
+  MySQL `meta.target` string (no MySQL here — the PostgreSQL `null` variant was provoked the
+  same day's unique probe, see the unique-violation bullet below). Also, since 2026-12-14: Neon's serverless driver (pg-style SQLSTATE fields on
   both transports; a fetch failure's original sits on `sourceError`, which the walk also reads, so a
   lost connection maps to `DbUnavailable` like every other driver's —
-  `docs/decisions/2026-12-14-db-neon-sourceerror.md`, decided 2026-12-15)
-  and Prisma 6's PostgreSQL `meta.target` (field names or `null`; the plain index-name string is MySQL's).
+  `docs/decisions/2026-12-14-db-neon-sourceerror.md`, decided 2026-12-15).
 - Deliberately unmapped — pg's codeless "Connection terminated unexpectedly" / "timeout expired"
   (a bare `Error`: an app's `new Error` with the same text is indistinguishable); a Prisma 6
   model query cut off by `57P01` (`PrismaClientUnknownRequestError`, no code); `08P01`
@@ -131,6 +131,20 @@ them). Honesty about the shapes:
   carries that primary message, as read. With this mapping and the Neon
   `sourceError` walk in, the package measures
   1027 B min+gz of its 1.1 kB gate.
+- Prisma's unique-violation location — captured 2026-12-15 (`packages/db/capture`'s unique
+  probes, `capture-prisma-unique.mjs` + `prisma7/capture-prisma7-unique.mjs`, against
+  PostgreSQL 16.16). PostgreSQL named a constraint for each ordinary unique violation the
+  harness has produced, so the probe used unusual sources: a unique index on `lower(email)`,
+  and BEFORE INSERT triggers raising `unique_violation` themselves. What arrived: Prisma 6's
+  engine parses PG's `detail` —
+  the trigger-raised 23505 with a parseable `Key (email)=(…)` detail gave `meta.target:
+  ["email"]` and one with NO detail gave `target: null` (the message rendering "(not
+  available)"), so `prismaLocationOf`'s null branch is measured; the expression index's
+  `Key (lower(email))=(…)` detail — the text the vendor-source reading suspected would not
+  parse — parsed to `["lower(email)"]`. Adapter-pg answered `{ index: "users_email_lower_key" }`
+  for the expression index (PG names it), `{ fields: ["email"] }` for the trigger's parseable
+  detail (no constraint name to prefer), and left `constraint` an own prop holding `undefined`
+  when there was neither. The MySQL plain-string `target` stays `U` (no MySQL here).
 
 ## API
 
