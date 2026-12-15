@@ -1,7 +1,34 @@
 # 2026-12-14 — zod answers a throwing check with a promise, and `parse` drops the rejection
 
-**Status: proposed (awaiting Eric).** Nothing in the tree changes: the register's fix is prototyped
-in a scratch copy only, and this note is the decision first, as the plan row asks.
+**Status: proposed (awaiting Eric) at the time; decided 2026-12-15, implemented — see below.**
+When this was written nothing in the tree changed: the register's fix was prototyped in a scratch
+copy only, and this note was the decision first, as the plan row asks.
+
+**Decision (2026-12-15).** Eric delegated the call; the agent took option 1, with the longer
+message. In `parse` (`packages/schema/src/index.ts`), when the result is a thenable, before
+throwing: `if (result instanceof Promise && Object.getPrototypeOf(result).then ===
+Promise.prototype.then) result.catch(() => {})`. The second guard is needed because `catch` is
+`then(undefined, onRejected)` with the promise as receiver, so `instanceof Promise` alone would
+run a SUBCLASS's `then` override — reproduced in review: an overriding subclass received the
+call, and with the guard reduced to `instanceof` only the pinning test fails (`vendorThenCalled`
+true). The rule restated truthfully wherever the repo carries it: `parse` never invokes a
+vendor's own `then`; the one thing it does to a result it refuses is to silence the rejection of
+a native Promise (same realm, `instanceof Promise`) whose `then` is `Promise.prototype.then` — a
+plain `extends Promise` inherits that `then` and still gets silenced; a `Promise` subclass that
+overrides `then`, like a cross-realm Promise, is left alone and its rejection stays unhandled
+(stated, not fixed; a Proxy wrapping a native Promise passes both checks, its `get` traps
+observing the read, and its rejection still surfaces unhandled). So a vendor that answers a throwing check with a plain promise (zod 4.6.7
+does) cannot crash the process — the error itself is available through `parseAsync`, which
+rejects with `Panic` whose `cause` is the original error. The message ships as `async schema;
+use parseAsync (a vendor may answer a throwing check with a promise)`; both pre-existing tests
+match by `/parseAsync/` and pass unchanged. Restated in the source comment in `parse` (and its
+TSDoc), the schema README's trap bullet, `parse` API bullet and Errors section, and env README's
+Errors section (`parseEnv` inherits the lane; the plan register row is the orchestrator's to
+update). Measured at the landed tip on the real tree: `pnpm run size` for `@friday-friday/schema`
+829 B → 879 B with the first fix, 896 B with the subclass guard (limit 2 kB; the guard cost
++17 B, inside review's +20-30 B estimate); `parseEnv` re-run against the change (env's defect
+lane gained the zod throwing-transform pin — the Panic propagates as `parseEnv`'s sync throw, no
+unhandled rejection), and a fresh-`node` test pins the clean exit that used to be exit code 1.
 
 ## What was found (re-run 2026-12-12's observation, 2026-12-14)
 
@@ -115,13 +142,22 @@ scratch dist):
    existing test pins `then` is never called, `schema.test.ts:69-90`) and which can run vendor
    side effects. The native-only guard is what keeps that test green.
 
-## For Eric to decide
+## Decided (was: for Eric to decide)
 
-- Option 1, 2, or 3 (or 1 with the old message kept).
+- Option 1, 2, or 3 (or 1 with the old message kept). — **Option 1, with the longer message**
+  (delegated to the agent, 2026-12-15): the native-Promise `.catch(() => {})` and the Panic text
+  naming the vendor-may-answer possibility shipped together.
 - Whether `.catch(() => {})` on a refused **native** Promise is compatible with the review-of-#45
   wording as recorded, or needs that wording amended where it is written, the register row, and
-  the rule restated where the README and the source comment carry it.
-- Whether the longer Panic message may ship (the tests match by regex, so nothing else breaks).
+  the rule restated where the README and the source comment carry it. — **Amended**: the recorded
+  wording does not hold as written (the `.catch` is a touch), so the rule is restated precisely in
+  the source comment in `parse` and its TSDoc, the schema README's trap bullet, `parse` API bullet
+  and Errors section, and env README's Errors section. The plan's register row
+  (`docs/plan/IMPLEMENTATION_PLAN.md`) quotes the old wording and message; this slice's brief
+  forbids editing that file, so its update is left to the orchestrator.
+- Whether the longer Panic message may ship (the tests match by regex, so nothing else breaks). —
+  **It ships.** Both existing tests (`schema.test.ts`, `env.test.ts`) match by `/parseAsync/` and
+  pass unchanged; a grep over the tree found no other matcher of the exact text.
 
 ## Not verified (U)
 
@@ -130,8 +166,3 @@ scratch dist):
   was not probed.
 - Bun / Deno / browser unhandled-rejection semantics for the dropped promise (measured on Node
   24.18.0 only); whether each runtime's crash text matches Node's.
-- `parseEnv` itself was not re-run against the prototype (its defect lane runs through schema's
-  `parse`, which the prototype test file covers; env's own tests were left untouched).
-- The size-limit run above used a scratch config (absolute paths, same knobs as the repo entry),
-  not `.size-limit.json` itself; `pnpm run size` on the real tree would confirm the absolute
-  number.

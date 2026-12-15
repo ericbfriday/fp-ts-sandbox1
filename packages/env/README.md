@@ -52,7 +52,7 @@ No vendor peer: any Standard Schema V1 schema works (Node >= 24 per `engines`). 
 | ------------------- | ------------------------------------------------------- | ------------------------- | ----------------------- |
 | `ValidationFailure` | `issues` (required: `ReadonlyArray<{ message, path }>`) | 422 (RFC-0001 §6 default) | `@friday-friday/schema` |
 
-`parseEnv` produces no other tag: a bad env never throws — it resolves `Err`. Only a defect throws, never as an `Err`. `parseEnv` validates synchronously (through schema's `parse`), so either of these throws at import time: a vendor `validate` that throws gives `Panic(cause)`; a schema that validates asynchronously — any `validate` that answers with a promise — gives `Panic` naming `parseAsync`.
+`parseEnv` produces no other tag: a bad env never throws — it resolves `Err`. Only a defect throws, never as an `Err`. `parseEnv` validates synchronously (through schema's `parse`), so either of these throws at import time: a vendor `validate` that throws gives `Panic(cause)`; a schema that validates asynchronously — any `validate` that answers with a promise — gives `Panic` naming `parseAsync`. A vendor may also answer a throwing check or transform with a promise (zod 4.6.7 does), which reads as the second case: schema's `parse` names that possibility in the Panic and silences the refused native Promise's rejection, so a throwing transform in an env schema fails startup with that readable Panic — not with the vendor's error as an unhandled rejection behind it (the original itself is only on `parseAsync`'s `Panic(cause)`; decision 2026-12-15).
 
 ## API
 

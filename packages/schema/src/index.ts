@@ -141,8 +141,17 @@ const toResult = <S extends StandardSchemaV1>(
 
 /**
  * Synchronous parse. Throws `Panic` if the schema validates asynchronously — use `parseAsync`
- * (the spec's `~standard.validate` returns a Promise for async vendors) — or if the vendor's
- * `validate` itself throws (a defect, `cause` = the original throw).
+ * (the spec's `~standard.validate` returns a Promise for async vendors, and a vendor may answer
+ * a throwing check with one, so a sync-looking schema can still come back a Promise) — or if the
+ * vendor's `validate` itself throws (a defect, `cause` = the original throw). `parse` never
+ * invokes a vendor's own `then`; the one thing it does to a result it refuses is to silence the
+ * rejection of a native Promise (same realm, `instanceof Promise`) whose `then` is
+ * `Promise.prototype.then` — so a vendor's dropped promise cannot kill the process, the error
+ * itself arriving through `parseAsync`, which rejects with `Panic(cause)` carrying the original.
+ * A `Promise` subclass that overrides `then`, like a cross-realm Promise, is left alone and its
+ * rejection stays unhandled (stated, not fixed; a Proxy wrapping a native Promise passes both
+ * checks, its `get` traps observing the read, and its rejection still surfaces unhandled)
+ * (decision 2026-12-15).
  *
  * @example
  * ```ts
@@ -165,10 +174,29 @@ export function parse<S extends StandardSchemaV1>(
   try {
     const result = schema["~standard"].validate(input)
     // Any thenable is async, not just this realm's Promise (review of #45: `instanceof Promise`
-    // let a cross-realm Promise or a vendor PromiseLike be read as a sync Result). Inline casts,
-    // not a type-guard helper: env's 1 kB budget.
+    // let a cross-realm Promise or a vendor PromiseLike be read as a sync Result). `parse` never
+    // invokes a vendor's own `then`; the one thing it does to a result it refuses is to silence
+    // the rejection of a NATIVE Promise (same realm; `instanceof Promise`) whose `then` is
+    // `Promise.prototype.then`: `catch` is `then(undefined, onRejected)`, so a subclass that
+    // overrides `then` must not receive the call — it is left alone, like a cross-realm Promise,
+    // and its rejection stays unhandled (stated, not fixed; a Proxy wrapping a native Promise
+    // passes both checks, its `get` traps observing the read, and its rejection still surfaces
+    // unhandled). A vendor may answer a throwing
+    // check with a promise (zod 4.6.7 re-runs a throwing check async), and the dropped rejection
+    // would kill the process after the Panic — with the handler it cannot. The error itself
+    // arrives through `parseAsync`, which rejects with `Panic(cause)` carrying the original
+    // (decision 2026-12-15). Inline casts, not a type-guard helper: env's 1 kB budget.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- probes an optional `then` only
-    if (typeof (result as { then?: unknown }).then === "function") throw new Panic("async schema; use parseAsync")
+    if (typeof (result as { then?: unknown }).then === "function") {
+      // `catch` is `then(undefined, onRejected)` with the promise as receiver, so an overridden
+      // `then` would run: silence the rejection only when the promise's `then` IS the platform's
+      // (a plain `extends Promise` inherits it; a subclass that overrides `then` fails this, like
+      // a cross-realm Promise, and its rejection stays unhandled).
+      if (result instanceof Promise && Object.getPrototypeOf(result).then === Promise.prototype.then) {
+        result.catch(() => {})
+      }
+      throw new Panic("async schema; use parseAsync (a vendor may answer a throwing check with a promise)")
+    }
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- not a thenable (checked above)
     return toResult(result as StandardSchemaV1.Result<StandardSchemaV1.InferOutput<S>>)
   } catch (cause) {

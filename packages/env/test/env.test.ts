@@ -272,6 +272,24 @@ describe("parseEnv defect lane", () => {
     if (isPanic(thrown)) expect(thrown.cause).toBe(boom)
   })
 
+  // The zod lane of the same user mistake: zod 4.6.7 answers a throwing transform with a native
+  // Promise, so schema's `parse` refuses it with a Panic naming parseAsync and silences that one
+  // rejection (decision 2026-12-15). parseEnv has no try/catch of its own, so the Panic IS what a
+  // caller gets — a sync throw at import time, readable, with no unhandled rejection killing the
+  // process behind the caller's back. (Valibot answers the same transform synchronously, so its
+  // Panic above carries `cause` = the original; zod's original is only on `parseAsync`'s.)
+  it("a zod transform that throws answers with a promise: the Panic names parseAsync, no crash", () => {
+    const boom = new Error("zod transform exploded")
+    const Schema = z.object({
+      A: z.string().transform(() => {
+        throw boom
+      })
+    })
+    const thrown = thrownBy(() => parseEnv(Schema, { A: "1" }))
+    expect(isPanic(thrown)).toBe(true)
+    if (isPanic(thrown)) expect(thrown.message).toMatch(/parseAsync/)
+  })
+
   it("a schema that validates asynchronously throws Panic naming parseAsync, never an Err", () => {
     const ValibotAsync = v.objectAsync({
       A: v.pipeAsync(v.string(), v.checkAsync(async (value) => value.length > 0))

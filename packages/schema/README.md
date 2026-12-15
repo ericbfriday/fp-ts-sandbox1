@@ -27,7 +27,7 @@ if (!bad.ok) {
 }
 ```
 
-The `Err` is plain data — it survives `JSON.parse(JSON.stringify(r))` and `structuredClone(r)` unchanged, so it can cross a server boundary like any `Result` (RFC-0001 §5.2; tested). An async-validating schema (a `refine` that awaits) makes `parse` throw `Panic` telling you so — call `parseAsync(schema, input)` instead, which awaits async vendors and works for sync schemas too.
+The `Err` is plain data — it survives `JSON.parse(JSON.stringify(r))` and `structuredClone(r)` unchanged, so it can cross a server boundary like any `Result` (RFC-0001 §5.2; tested). An async-validating schema (a `refine` that awaits) makes `parse` throw `Panic` telling you so — so does a vendor that answers a throwing check with a promise — call `parseAsync(schema, input)` instead, which awaits async vendors and works for sync schemas too.
 
 ## Install
 
@@ -54,11 +54,11 @@ No vendor peer: any Standard Schema V1 implementation works. Zod ^4.6.7, Valibot
 | `ValidationFailure` | `issues` (required: `ReadonlyArray<{ message, path }>`) | 422 (RFC-0001 §6 default)                           | `@friday-friday/schema` |
 | `Unsupported`       | `reason` (required)                                     | 500 as `InternalDefect` (unmapped tag, RFC-0001 §6) | `@friday-friday/schema` |
 
-`Unsupported` is `toJsonSchema`'s error channel only. A fixed tag guarantees only `_tag` and an optional `message`; the one prop exempt from that rule in the whole vocabulary is `ValidationFailure`'s `issues`, which is required (RFC-0001 §2). `Unsupported` is a single-producer tag outside the fixed vocabulary, with a required `reason`. Defects never appear in `E`: a vendor `validate` that throws or rejects throws `Panic(cause)` (sync `parse` throws it, `parseAsync` rejects with it), and so does `parse` on a schema that validates asynchronously — use `parseAsync` for those.
+`Unsupported` is `toJsonSchema`'s error channel only. A fixed tag guarantees only `_tag` and an optional `message`; the one prop exempt from that rule in the whole vocabulary is `ValidationFailure`'s `issues`, which is required (RFC-0001 §2). `Unsupported` is a single-producer tag outside the fixed vocabulary, with a required `reason`. Defects never appear in `E`: a vendor `validate` that throws or rejects throws `Panic(cause)` (sync `parse` throws it, `parseAsync` rejects with it), and so does `parse` on a schema that validates asynchronously — use `parseAsync` for those. A sync-looking schema can still come back a Promise: a vendor may answer a throwing check with one (zod 4.6.7 does), `parse` names that possibility in its Panic and silences the refused native Promise's rejection, and `parseAsync` rejects with `Panic(cause)` carrying the original error (decision 2026-12-15).
 
 ## API
 
-- `parse(schema, input)` — synchronous validation; `Ok(output)` with the vendor's inferred type, `Err(ValidationFailure)` on mismatch; throws `Panic` if the schema validates async or the vendor throws.
+- `parse(schema, input)` — synchronous validation; `Ok(output)` with the vendor's inferred type, `Err(ValidationFailure)` on mismatch; throws `Panic` if the schema validates async (any thenable counts — a vendor may answer a throwing check with a plain native Promise, whose rejection `parse` silences before throwing; a `then`-overriding subclass, like a cross-realm Promise, is left alone) or the vendor throws; the original error arrives via `parseAsync` as `Panic(cause)`.
 - `parseAsync(schema, input)` — the same, awaiting async vendors; works for sync schemas too and never throws synchronously.
 - `toValidationFailure(issues)` — the one `ValidationFailure` producer: each issue (Standard Schema or wire-rebuilt, `IssueLike`) projected to exactly `{ message, path }`, idempotent; adapters (`hono` `sv`, tRPC `errorFormatter`) call it instead of re-declaring the shape.
 - `toFieldErrors(failure)` — per-field message lists keyed by the dot-joined path; root issues keyed `"_errors"`; accepts failures rebuilt from the wire whose paths are missing or `null` (read as the root).
@@ -84,7 +84,8 @@ No vendor peer: any Standard Schema V1 implementation works. Zod ^4.6.7, Valibot
 ## Traps absorbed
 
 - No vendor hard dependency: `@standard-schema/spec` is types-only, so Zod/Valibot/ArkType can never appear in your bundle through this package (Design Report §5.7, §Key finding 3).
-- A sync `parse` fed an async-validating schema must not misread a thenable as a value: any thenable (cross-realm included) throws `Panic` naming `parseAsync` (Design Report §5.7).
+- A sync `parse` fed an async-validating schema must not misread a thenable as a value, and it never invokes a vendor's own `then`: any thenable (cross-realm included) throws `Panic` naming `parseAsync`. The one thing it does to a result it refuses is to silence the rejection of a native Promise (`instanceof Promise`) whose `then` is `Promise.prototype.then` — a `Promise` subclass that overrides `then`, like a cross-realm Promise, is left alone and its rejection stays unhandled (stated, not fixed; a Proxy wrapping a native Promise passes both checks, its `get` traps observing the read, and its
+  rejection still surfaces unhandled). A vendor may answer a throwing check with a promise (zod 4.6.7 does, by re-running the check asynchronously), and the silenced rejection keeps that error from crashing the process behind the Panic's back — the error itself arrives through `parseAsync` as `Panic(cause)` (Design Report §5.7, decision 2026-12-15).
 - Vendors attach the submitted input to their issues; the projection keeps only `{ message, path }`, so nothing validated echoes back — but the vendor-authored `message` is kept verbatim, and some vendors' defaults quote the received value, so choose messages accordingly for secret fields (Design Report §5.3, §5.7).
 - Issue paths arrive as `PropertyKey | { key }` segments; they are normalized to `string | number` with symbols noted as `"[symbol]"`, and a missing/`null` path or a nullish segment is the root `[]` — an unknown location is reported against the form, never a guessed field (Design Report §5.7).
 - A field named `constructor`, `toString` or `__proto__` must not read an inherited member as its bucket or reassign a prototype in the flatteners (#45).
