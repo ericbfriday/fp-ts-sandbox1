@@ -96,7 +96,9 @@ them). Honesty about the shapes:
 - Not mapped, pending a decision — Prisma's not-null violation. A database NOT NULL violation on a
   Prisma **model** query is `P2011` in both generations (read 2026-12-15 from the vendors' source
   at Prisma 6.19.3 and 7.10.1, not provoked — `U`): Prisma 6's engine turns SQLSTATE `23502` into
-  `P2011` with the column PG names in `meta.constraint` (an array); Prisma 7's `@prisma/adapter-pg`
+  `P2011` with the column PG names in `meta.constraint` (an array; an empty one when PG names none,
+  as when a domain's NOT NULL constraint is violated — read from PostgreSQL 16's source); Prisma 7's
+  `@prisma/adapter-pg`
   names the kind `NullConstraintViolation` but lifts a column only out of a `Key (…)` detail line,
   which a NOT NULL violation does not carry, so no column reaches `meta`. `mapPrismaError` returns
   `null` for both today, as it does for a **raw** query's not-null violation (`P2010` wrapping

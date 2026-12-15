@@ -53,8 +53,16 @@
  * (`packages/client-engine-runtime/src/user-facing-error.ts` 159–160, 267–275; a raw query is
  * wrapped as `P2010` with `{ driverAdapterError }`, 82–88), and `@prisma/client` 7.10.1 passes
  * `meta` through (`runtime/client.mjs`, bundled). The "Invalid `prisma.…()` invocation" prefix
- * is the client's, as in the captured fixtures. Not read: what Prisma 6 emits when PG names
- * no column.
+ * is the client's, as in the captured fixtures. When PG names no column, Prisma 6's
+ * `meta.constraint` is `[]`, not `null`: quaint's `fields` constructor collects whatever the
+ * iterator yields (`Option<String>` yields nothing) and always builds `Fields`
+ * (`quaint/src/error/mod.rs` 36–45), the conversion into the user-facing enum is variant-wise
+ * (`libs/user-facing-errors/src/quaint.rs` 25–33), and a field list is serialized as an array, an
+ * empty one included (`query_engine/mod.rs` 7–14; its `Display` renders it `fields: ()`). PG 16
+ * names no column when a domain's NOT NULL constraint is violated
+ * (`src/backend/executor/execExprInterp.c` 3813–3821 and `utils/adt/domains.c` 150–157 at
+ * `REL_16_STABLE`: `errdatatype`, no `errtablecol`); the row-constraint report does name it
+ * (`executor/execMain.c` 2073–2079). None of this was provoked.
  *
  * Connection failures (#88), captured 2026-11-19 on Node 24.22 against the same PostgreSQL
  * 16.15, from the same driver versions plus `@prisma/adapter-pg` 7.10.1 and a generated
@@ -334,6 +342,20 @@ export const prisma6NotNull = (): Error =>
     {
       code: "P2011",
       meta: { modelName: "posts", constraint: ["title"] },
+      clientVersion: "6.19.3"
+    }
+  )
+
+/**
+ * `U` (same reading): the same violation when PG names no column, as for a domain's NOT NULL
+ * constraint — `meta.constraint` is an empty array, and the engine renders it `fields: ()`.
+ */
+export const prisma6NotNullNoColumn = (): Error =>
+  new PrismaClientKnownRequestError(
+    "\nInvalid `prisma.posts.create()` invocation:\n\n\nNull constraint violation on the fields: ()",
+    {
+      code: "P2011",
+      meta: { modelName: "posts", constraint: [] },
       clientVersion: "6.19.3"
     }
   )

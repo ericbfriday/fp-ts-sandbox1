@@ -40,6 +40,7 @@ import {
   prisma6ModelAdminShutdown,
   prisma6NotFound,
   prisma6NotNull,
+  prisma6NotNullNoColumn,
   prisma6RawAdminShutdown,
   prisma6RawNotNull,
   prisma6ReachedButTimedOut,
@@ -219,7 +220,7 @@ describe("mapPrismaError (P-codes)", () => {
   // and not mapped. Each asserts the fixture's code first, so a pin of `null` cannot pass on a
   // mistyped fixture. The first flips the day a `P2011` mapping lands.
   it("P2011, a database NOT NULL violation on a model query (U, read from source) -> null: pins the gap", () => {
-    for (const e of [prisma6NotNull(), prisma7NotNull()]) {
+    for (const e of [prisma6NotNull(), prisma6NotNullNoColumn(), prisma7NotNull()]) {
       expect(e).toHaveProperty("code", "P2011")
       expect(mapPrismaError(e)).toBe(null)
       expect(mapDbError(e)).toBe(null)
