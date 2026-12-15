@@ -63,6 +63,12 @@ server, under Bun and under Deno. Widening the range is the maintainer's call
 | `ValidationFailure`               | `issues`        | 422 — what `sv` answers with                                                                               | `@friday-friday/schema` |
 | `InternalDefect`                  | —               | 500 — an unmapped tag, a defect, or a non-`HTTPException` throw; fixed message, nothing from the cause     | core `/wire`            |
 
+**A known gap in `sv`** (measured 2026-12-15, pinned in `test/sv-unread-body.test.ts`; proposed
+decision: `docs/decisions/2026-12-15-hono-sv-unread-body.md`). For `json` and `form`, `sv` sees the
+body only when the request's `Content-Type` names that format. Otherwise hono hands it `{}`: a schema
+that rejects `{}` answers the 422 as if the field were missing, and one that accepts `{}` lets the
+handler run with `{}` in place of the body. Send the header.
+
 ## Validate a body
 
 ```ts
@@ -77,6 +83,7 @@ items.post(
   (c) => c.json({ created: c.req.valid("json").name }, 201)
 )
 
+// hono reads the body only when Content-Type names the format (see the sv gap under Errors):
 // POST /items {"name":"x"}   -> 422 application/problem+json, tag "ValidationFailure",
 //                               issues: [{ path: ["name"], message: "…" }] (vendor extras dropped)
 // POST /items {"name":"ok!"} -> 201 {"created":"ok!"}   (c.req.valid sees the parsed output)
