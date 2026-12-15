@@ -15,11 +15,15 @@
  * - every `packages/*` package except next, plus tooling/eslint-plugin: PASS — all dist smokes run
  *   unchanged under both. `@friday-friday/next` does not: its smoke stubs `next/*` through Node's
  *   `module.registerHooks`, which neither Bun nor Deno provide, and `next` itself targets Node.
- * - examples/next-app: NOT covered — Next.js apps run on Node, and there is no smoke for the app;
- *   whether the example app is ever run under Bun/Deno is the maintainer's call.
- * - workerd / wrangler (Cloudflare Workers): U — not probed. Natural first candidate is
- *   `@friday-friday/hono` in a Worker, which needs a wrangler CI job and a tiny worker fixture;
- *   whether any adapter should run in a Worker is the maintainer's scope decision (#119).
+ * - examples/next-app: not run by this runner — it has its own gate, `example-smoke.ts` (`pnpm run
+ *   smoke:example`), which CI runs on Node. Measured 2026-12-15 through that gate's `--runtime`: the
+ *   same 11 checks pass under Bun and under Deno when they serve the Node-built app. Wiring either
+ *   in is the maintainer's call.
+ * - workerd / wrangler (Cloudflare Workers): measured 2026-12-15, not a leg. The smokes cannot run
+ *   unchanged there (workerd resolves nothing from node_modules); with a harness that supplies the
+ *   module graph 11 of 13 pass, and `core` and `hono` need a temp directory and a module-scope
+ *   `Response`. Whether any adapter should run in a Worker is still the maintainer's scope decision
+ *   (#119; docs/decisions/2026-12-15-runtime-matrix.md).
  */
 /* oxlint-disable no-console -- CLI tool: stdout/stderr are the interface */
 import { spawnSync, type SpawnSyncReturns } from "node:child_process"
