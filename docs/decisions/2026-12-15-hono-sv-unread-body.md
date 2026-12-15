@@ -23,7 +23,8 @@ valid body the schema accepts; "ran with `{}`" means the handler was called and 
 Three things make it more than a documentation nit:
 
 - **It is easy to hit.** A `fetch` whose body is a JSON string and that sets no header sends
-  `Content-Type: text/plain;charset=UTF-8` (measured on `Request` in Node 24.18.0). With a schema
+  `Content-Type: text/plain;charset=UTF-8` (measured on `Request` in Node 24.18.0, and in Chrome
+  159.0.0.0 on macOS for `POST`, `PUT` and `PATCH`). With a schema
   whose fields are all optional, the shape of a PATCH, such a request gets a 201 and nothing in
   its body is applied. A `POST` with no body at all gets the same 201. Nothing in this repo sends
   such a request: a search on 2026-12-15 found no `fetch` call with a body and no `hc` call in
@@ -105,9 +106,9 @@ repository's `src/validator/validator.test.ts` at tags v4.10.0, v4.13.24 and v5.
 
 ## Options, with their measured cost
 
-Each option except D was built as a prototype in a throwaway clone and measured there on
-2026-12-15 (size-limit, the `@friday-friday/hono` entry, budget 1 kB; the unchanged adapter is
-599 B).
+Each option except A (no change) and E (a range change) was built as a prototype in a throwaway
+clone and measured there on 2026-12-15 (size-limit, the `@friday-friday/hono` entry, budget 1 kB;
+the unchanged adapter is 599 B).
 
 **A. Document it, change nothing.** The README says to send the header; the pinning test keeps the
 behaviour visible. Cost: none in the bundle. The 201-with-`{}` row stays.
@@ -136,9 +137,32 @@ The mirror has to decide which spellings hono reads, and that rule differs by ve
 833 B. It needs a tag in core (ADR-0005), a row in RFC-0001 §6, `415` added to `SvMiddleware`'s
 failure response, a wider status union on every validated route, and the type test updated.
 
-**D. `sv` reads the body itself for `json`.** One rule, hono's version irrelevant. Not prototyped
-(`U`): it would re-implement the body cache handling and the malformed-JSON answer, and `form`
-would still need a mirror or hono's parser.
+**D. `sv` reads a `json` body itself.** One rule for every hono version, and the cheapest way to
+close the `json` rows. hono already caches a parsed body per request (`dist/request.js`,
+`#cachedBody`), so `sv` can call `c.req.json()` itself and the stream is still read once: where
+hono's validator read the body, the call is answered from that cache. The prototype is one line
+before `parseAsync`: `if (target === "json") value = await c.req.json().catch(() => undefined)`.
+Measured on 4.10.0, 4.13.27 and 5.0.3, with the same result on all three:
+
+- A valid body with no `Content-Type`, with `text/plain`, or with a spelling the floor does not
+  read (`Application/JSON`, `application/json ; charset=utf-8`) reaches the handler parsed, and a
+  later `c.req.json()` in the handler returns it. The header is not consulted, so there is no
+  rule to mirror and no residual on 4.10.0.
+- An empty, malformed or non-object body (`''`, `{`, `hello`, `null`) gets the schema's own 422
+  `ValidationFailure`, because the schema was given `undefined`; so does a `POST` with no body.
+- hono's own answers still come first where it gives them: its 400 `Malformed JSON in request
+  body` for an empty or unparsable body under the right `Content-Type`, and from 4.13.27 and 5.0.3
+  its comma 400. On 4.10.0, which has no comma guard, the two-media-types request now gets the
+  real body instead of `{}`.
+- `form` is untouched: it still validates `{}`.
+
+634 B (+35 B). The hono fixture of the type budget stays at 165246, and in the package's suite
+exactly the five `json` pins flip (5 failed, 46 passed, 8 skipped). Two variants cost more and
+buy less: hono's own answer instead of the schema's (`HTTPException(400, "Malformed JSON in
+request body")`, text, `report` not called) is 674 B; mirroring hono's media-type rule before
+reading is 705 B with the schema's answer and 744 B with hono's, and keeps option B's floor
+caveat (measured on 4.10.0: `Application/JSON` and `application/json ; charset=utf-8` still ran
+with `{}`).
 
 **E. Raise the peer floor** to 4.13.18 or later, so hono's current rule holds everywhere in the
 range and option B with the current rule has no residual. A range change (`2026-11-19-peer-floors.md`,
@@ -148,9 +172,13 @@ the README table, the CI matrix), and on its own it closes nothing.
 
 A request with no `Content-Type`, or one naming another format, that today gets a 201 with an
 empty validated value would get a 422. That includes a `POST` with no body at all to a route whose
-schema accepts `{}`. A missing header could instead be read as the target's format, as Effect
-Platform does; then an empty body is hono's `Malformed JSON in request body` 400. That is a
-separate choice and was not measured.
+schema accepts `{}`.
+
+Option D is the other reading of a missing header: read the body as the target's format, as
+Effect Platform does. For `json` a route then stops looking at `Content-Type`. A `text/plain`
+body that happens to be JSON is accepted; a body that is not JSON is a 422 whose issue reports
+what the schema was given (`expected object, received undefined`), not why; and an empty body is
+that 422, or hono's `Malformed JSON in request body` 400 in the 674 B variant.
 
 ## Prior art (read from published source on 2026-12-15)
 
@@ -170,10 +198,12 @@ that let the handler run without the request's data.
 ## For Eric to decide
 
 1. Close the gap in `sv`, or document it (A)?
-2. If close: answer 422 with `ValidationFailure` (B), or 415 with a new tag (C)?
+2. If close: read the body and let the schema answer (D: 634 B, `json` only, `Content-Type`
+   ignored), refuse with 422 `ValidationFailure` (B: 873–905 B), or 415 with a new tag (C: 833 B)?
 3. If B: mirror the floor's rule and refuse some spellings newer hono reads, or mirror the current
    rule and raise the peer floor (E) so no version in range reads differently?
-4. May a missing `Content-Type` be read as the target's format, or is it refused?
+4. May a missing `Content-Type` be read as the target's format, or is it refused? D reads it, for
+   `json`; B refuses it.
 5. Should hono be told that the advisory's remaining spellings produce the same effect? Filing an
    issue is outward-facing and is not done.
 6. Should hono's two text answers from an `sv` route (the comma case, the unparsable body) become
@@ -184,8 +214,13 @@ version.
 
 ## Not verified (U)
 
-- Option D: not prototyped; its size and its malformed-JSON behaviour are unknown.
-- Browsers' `fetch`: only Node 24.18.0 was measured.
+- Option D for `form`: reading `c.req.parseBody()`, or re-using hono's form conversion (which
+  also folds `[]` keys into arrays), is not prototyped.
+- Other browsers than Chrome 159.0.0.0 on macOS, where `fetch` was measured on 2026-12-15: a
+  string body is sent as `text/plain;charset=UTF-8` for `POST`, `PUT` and `PATCH`; a `FormData`
+  as `multipart/form-data; boundary=…`; `URLSearchParams` as
+  `application/x-www-form-urlencoded;charset=UTF-8`; an untyped `Blob`, and a `POST` with no body,
+  with no `Content-Type` at all. Firefox and Safari were not measured.
 - Whether hono would change the missing and wrong media type cases: no upstream request was found,
   and none was filed.
 - The `form` spelling table on versions other than 4.10.0, and hono's form answers to an empty or
