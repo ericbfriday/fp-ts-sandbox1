@@ -39,4 +39,4 @@
 
 ## Status
 
-Phases 1-5 code-complete (core, schema, next, examples, query, better-auth, http, otel, hono, trpc, tanstack-start, db, env, effect, codemods, oRPC recipe); open: per-package agent notes (#125). Every package has a README and a doc comment on every export. Nothing published to npm (0.x; `private: true` everywhere except the publish-ready eslint plugin — nothing ships until Eric says so).
+Phases 1-5 code-complete (core, schema, next, examples, query, better-auth, http, otel, hono, trpc, tanstack-start, db, env, effect, codemods, oRPC recipe); not done, and added on demand: per-package agent notes (#125). Every package has a README and a doc comment on every export. Nothing published to npm (0.x; `private: true` everywhere except the publish-ready eslint plugin — nothing ships until Eric says so).

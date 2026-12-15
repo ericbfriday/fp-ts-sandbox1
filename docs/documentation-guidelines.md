@@ -84,7 +84,7 @@ keep it growing; it is open differentiation territory.
 | 2 | Suite landing | root `README.md` | humans | exists as a workspace map with a documentation map; the onboarding arc (§9) is publish-time |
 | 3 | Recipes | `docs/recipes/` | humans | exists (`orpc.md`); the pattern for framework-pairing content |
 | 4 | Terminology | `GLOSSARY.md` | humans + agents | exists; authoritative |
-| 5 | Agent surface | `AGENTS.md` (root), `llms.txt`, per-package notes | agents | root + llms.txt exist; per-package notes are the plan's open "per-package AGENTS docs polish" item |
+| 5 | Agent surface | `AGENTS.md` (root), `llms.txt`, per-package notes | agents | root + llms.txt exist; per-package notes are the plan's "per-package AGENTS docs polish" item, added on demand (#125) |
 | 6 | Decision record | `docs/adr/`, `docs/decisions/`, `docs/spec/` | contributors + agents | exists |
 | 7 | Release notes / migration | at publish | humans | deferred (changesets-style, neverthrow model) |
 
@@ -399,15 +399,16 @@ budgets and smokes):
 
 ## 11. Rollout order
 
-Status of 2026-12-12, P2's line updated on 2026-12-14, in bold at the end of each tier.
+Status of 2026-12-12; P2's line updated on 2026-12-14 and again on 2026-12-15; in bold at the end of each tier.
 
 - **P0 — READMEs** (the gap everything else hangs on), in dependency order: `core` →
   `schema` → `next` → the ten adapters → `tooling/eslint-plugin` → a short
   `examples/next-app` README pointing at the future onboarding arc. **Done.**
 - **P1 — core TSDoc**: the §5 gap list, then `@example` on flagship exports. **Done**, and
   extended to every adapter and the plugin; the doc-coverage gate (§10) holds the line.
-- **P2 — agent surface**: per-package AGENTS notes (the plan's open polish item). llms.txt
-  regeneration is done (§10, 2026-12-14). **Open** for the per-package notes.
+- **P2 — agent surface**: per-package AGENTS notes (the plan's "per-package AGENTS docs polish"
+  item). llms.txt regeneration is done (§10, 2026-12-14). **Waits on a request:** #125 is
+  `ready-for-human` and names no package, so notes are added on demand (2026-12-15).
 - **P3 — publish-time** (behind Eric's go-ahead): generated reference, site + `.md` twins +
   `llms-full.txt`, changesets-style release notes, the migration landing page for the
   codemod. **Open.**
