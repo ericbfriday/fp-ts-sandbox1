@@ -123,8 +123,11 @@ the tagged error, so the `NotFound` above arrives as `{ _tag: "NotFound", resour
   `hc<typeof users>` clients (Design Report §5.2; observed live in `test/hono.test.ts` — `respond`'s
   status-literal return types degrade generic inference for LATER declarations in the same file).
 - A route whose handler only throws has the return type `never`, and hono types `hc<typeof app>`
-  as `unknown` for that app — on hono 4 and 5 alike. Declare a return type (`(): Response =>`) or
-  throw conditionally; mounted under a parent, the parent's client just omits the route.
+  as `unknown` for that app, with no hint why — from hono 4.11.0 up and on 5 (measured on 4.11.0,
+  4.12.0, 4.13.0, 4.13.24 and 5.0.1); at the peer floor, 4.10.0, the client is typed instead. Declare
+  a return type (`(): Response =>`) or throw conditionally, and the client is typed on every
+  version; mounted under a parent, the parent's client is typed and, where the limit holds, just
+  omits the route.
 - `HTTPException` header loss in `onError`, marked U in the report, is a test case here
   (`test/hono.test.ts`: custom status AND headers pass through).
 

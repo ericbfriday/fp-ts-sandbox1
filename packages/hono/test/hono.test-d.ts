@@ -104,9 +104,14 @@ describe("sv inference", () => {
   })
 })
 
-describe("hc typing limits (both hono majors)", () => {
-  // Verified on hono 4.13.24 and 5.0.1 (2026-12-12) and pinned so the README can say them:
-  // docs/decisions/2026-12-12-hono-5.md, "A real server, under Bun and Deno".
+describe("hc typing limits", () => {
+  // What `hc` makes of a route whose handler only throws depends on the hono version. Measured
+  // 2026-12-14: from 4.11.0 on (4.11.0, 4.12.0, 4.13.0, 4.13.24) and on 5.0.1, the app's client is
+  // `unknown`, with no hint why, and a parent's client omits the route; at the peer floor, 4.10.0,
+  // the client is typed and the route is in it. A declared return type or a conditional throw keeps
+  // the client typed on every one of them. So each assertion here holds on every version of the
+  // compatibility table, and `Widens` says which way the installed hono goes. The README's "Traps
+  // absorbed" states it with the versions.
   const bare = new Hono().get("/guard", () => {
     throw new Error("no session")
   })
@@ -117,18 +122,34 @@ describe("hc typing limits (both hono majors)", () => {
     if (c.req.path === "/guard") throw new Error("no session")
     return c.text("ok")
   })
+  type BareClient = ReturnType<typeof hc<typeof bare>>
+  /** `true` exactly when `T` is `any`. */
+  type IsAny<T> = 0 extends 1 & T ? true : false
+  /** `true` when `T` is a typed client: an object, and neither `unknown`, `any` nor `never`. */
+  type Typed<T> = IsAny<T> extends true ? false : T extends object ? ([] extends [T] ? false : true) : false
+  /** `true` exactly when this hono types the bare app's client as `unknown` — not `any`, not `never`. */
+  type Widens = IsAny<BareClient> extends true ? false : [unknown] extends [BareClient] ? true : false
 
-  it("a route whose handler only throws has the return type never, and hc types that app's client as unknown", () => {
-    expectTypeOf(hc<typeof bare>("http://localhost")).toEqualTypeOf<unknown>()
-    expectTypeOf(hc<typeof declared>("http://localhost")).not.toBeUnknown()
-    expectTypeOf(hc<typeof conditional>("http://localhost")).not.toBeUnknown()
+  it("a handler whose body only throws has the return type never", () => {
+    const handler = () => {
+      throw new Error("no session")
+    }
+    expectTypeOf(handler).returns.toEqualTypeOf<never>()
   })
 
-  it("mounted under a parent, the parent's client is typed and simply omits that route", () => {
+  it("that app's client is typed, or unknown where hono widens it; a declared return type or a conditional throw keeps it typed", () => {
+    expectTypeOf<Widens extends true ? true : Typed<BareClient>>().toEqualTypeOf<true>()
+    expectTypeOf<Typed<ReturnType<typeof hc<typeof declared>>>>().toEqualTypeOf<true>()
+    expectTypeOf<Typed<ReturnType<typeof hc<typeof conditional>>>>().toEqualTypeOf<true>()
+  })
+
+  it("mounted under a parent, the parent's client is typed, and holds the route exactly where hono does not widen", () => {
     const parent = new Hono().get("/ok", (c) => c.text("hi")).route("/sub", bare)
     const client = hc<typeof parent>("http://localhost")
-    expectTypeOf(client).not.toBeUnknown()
-    expectTypeOf<"sub" extends keyof typeof client ? true : false>().toEqualTypeOf<false>()
+    expectTypeOf<Typed<typeof client>>().toEqualTypeOf<true>()
+    expectTypeOf<"sub" extends keyof typeof client ? true : false>().toEqualTypeOf<
+      Widens extends true ? false : true
+    >()
   })
 
   it("a respond route whose only response is Ok(undefined): hc widens the status (the documented limit)", async () => {
