@@ -52,11 +52,8 @@ export interface RunResultOptions {
  *
  * @example
  * ```ts
- * // the effect import is single-quoted on purpose: this file's stability gate counts every
- * // double-quoted import of the effect root in this file's text, and an @example is a doc
- * // comment, not a bridge import (guideline §6.1 order: the adapter, then the vendor)
  * import { runResult } from "@friday-friday/effect"
- * import { Effect } from 'effect'
+ * import { Effect } from "effect"
  *
  * const good = await runResult(Effect.succeed(42))
  * if (good.ok) good.value // => 42

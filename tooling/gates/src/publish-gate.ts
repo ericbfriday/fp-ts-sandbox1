@@ -104,13 +104,17 @@ const isDeclaration = (file: string): boolean => /\.d\.(?:m|c)?ts$/.test(file)
 
 /**
  * `text` with every comment replaced by blanks (newlines kept). Tracks `'`, `"` and template
- * literals — nested `${…}` included — so a `//` or `/*` inside a string stays. For declarations
- * only: a `.d.ts` has no regex literal, the one construct a scanner cannot tell from division.
+ * literals — nested `${…}` included — so a `//` or `/*` inside a string stays. Written for
+ * declarations: a `.d.ts` has no regex literal, the one construct a scanner cannot tell from
+ * division. `packages/effect/test/stability.test.ts` uses it on a plain `.ts` as well, and pays
+ * for that limit there with a second reading, by lines.
  *
  * With `strings`, what is inside those literals is blanked as well — the quotes and a template's
  * `${` and `}` stay, and so does every newline — for a scan that must not read a quoted comment
  * opener or annotation as code. The regex-literal limit then blanks code: an apostrophe inside a
- * regex reads as the start of a string, and everything to the next `'` goes blank.
+ * regex reads as the start of a string, and everything to the next `'` goes blank. Without
+ * `strings` it costs less: `//` or `/*` inside a regex literal still blanks what follows, to the
+ * end of the line or of a "comment", and an apostrophe in one leaves the rest unread as comments.
  */
 export const stripComments = (text: string, strings = false): string => {
   let out = ""
