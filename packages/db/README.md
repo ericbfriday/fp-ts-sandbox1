@@ -59,7 +59,9 @@ Its knowledge of driver shapes is captured live in `test/_fixtures.ts`: pg 8.23.
 1.16.1), postgres-js (postgres) 4.1.1, drizzle-orm 0.45.4, Prisma 6.19.3 (Rust engine) and
 Prisma 7.10.1 + `@prisma/adapter-pg` 7.10.1, provoked against PostgreSQL 16 on Node 24. Those
 versions are evidence, not CI pins: a driver that changes its error shape is a new capture, not
-a red matrix, so re-verify before relying on a shape across a driver upgrade.
+a red matrix, so re-verify before relying on a shape across a driver upgrade. The capture
+harness — a throwaway PostgreSQL 16 in a container plus a script that provokes every scenario —
+lives in [`capture/`](capture/) (issue #120): run it before trusting a shape across an upgrade.
 
 ## Errors
 
@@ -75,9 +77,12 @@ a red matrix, so re-verify before relying on a shape across a driver upgrade.
 so core's `is()` guards narrow db's errors soundly (the type tests pin that db exports none of
 them). Honesty about the shapes:
 
-- `U` — read from vendor source, not provoked: class-08 SQLSTATEs other than `08P01`; `57P02` (PG 16
-  sent it as a WARNING notice in the capture); Prisma `P1002`; Prisma 7's `{ fields }` constraint shape
-  (adapter-pg's source). Also, since 2026-12-14: Neon's serverless driver (pg-style SQLSTATE fields on
+- `U` — read from vendor source, not provoked: the class-08 SQLSTATEs other than
+  `08P01`/`08001`/`08003` (`08001` and `08003` captured 2026-12-15, #120 — `dblink_connect` to a dead
+  port and `dblink_disconnect` of an unknown connection; `08000`/`08004`/`08006`/`08007` still unseen
+  from a server); the `57P02` ErrorResponse (PG 16.15 and 16.16 both send it as a WARNING notice while
+  the drivers throw codeless — captured twice now); Prisma `P1002`; Prisma 7's `{ fields }` constraint
+  shape (adapter-pg's source). Also, since 2026-12-14: Neon's serverless driver (pg-style SQLSTATE fields on
   both transports; a fetch failure's original sits on `sourceError`, which the walk also reads, so a
   lost connection maps to `DbUnavailable` like every other driver's —
   `docs/decisions/2026-12-14-db-neon-sourceerror.md`, decided 2026-12-15)

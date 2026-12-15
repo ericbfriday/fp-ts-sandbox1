@@ -97,9 +97,34 @@
  *   `meta.code` (Prisma 6) or `meta.driverAdapterError.cause.code` (Prisma 7).
  * - Prisma 6 model query hit by 57P01: `PrismaClientUnknownRequestError`, no code at all.
  *
+ * Captured (#120, 2026-12-15): the harness in `packages/db/capture` (throwaway arm64
+ * container on the same machine: PostgreSQL 16.16, pg 8.23.1, postgres-js 4.3.0, drizzle-orm
+ * 0.45.4; evidence in that directory's `captured-2026-12-15.json`) re-ran every provoked shape
+ * above and added the missing ones. 57P02: PG 16.16 again sends it as a WARNING NoticeResponse
+ * (same text and detail), pg again throws codeless "Connection terminated unexpectedly" and
+ * postgres-js again CONNECTION_CLOSED - the FATAL ErrorResponse below stays unrealized. The
+ * class-08 codes a server actually sends are captured: 08001 via `dblink_connect` failures and
+ * 08003 via `dblink_disconnect` of an unregistered connection (dblink wraps a remote FATAL -
+ * e.g. a nonexistent database or a failed password - into a LOCAL 08001 whose `detail` carries
+ * the remote text); 08000/08004/08006/08007 remain unprovoked. A server-sent 08P01 is captured
+ * from a raw socket speaking an invalid message type in the SASL phase (the drivers never send
+ * one); an unsupported protocol MAJOR answers 0A000 feature_not_supported - not class 08 - an
+ * unknown MINOR is negotiated via NegotiateProtocolVersion, and a bogus startup length closes
+ * the socket silently. The NOT NULL violation of a DOMAIN's constraint is captured: PG names
+ * no column, the live proof behind the Prisma-6 empty-`meta.constraint` reading below. A
+ * postmaster SIGQUIT under an idle session followed by a query gives pg a bare codeless
+ * client-state error while the 57P01 arrives as a WARNING notice. 16.15 -> 16.16 moved only
+ * `line` numbers (ri_triggers.c 2608->2663, execMain.c 2057->2073, postgres.c 3328->3286,
+ * postmaster.c 2375->2373 and 2380->2378); every other field reproduced byte for byte. One
+ * driver-version drift: postgres-js 4.3.0's connection errors carry only
+ * `code`/`errno`/`syscall`/`address`/`port` - the `query`/`parameters`/`args`/`types` the fixtures below
+ * hold are the 4.1.1 shapes (#88/#99).
+ *
  * Shapes marked `U` below are hand-built from the vendor's docs or source and were not
- * provoked: class-08 SQLSTATEs other than 08P01, 57P02, Prisma P1002, and everything in the
- * dated 2026-12-14 and 2026-12-15 paragraphs above.
+ * provoked: the class-08 SQLSTATEs other than 08P01/08001/08003, the 57P02 ErrorResponse
+ * (PG sends a WARNING notice instead - the ErrorResponse's exact fields stay a vendor-source
+ * reconstruction), Prisma P1002, and everything in the dated 2026-12-14 and 2026-12-15
+ * paragraphs above.
  */
 
 /** Rebuilt pg-protocol `DatabaseError`: `name` is the protocol message name ("error"). */
@@ -212,7 +237,7 @@ export const pgForeignKey = (): Error =>
     table: "posts",
     constraint: "posts_user_id_fkey",
     file: "ri_triggers.c",
-    line: "2608",
+    line: "2663", // Captured 2663 on 16.16 (#120, 2026-12-15); the 16.15 capture had 2608
     routine: "ri_ReportViolation"
   })
 
@@ -224,7 +249,7 @@ export const pgNotNull = (): Error =>
     table: "posts",
     column: "title",
     file: "execMain.c",
-    line: "2057",
+    line: "2073", // Captured 2073 on 16.16 (#120, 2026-12-15); the 16.15 capture had 2057
     routine: "ExecConstraints"
   })
 
@@ -235,6 +260,26 @@ export const pgUndefinedTable = (): Error =>
     file: "parse_relation.c",
     line: "1449",
     routine: "parserOpenTable"
+  })
+
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, `packages/db/capture`): the NOT NULL
+ * violation of a DOMAIN's constraint - the 23502 where PG names NO `column`, the live proof
+ * behind Prisma 6's empty `meta.constraint` reading below. The message names the domain,
+ * `dataType` carries it and `schema` is public. Two field variants came out, mapper-irrelevant:
+ * as a bound parameter the server adds `where` "unnamed portal parameter $1" and reports
+ * domains.c 153 / domain_check_input; as an inline literal there is no `where` and it reports
+ * execExprInterp.c 3816 / ExecEvalConstraintNotNull. Maps to `NotNullViolation` with no column.
+ */
+export const pgNotNullDomain = (): Error =>
+  new DatabaseError("domain email_domain does not allow null values", {
+    code: "23502",
+    where: "unnamed portal parameter $1",
+    schema: "public",
+    dataType: "email_domain",
+    file: "domains.c",
+    line: "153",
+    routine: "domain_check_input"
   })
 
 // --- postgres-js ----------------------------------------------------------------------
@@ -261,7 +306,7 @@ export const postgresJsForeignKey = (): Error =>
     table_name: "posts",
     constraint_name: "posts_user_id_fkey",
     file: "ri_triggers.c",
-    line: "2608",
+    line: "2663", // Captured 2663 on 16.16 (#120, 2026-12-15); the 16.15 capture had 2608
     routine: "ri_ReportViolation",
     query: "insert into posts values ($1, $2, $3)",
     parameters: [1, 42, "t"]
@@ -275,7 +320,7 @@ export const postgresJsNotNull = (): Error =>
     table_name: "posts",
     column_name: "title",
     file: "execMain.c",
-    line: "2057",
+    line: "2073", // Captured 2073 on 16.16 (#120, 2026-12-15); the 16.15 capture had 2057
     routine: "ExecConstraints",
     query: "insert into posts (id, user_id) values ($1, $2)",
     parameters: [2, 1]
@@ -504,7 +549,7 @@ export const pgAdminShutdown = (): Error =>
     severity: "FATAL",
     code: "57P01",
     file: "postgres.c",
-    line: "3328",
+    line: "3286", // Captured 3286 on 16.16 (#120, 2026-12-15); the 16.15 capture had 3328
     routine: "ProcessInterrupts"
   })
 
@@ -515,16 +560,22 @@ export const postgresJsAdminShutdown = (): Error =>
     severity: "FATAL",
     code: "57P01",
     file: "postgres.c",
-    line: "3328",
+    line: "3286", // Captured 3286 on 16.16 (#120, 2026-12-15); the 16.15 capture had 3328
     routine: "ProcessInterrupts",
     query: "select pg_sleep(5)",
     parameters: []
   })
 
 /**
- * `U`: PG 16 sent 57P02 (another backend crashed) as a WARNING NoticeResponse in the capture:
- * pg threw "Connection terminated unexpectedly" (no code), postgres-js logged a notice and threw
- * CONNECTION_CLOSED. Rebuilt as the ErrorResponse a driver would throw if one arrived.
+ * `U` (the ErrorResponse's fields stay a vendor-source reconstruction): re-captured (#120,
+ * 2026-12-15, PostgreSQL 16.16, `packages/db/capture`) by crashing a sibling backend with
+ * `kill -SEGV` - PG 16.16 again sent 57P02 as a WARNING NoticeResponse (severity WARNING,
+ * code 57P02, this message, and the detail text below prefixed "The postmaster has commanded
+ * this server process to roll back the current transaction and exit,"), pg again threw a
+ * codeless "Connection terminated unexpectedly" (unmapped, see pgTerminatedUnexpectedly) and
+ * postgres-js again CONNECTION_CLOSED. No FATAL ErrorResponse is sent to the clients; this
+ * shape is what a driver would throw if one ever arrived, and maps to DbUnavailable like its
+ * captured class-08 siblings.
  */
 export const pgCrashShutdown = (): Error =>
   new DatabaseError("terminating connection because of crash of another server process", {
@@ -542,7 +593,7 @@ export const pgCannotConnectNow = (): Error =>
     severity: "FATAL",
     code: "57P03",
     file: "postmaster.c",
-    line: "2375",
+    line: "2373", // Captured 2373 on 16.16 (#120, 2026-12-15); the 16.15 capture had 2375
     routine: "ProcessStartupPacket"
   })
 
@@ -553,11 +604,15 @@ export const postgresJsCannotConnectNow = (): Error =>
     severity: "FATAL",
     code: "57P03",
     file: "postmaster.c",
-    line: "2380",
+    line: "2378", // Captured 2378 on 16.16 (#120, 2026-12-15); the 16.15 capture had 2380
     routine: "ProcessStartupPacket"
   })
 
-/** `U`: class 08 SQLSTATEs other than 08P01 were not provoked; message text from PG's errcodes.txt. */
+/**
+ * `U`: the class-08 SQLSTATEs still not provoked (08000, 08004, 08006, 08007); message text
+ * from PG's errcodes.txt. 08001 and 08003 WERE captured on 2026-12-15 (#120, via dblink) -
+ * see {@link pgDblinkConnectFailure} and {@link pgDblinkConnectionNotAvailable}.
+ */
 export const pgConnectionException = (code: string): Error =>
   new DatabaseError(`connection exception ${code}`, { severity: "FATAL", code })
 
@@ -568,6 +623,55 @@ export const pgProtocolViolation = (): Error =>
     file: "postgres.c",
     line: "1731",
     routine: "exec_bind_message"
+  })
+
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, `packages/db/capture`): a server-sent 08001 -
+ * `dblink_connect` to a server that is not there (dead port inside the container). The ERROR
+ * is raised by the LOCAL server; a remote FATAL (a nonexistent database, a failed password) is
+ * wrapped the same way, with the remote text on `detail`. Maps to DbUnavailable.
+ */
+export const pgDblinkConnectFailure = (): Error =>
+  new DatabaseError("could not establish connection", {
+    code: "08001",
+    detail:
+      "connection to server at \"127.0.0.1\", port 55434 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?",
+    file: "dblink.c",
+    line: "384",
+    routine: "dblink_connect"
+  })
+
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, `packages/db/capture`): a server-sent 08003 -
+ * `dblink_disconnect` of a never-registered connection (every other dblink function falls back
+ * to parsing the name as a connstr and answers 08001 instead, also captured). Maps to
+ * DbUnavailable.
+ */
+export const pgDblinkConnectionNotAvailable = (): Error =>
+  new DatabaseError("connection \"never_registered_conn\" not available", {
+    code: "08003",
+    file: "dblink.c",
+    line: "198",
+    routine: "dblink_conn_not_avail"
+  })
+
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, `packages/db/capture`): a server-sent 08P01 -
+ * a raw socket (no driver involved) sent an invalid frontend message type in the SASL phase.
+ * The drivers never send one, so a driver never DELIVERS this: what reaches a caller for the
+ * client's own protocol bug is the closed socket (the Bind-mismatch shape above is the pg
+ * driver's own delivery of a server ErrorResponse). Also captured, for the record: an
+ * unsupported protocol MAJOR answers 0A000 feature_not_supported (NOT class 08), an unknown
+ * MINOR is negotiated via NegotiateProtocolVersion and a bogus startup packet length closes
+ * the socket with no response at all. Stays unmapped like every 08P01 (a client bug).
+ */
+export const pgSaslProtocolViolation = (): Error =>
+  new DatabaseError("expected SASL response, got message type 126", {
+    severity: "FATAL",
+    code: "08P01",
+    file: "auth-sasl.c",
+    line: "95",
+    routine: "CheckSASLAuth"
   })
 
 /** Captured: Prisma 7 + adapter-pg, ECONNREFUSED on the first query. */
@@ -622,6 +726,16 @@ export const postgresJsConnectionClosed = (): Error =>
 /** Captured (#99): pg's codeless errors are bare `Error`s, nothing but the message to read. */
 export const pgTerminatedUnexpectedly = (): Error => new Error("Connection terminated unexpectedly")
 export const pgTimeoutExpired = (): Error => new Error("timeout expired")
+
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, `packages/db/capture`): the postmaster SIGQUIT
+ * under an IDLE session, then a query. pg answers with this bare codeless client-state error -
+ * the 57P01 arrives only as a WARNING NoticeResponse ("terminating connection due to immediate
+ * shutdown command", postgres.c 2976 quickdie). Stays unmapped like every codeless pg
+ * error; postgres-js gave CONNECTION_CLOSED for the same provocation (captured above).
+ */
+export const pgClientNotQueryable = (): Error =>
+  new Error("Client has encountered a connection error and is not queryable")
 
 /** Captured (#99): Prisma 7 + adapter-pg, ECONNRESET → P1017. */
 export const prisma7ConnectionClosed = (): Error =>
@@ -783,7 +897,7 @@ export const neonAdminShutdown = (): Error =>
     severity: "FATAL",
     code: "57P01",
     file: "postgres.c",
-    line: "3328",
+    line: "3286", // Captured 3286 on 16.16 (#120, 2026-12-15); the 16.15 capture had 3328
     routine: "ProcessInterrupts"
   })
 

@@ -123,9 +123,12 @@ const defined = <P extends Readonly<Record<string, string | undefined>>>(
  * The codes `mapPgError` reads from `code`. SQLSTATE `2350x` are the integrity violations; every
  * other match means "the database can't be reached" and gives `DbUnavailable` (#88, #99):
  * - SQLSTATE class 08 (connection_exception) except `08P01` protocol_violation, which PG sends
- *   for client bugs such as a Bind with the wrong parameter count (captured): retrying can't help,
- *   so it stays a defect. `U`: the other class-08 codes were not provoked (libpq and proxies
- *   raise them; pg and postgres-js surface socket codes instead).
+ *   for client bugs such as a Bind with the wrong parameter count (captured) or an invalid
+ *   message type in the SASL phase (captured #120 from a raw socket; a driver never sends one,
+ *   and an unsupported protocol MAJOR answers 0A000, not class 08): retrying can't help, so it
+ *   stays a defect. `08001` and `08003` were captured #120 (2026-12-15, PostgreSQL 16.16) via
+ *   the dblink extension. `U`: 08000, 08004, 08006 and 08007 were never provoked (libpq and
+ *   proxies raise them; pg and postgres-js surface socket codes instead).
  * - `57P01` admin_shutdown, `57P02` crash_shutdown, `57P03` cannot_connect_now.
  * - Node socket codes `ECONNREFUSED`, `ECONNRESET`, `ENOTFOUND`, `ETIMEDOUT`: pg and postgres-js
  *   throw the socket error itself (all captured). `EPIPE` and the like are not read.

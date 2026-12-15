@@ -3,7 +3,7 @@
 `packages/db`'s mappers read vendor error shapes structurally, and the shapes in
 [`../test/_fixtures.ts`](../test/_fixtures.ts) are evidence: every fixture marked **Captured**
 was provoked against a real server and dumped field by field. This directory is the harness for
-that, left in the repo so the next capture is two commands instead of an archaeology dig. It is a
+that, left in the repo so the next capture is commands instead of an archaeology dig. It is a
 plain directory inside the package, **not** a workspace package: it has its own
 `pnpm-workspace.yaml` (its own pnpm root, so `pnpm install` here never touches the repo's root
 lockfile or `node_modules`), its own lockfile, and exact-pinned drivers.
@@ -24,58 +24,115 @@ lockfile or `node_modules`), its own lockfile, and exact-pinned drivers.
 
 ## Run a capture
 
+`capture.mjs` never starts or stops the server; the invoking shell does, and restarts it between
+the phases that stop or crash it. Every phase upserts its entries into the ONE JSON document at
+`--out` (keyed by scenario and driver), so the phases combine into a single evidence file — the
+2026-12-15 run is committed as `captured-2026-12-15.json` next to this README. The same commands
+run with `docker compose` in place of `podman compose` (measured 2026-12-15 with the Docker CLI
+against the podman machine's socket, the `DOCKER_HOST` fallback above; `U`: not run against a
+Docker daemon).
+
 ```sh
 cd packages/db/capture
 pnpm install
-podman compose -f compose.yaml up -d --wait   # or: docker compose -f compose.yaml up -d --wait
-pnpm run capture -- --out captured.json       # needs the server up; prints the same JSON to stdout
-podman compose -f compose.yaml down -v --remove-orphans   # or: docker compose -f compose.yaml down -v --remove-orphans
+podman compose -f compose.yaml up -d --wait
+pnpm run capture -- --phase queries --out captured-<date>.json           # schema + integrity/42P01 regressions, dblink class-08 probes, connect-refused, connect-timeout
+pnpm run capture -- --phase raw-protocol --out captured-<date>.json      # raw-socket probes (own process: the idle-waiting probe stalls after the driver scenarios - measured)
+pnpm run capture -- --phase admin-57p01 --out captured-<date>.json       # pg_terminate_backend against each driver's sleeping session
+pnpm run capture -- --phase crash-57p02 --out captured-<date>.json       # kill -SEGV a sibling backend per driver + the 57P03 recovery race
+pnpm run capture -- --phase shutdown-57p03 --out captured-<date>.json    # SIGTERM the postmaster behind a held backend; the container drains to a stop
+podman compose -f compose.yaml up -d --wait --force-recreate           # a new container at once: the old one may still be draining
+pnpm run capture -- --phase killed-idle --drivers pg --out captured-<date>.json   # SIGQUIT under an idle session, then query; stops the container
+podman compose -f compose.yaml up -d --wait
+pnpm run capture -- --phase killed-idle --drivers postgres-js --out captured-<date>.json
+podman compose -f compose.yaml down -v --remove-orphans
 ```
 
-`capture.mjs` never starts or stops the server itself; it assumes `up --wait` succeeded. It
-connects with each driver, provokes every scenario, runs the live error objects through
+The restart after `shutdown-57p03` needs `--force-recreate`. That phase returns while the old
+postmaster is still draining (about 25 s, the held backend's sleep), and a plain `up -d --wait` on
+the running container returns at once, exit 0, without restarting it; when the drain ends
+(about 25 s after the `SIGTERM`) the container exits and nothing brings it back, so the next
+phase fails its health wait. Measured on
+2026-12-15: `up -d --wait --force-recreate`, run straight after the phase, had a healthy new
+container in 2 s, and it stayed up; its tmpfs is fresh (the `users` table is gone). After a
+`killed-idle` phase the container has already exited, and there the plain `up -d --wait` restarts
+it with a fresh tmpfs.
+
+The script connects with each driver, provokes the scenario, runs the live error object through
 `mapPgError` and `mapDbError` imported from `../src/index.ts` (plain Node 24 type stripping, run
 with `--conditions=@friday-friday/source` like `tooling/gates/src/source-smoke.ts`), and prints
-ONE JSON document — also written to the `--out` path. Scenarios that crash the server run last;
-the harness restarts the container between them (`podman compose -f compose.yaml restart`).
+ONE JSON document — also written to the `--out` path.
 
 ## What each scenario proves
 
-| scenario id                     | provocation                                                                                    | what it pins                                                                |
-| ------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `unique-23505`                  | duplicate insert against `users.email unique`                                                  | the 23505 shape per driver (pg `constraint`, postgres-js `constraint_name`) |
-| `fk-23503`                      | insert a `posts.user_id` with no user                                                          | the 23503 shape per driver                                                  |
-| `notnull-23502-column`          | insert `posts` without `title`                                                                 | 23502 where PG names the column (`column` / `column_name`)                  |
-| `notnull-23502-domain`          | insert `NULL` into a `NOT NULL` domain column                                                  | 23502 where PG names no column (a domain's constraint, `errdatatype`)       |
-| `undefined-table-42P01`         | `select * from nope`                                                                           | the 42P01 shape per driver                                                  |
-| `admin-shutdown-57P01`          | `pg_terminate_backend` on the driver's sleeping session                                        | the 57P01 FATAL ErrorResponse shape per driver                              |
-| `dblink-<code>`                 | `dblink` (contrib) against a dead port / an undefined named connection / ...                   | which class-08 SQLSTATEs a server really sends, with real field values      |
-| `protocol-08P01`                | raw TCP client sends an invalid frontend message type                                          | whether the server answers 08P01 or just closes (drivers see a close)       |
-| `crash-57P02`                   | `kill -SEGV` a sibling backend while the driver's session sleeps                               | what 57P02 really arrives as (notice? FATAL? codeless throw?) per driver    |
-| `cannot-connect-recovery-57P03` | connect during crash recovery right after the SEGV                                             | the 57P03 "starting up" variant                                             |
-| `cannot-connect-shutdown-57P03` | `SIGTERM` (smart shutdown) the postmaster, connect while it drains                             | the 57P03 "shutting down" variant                                           |
-| `connect-refused`               | connect to a closed port                                                                       | the Node `ECONNREFUSED` shape per driver                                    |
-| `connect-timeout`               | `connectionTimeoutMillis` / `connect_timeout` against a listener that accepts and stays silent | pg's codeless "timeout expired", postgres-js `CONNECT_TIMEOUT`              |
-| `server-killed-idle-then-query` | `SIGQUIT` the postmaster under an idle connection, then query                                  | which `code` pg and postgres-js put on the dead-connection error            |
+| scenario id                                   | provocation                                                                                    | what it pins                                                                                                                                                                                                                                                                                           |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `unique-23505`                                | duplicate insert against `users.email unique`                                                  | the 23505 shape per driver (pg `constraint`, postgres-js `constraint_name`)                                                                                                                                                                                                                            |
+| `fk-23503`                                    | insert a `posts.user_id` with no user                                                          | the 23503 shape per driver                                                                                                                                                                                                                                                                             |
+| `notnull-23502-column`                        | insert `posts` without `title`                                                                 | 23502 where PG names the column (`column` / `column_name`)                                                                                                                                                                                                                                             |
+| `notnull-23502-domain`                        | insert `NULL` into a `NOT NULL` domain column                                                  | 23502 where PG names NO column (a domain's constraint, `dataType` carries the domain)                                                                                                                                                                                                                  |
+| `undefined-table-42P01`                       | `select * from nope`                                                                           | the 42P01 shape per driver                                                                                                                                                                                                                                                                             |
+| `admin-shutdown-57P01`                        | `pg_terminate_backend` on the driver's sleeping session                                        | the 57P01 FATAL ErrorResponse shape per driver                                                                                                                                                                                                                                                         |
+| `dblink-connect-dead-port`                    | `dblink_connect` (contrib) to a dead port                                                      | server-sent 08001, with the libpq failure text on `detail`                                                                                                                                                                                                                                             |
+| `dblink-disconnect-never-registered`          | `dblink_disconnect` of a never-registered connection                                           | server-sent 08003                                                                                                                                                                                                                                                                                      |
+| `dblink-undefined-named-connection`           | connect, disconnect, then use the disconnected name                                            | 08001 again: even a USED name falls back to connstr parsing once disconnected                                                                                                                                                                                                                          |
+| `dblink-connstr-not-a-connection-name`        | `dblink()` / `dblink_connect()` with an unknown connection name                                | 08001: dblink falls back to parsing the name as a connstr                                                                                                                                                                                                                                              |
+| `dblink-connect-no-such-database`             | `dblink_connect` to a database that does not exist                                             | the remote FATAL wrapped into a LOCAL 08001 (remote text on `detail`)                                                                                                                                                                                                                                  |
+| `dblink-connect-bad-password`                 | `dblink_connect` from the container's scram address with a wrong password                      | same wrapping for a remote 28P01                                                                                                                                                                                                                                                                       |
+| `dblink-exec-dead-port`                       | `dblink_exec` to a dead port                                                                   | the 08001 shape from `dblink_get_conn`                                                                                                                                                                                                                                                                 |
+| `protocol-08P01-startup-bad-length`           | raw TCP: startup packet whose length field is 3                                                | the server CLOSES silently - no ErrorResponse at all                                                                                                                                                                                                                                                   |
+| `protocol-08P01-startup-huge-length`          | raw TCP: startup packet whose length field is 99999 (over the 10 kB maximum)                   | the same silent close                                                                                                                                                                                                                                                                                  |
+| `protocol-08P01-startup-unsupported-protocol` | raw TCP: startup packet with protocol 4.0                                                      | FATAL 0A000 feature_not_supported, NOT class 08                                                                                                                                                                                                                                                        |
+| `protocol-startup-unknown-minor-negotiated`   | raw TCP: startup packet with protocol 3.2304                                                   | no error: NegotiateProtocolVersion (`v`), then authentication continues                                                                                                                                                                                                                                |
+| `protocol-invalid-message-type-after-startup` | raw TCP: valid startup, then an invalid frontend message type byte                             | the real server-sent 08P01 ("expected SASL response, got message type 126")                                                                                                                                                                                                                            |
+| `crash-57P02`                                 | `kill -SEGV` a sibling backend while the driver's session sleeps                               | what 57P02 really arrives as: a WARNING notice + a codeless throw / CONNECTION_CLOSED                                                                                                                                                                                                                  |
+| `cannot-connect-recovery-57P03`               | connect in a tight loop through the crash recovery                                             | the 57P03 "in recovery mode" variant - timing-sensitive: the loop passes over a codeless connect death (the crash itself closing the socket; `crash-57P02` holds that shape) and records the first server FATAL; a `harness-timeout` entry means no attempt was refused inside 12 s - re-run the phase |
+| `cannot-connect-shutdown-57P03`               | `SIGTERM` (smart shutdown) the postmaster behind a held backend, connect while it drains       | the 57P03 "shutting down" variant                                                                                                                                                                                                                                                                      |
+| `connect-refused`                             | connect to a closed port                                                                       | the Node `ECONNREFUSED` shape per driver                                                                                                                                                                                                                                                               |
+| `connect-timeout`                             | `connectionTimeoutMillis` / `connect_timeout` against a listener that accepts and stays silent | pg's codeless "timeout expired", postgres-js `CONNECT_TIMEOUT`                                                                                                                                                                                                                                         |
+| `server-killed-idle-then-query`               | `SIGQUIT` the postmaster under an idle connection, then query                                  | pg: a bare codeless client-state error + the 57P01 as a WARNING notice; postgres-js: CONNECTION_CLOSED                                                                                                                                                                                                 |
 
-Each JSON entry records: the scenario id; the driver and its version; **what arrived** (a thrown
+Each JSON entry records: the scenario id; the driver (each driver's version is in the document's
+top-level `drivers` block, once); **what arrived** (a thrown
 error / rejected promise, a `notice` or `error` event, or a dropped connection) with `name`,
 `message`, constructor name, own enumerable properties, and the full `cause`/`sourceError` chain
 in the same fields; and what `mapPgError` / `mapDbError` returned for the live error object (tag
-
-- props; the mapped error's `cause` is the original object shown in the same entry, so it is not
-  duplicated).
+plus props; the mapped error's `cause` is the original object shown in the same entry, so it is
+not duplicated).
 
 ## How a capture feeds the fixtures
 
 1. Diff each entry against the fixture in `../test/_fixtures.ts` **field by field** (`message`,
    `detail`, `hint`, `where`, `file`, `line`, `routine`, `schema`, `table`, `column`,
-   `constraint`, `datatype` — PG minor versions move `line` numbers).
+   `constraint`, `datatype` — PG minor versions move `line` numbers; 16.15 -> 16.16 moved five of
+   them and nothing else).
 2. Where a live capture replaces a hand-built `U` shape or shows a fixture wrong, update the
    fixture, its comment (say "Captured (#120, <date>, PostgreSQL <version>, `packages/db/capture`)"
    and what arrived), the tests in `../test/db.test.ts` that pin it, and the `U` list in
    `../README.md`. Never remove a `U` you did not verify.
-3. Commit the captured JSON as evidence (it holds no password: error objects carry none).
+3. Commit the captured JSON as evidence (it holds no password: error objects carry none — grep
+   it anyway before committing).
+
+## Harness findings
+
+Four behaviors the harness itself hit, measured on the 2026-12-15 run:
+
+- The recovery race of `cannot-connect-recovery-57P03` starts just before the `SEGV` and loops
+  with no pause. An attempt in flight when the crash lands dies codeless (pg's bare "Connection
+  terminated unexpectedly", postgres-js's `CONNECTION_CLOSED`), so the loop passes over a
+  codeless death and records the first server FATAL; which of the two a run sees first varies.
+  The entry shows the refusal, not the death a client's own first connect may see in that
+  window — `crash-57P02` holds that shape.
+- A pg query queued with NO explicit `connect()` never settles when pg's implicit connect fails —
+  it stays pending after the ECONNREFUSED (pg 8.23.1; with an explicit `connect()` call both
+  reject at once). The drizzle-pg refused/timeout probes therefore run over a pg `Pool`
+  (drizzle's documented setup), whose queued queries do reject.
+- drizzle-postgres-js deadlocks if the single connection is reserved first: with `max: 1`,
+  holding `sql.reserve()` leaves drizzle's queries queued behind the reservation forever.
+  drizzle runs over the pool itself in this harness.
+- dblink runs INSIDE the server, so its outbound targets are container-local addresses: the
+  live server is the unix socket / port 5432 there, and the host-side 55432 mapping is just a
+  dead port from the container's point of view (the first probes measured exactly that).
 
 ## Not part of CI
 
@@ -86,6 +143,14 @@ possible follow-up; until then, run it by hand when a driver version changes or 
 
 ## What the 2026-12-15 run could not provoke
 
-Recorded in `captured-2026-12-15.json` next to this README; the summary of gaps lives there and
-in the fixtures' header comments. Anything not listed there as captured stays `U` in the
-fixtures.
+Everything else in `captured-2026-12-15.json` was provoked. What stayed out, and why:
+
+- SQLSTATEs `08000`, `08004`, `08006`, `08007` — no server path found: every dblink connection
+  failure answers 08001 (or 08003 for the one function without a connstr fallback), and no
+  in-query path makes the server raise them (PG's own docs tie 08006 to driver-side detection).
+- A driver-delivered 08P01 — drivers never send a malformed message; the server's real 08P01
+  needed a raw socket, and what a driver's caller sees for a protocol bug is the closed socket.
+- The pg FATAL 57P02 ErrorResponse — PG does not send it to clients; twice captured (16.15, 16.16)
+  as a WARNING NoticeResponse plus codeless driver throws.
+- Prisma `P1002` and the Prisma `P2011` model-query shapes are separate (Prisma needs a generated
+  client, which this harness does not pin; the `P2011` shapes remain source-read `U`).

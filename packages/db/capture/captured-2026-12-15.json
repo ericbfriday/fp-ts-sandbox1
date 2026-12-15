@@ -1,0 +1,2175 @@
+{
+  "harness": "packages/db/capture capture.mjs (issue #120)",
+  "capturedAt": "2026-12-15T17:30:12.117Z",
+  "phase": "killed-idle",
+  "phasesSoFar": [
+    "queries",
+    "raw-protocol",
+    "admin-57p01",
+    "crash-57p02",
+    "shutdown-57p03",
+    "killed-idle"
+  ],
+  "postgres": {
+    "version": "PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "image": "docker.io/library/postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a",
+    "arm64Manifest": "sha256:d0205a117858d3e6cb6b6a47fa4803c92cf14c393efd26dffb5d4f989ddd968c",
+    "host": "127.0.0.1",
+    "port": 55432
+  },
+  "node": "v24.18.0",
+  "mappers": "mapPgError/mapDbError imported live from ../src/index.ts (node --conditions=@friday-friday/source, plain Node 24 type stripping)",
+  "drivers": {
+    "pg": "8.23.1",
+    "postgres": "4.3.0",
+    "drizzle-orm": "0.45.4",
+    "pg-protocol": "1.16.1"
+  },
+  "scenarios": [
+    {
+      "id": "unique-23505",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "duplicate key value violates unique constraint \"users_email_key\"",
+          "ownProps": {
+            "length": 205,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "23505",
+            "detail": "Key (email)=(a@example.com) already exists.",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "public",
+            "table": "users",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "users_email_key",
+            "file": "nbtinsert.c",
+            "line": "666",
+            "routine": "_bt_check_unique"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "unique-23505",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "duplicate key value violates unique constraint \"users_email_key\"",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "23505",
+            "detail": "Key (email)=(a@example.com) already exists.",
+            "schema_name": "public",
+            "table_name": "users",
+            "constraint_name": "users_email_key",
+            "file": "nbtinsert.c",
+            "line": "666",
+            "routine": "_bt_check_unique"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "unique-23505",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into users (email) values ('a@example.com')\nparams: ",
+          "ownProps": {
+            "query": "insert into users (email) values ('a@example.com')",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "DatabaseError",
+            "name": "error",
+            "message": "duplicate key value violates unique constraint \"users_email_key\"",
+            "ownProps": {
+              "length": 205,
+              "name": "error",
+              "severity": "ERROR",
+              "code": "23505",
+              "detail": "Key (email)=(a@example.com) already exists.",
+              "hint": "<undefined>",
+              "position": "<undefined>",
+              "internalPosition": "<undefined>",
+              "internalQuery": "<undefined>",
+              "where": "<undefined>",
+              "schema": "public",
+              "table": "users",
+              "column": "<undefined>",
+              "dataType": "<undefined>",
+              "constraint": "users_email_key",
+              "file": "nbtinsert.c",
+              "line": "666",
+              "routine": "_bt_check_unique"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "unique-23505",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into users (email) values ('a@example.com')\nparams: ",
+          "ownProps": {
+            "query": "insert into users (email) values ('a@example.com')",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "PostgresError",
+            "name": "PostgresError",
+            "message": "duplicate key value violates unique constraint \"users_email_key\"",
+            "ownProps": {
+              "name": "PostgresError",
+              "severity_local": "ERROR",
+              "severity": "ERROR",
+              "code": "23505",
+              "detail": "Key (email)=(a@example.com) already exists.",
+              "schema_name": "public",
+              "table_name": "users",
+              "constraint_name": "users_email_key",
+              "file": "nbtinsert.c",
+              "line": "666",
+              "routine": "_bt_check_unique"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "fk-23503",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "insert or update on table \"posts\" violates foreign key constraint \"posts_user_id_fkey\"",
+          "ownProps": {
+            "length": 243,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "23503",
+            "detail": "Key (user_id)=(42) is not present in table \"users\".",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "public",
+            "table": "posts",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "posts_user_id_fkey",
+            "file": "ri_triggers.c",
+            "line": "2663",
+            "routine": "ri_ReportViolation"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "fk-23503",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "insert or update on table \"posts\" violates foreign key constraint \"posts_user_id_fkey\"",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "23503",
+            "detail": "Key (user_id)=(42) is not present in table \"users\".",
+            "schema_name": "public",
+            "table_name": "posts",
+            "constraint_name": "posts_user_id_fkey",
+            "file": "ri_triggers.c",
+            "line": "2663",
+            "routine": "ri_ReportViolation"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "fk-23503",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into posts (user_id, title) values (42, 'capture-fk-probe')\nparams: ",
+          "ownProps": {
+            "query": "insert into posts (user_id, title) values (42, 'capture-fk-probe')",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "DatabaseError",
+            "name": "error",
+            "message": "insert or update on table \"posts\" violates foreign key constraint \"posts_user_id_fkey\"",
+            "ownProps": {
+              "length": 243,
+              "name": "error",
+              "severity": "ERROR",
+              "code": "23503",
+              "detail": "Key (user_id)=(42) is not present in table \"users\".",
+              "hint": "<undefined>",
+              "position": "<undefined>",
+              "internalPosition": "<undefined>",
+              "internalQuery": "<undefined>",
+              "where": "<undefined>",
+              "schema": "public",
+              "table": "posts",
+              "column": "<undefined>",
+              "dataType": "<undefined>",
+              "constraint": "posts_user_id_fkey",
+              "file": "ri_triggers.c",
+              "line": "2663",
+              "routine": "ri_ReportViolation"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "fk-23503",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into posts (user_id, title) values (42, 'capture-fk-probe')\nparams: ",
+          "ownProps": {
+            "query": "insert into posts (user_id, title) values (42, 'capture-fk-probe')",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "PostgresError",
+            "name": "PostgresError",
+            "message": "insert or update on table \"posts\" violates foreign key constraint \"posts_user_id_fkey\"",
+            "ownProps": {
+              "name": "PostgresError",
+              "severity_local": "ERROR",
+              "severity": "ERROR",
+              "code": "23503",
+              "detail": "Key (user_id)=(42) is not present in table \"users\".",
+              "schema_name": "public",
+              "table_name": "posts",
+              "constraint_name": "posts_user_id_fkey",
+              "file": "ri_triggers.c",
+              "line": "2663",
+              "routine": "ri_ReportViolation"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-column",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "null value in column \"title\" of relation \"posts\" violates not-null constraint",
+          "ownProps": {
+            "length": 199,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "23502",
+            "detail": "Failing row contains (83, 1, null).",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "public",
+            "table": "posts",
+            "column": "title",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "execMain.c",
+            "line": "2073",
+            "routine": "ExecConstraints"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-column",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "null value in column \"title\" of relation \"posts\" violates not-null constraint",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "23502",
+            "detail": "Failing row contains (84, 1, null).",
+            "schema_name": "public",
+            "table_name": "posts",
+            "column_name": "title",
+            "file": "execMain.c",
+            "line": "2073",
+            "routine": "ExecConstraints"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-column",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into posts (user_id) values (1)\nparams: ",
+          "ownProps": {
+            "query": "insert into posts (user_id) values (1)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "DatabaseError",
+            "name": "error",
+            "message": "null value in column \"title\" of relation \"posts\" violates not-null constraint",
+            "ownProps": {
+              "length": 199,
+              "name": "error",
+              "severity": "ERROR",
+              "code": "23502",
+              "detail": "Failing row contains (85, 1, null).",
+              "hint": "<undefined>",
+              "position": "<undefined>",
+              "internalPosition": "<undefined>",
+              "internalQuery": "<undefined>",
+              "where": "<undefined>",
+              "schema": "public",
+              "table": "posts",
+              "column": "title",
+              "dataType": "<undefined>",
+              "constraint": "<undefined>",
+              "file": "execMain.c",
+              "line": "2073",
+              "routine": "ExecConstraints"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-column",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into posts (user_id) values (1)\nparams: ",
+          "ownProps": {
+            "query": "insert into posts (user_id) values (1)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "PostgresError",
+            "name": "PostgresError",
+            "message": "null value in column \"title\" of relation \"posts\" violates not-null constraint",
+            "ownProps": {
+              "name": "PostgresError",
+              "severity_local": "ERROR",
+              "severity": "ERROR",
+              "code": "23502",
+              "detail": "Failing row contains (86, 1, null).",
+              "schema_name": "public",
+              "table_name": "posts",
+              "column_name": "title",
+              "file": "execMain.c",
+              "line": "2073",
+              "routine": "ExecConstraints"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-domain",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "domain email_domain does not allow null values",
+          "ownProps": {
+            "length": 161,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "23502",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "unnamed portal parameter $1",
+            "schema": "public",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "email_domain",
+            "constraint": "<undefined>",
+            "file": "domains.c",
+            "line": "153",
+            "routine": "domain_check_input"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-domain",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "domain email_domain does not allow null values",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "23502",
+            "where": "unnamed portal parameter $1",
+            "schema_name": "public",
+            "data_type_name": "email_domain",
+            "file": "domains.c",
+            "line": "153",
+            "routine": "domain_check_input"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-domain",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into domain_table (email) values (null)\nparams: ",
+          "ownProps": {
+            "query": "insert into domain_table (email) values (null)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "DatabaseError",
+            "name": "error",
+            "message": "domain email_domain does not allow null values",
+            "ownProps": {
+              "length": 147,
+              "name": "error",
+              "severity": "ERROR",
+              "code": "23502",
+              "detail": "<undefined>",
+              "hint": "<undefined>",
+              "position": "<undefined>",
+              "internalPosition": "<undefined>",
+              "internalQuery": "<undefined>",
+              "where": "<undefined>",
+              "schema": "public",
+              "table": "<undefined>",
+              "column": "<undefined>",
+              "dataType": "email_domain",
+              "constraint": "<undefined>",
+              "file": "execExprInterp.c",
+              "line": "3816",
+              "routine": "ExecEvalConstraintNotNull"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-domain",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into domain_table (email) values (null)\nparams: ",
+          "ownProps": {
+            "query": "insert into domain_table (email) values (null)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "PostgresError",
+            "name": "PostgresError",
+            "message": "domain email_domain does not allow null values",
+            "ownProps": {
+              "name": "PostgresError",
+              "severity_local": "ERROR",
+              "severity": "ERROR",
+              "code": "23502",
+              "schema_name": "public",
+              "data_type_name": "email_domain",
+              "file": "execExprInterp.c",
+              "line": "3816",
+              "routine": "ExecEvalConstraintNotNull"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "undefined-table-42P01",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "relation \"nope\" does not exist",
+          "ownProps": {
+            "length": 103,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "42P01",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "15",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "parse_relation.c",
+            "line": "1449",
+            "routine": "parserOpenTable"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "undefined-table-42P01",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "relation \"nope\" does not exist",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "42P01",
+            "position": "15",
+            "file": "parse_relation.c",
+            "line": "1449",
+            "routine": "parserOpenTable"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "undefined-table-42P01",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select * from nope\nparams: ",
+          "ownProps": {
+            "query": "select * from nope",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "DatabaseError",
+            "name": "error",
+            "message": "relation \"nope\" does not exist",
+            "ownProps": {
+              "length": 103,
+              "name": "error",
+              "severity": "ERROR",
+              "code": "42P01",
+              "detail": "<undefined>",
+              "hint": "<undefined>",
+              "position": "15",
+              "internalPosition": "<undefined>",
+              "internalQuery": "<undefined>",
+              "where": "<undefined>",
+              "schema": "<undefined>",
+              "table": "<undefined>",
+              "column": "<undefined>",
+              "dataType": "<undefined>",
+              "constraint": "<undefined>",
+              "file": "parse_relation.c",
+              "line": "1449",
+              "routine": "parserOpenTable"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "undefined-table-42P01",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select * from nope\nparams: ",
+          "ownProps": {
+            "query": "select * from nope",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "PostgresError",
+            "name": "PostgresError",
+            "message": "relation \"nope\" does not exist",
+            "ownProps": {
+              "name": "PostgresError",
+              "severity_local": "ERROR",
+              "severity": "ERROR",
+              "code": "42P01",
+              "position": "15",
+              "file": "parse_relation.c",
+              "line": "1449",
+              "routine": "parserOpenTable"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "dblink-connect-dead-port",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "could not establish connection",
+          "ownProps": {
+            "length": 235,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "connection to server at \"127.0.0.1\", port 55434 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "dblink.c",
+            "line": "384",
+            "routine": "dblink_connect"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-connstr-not-a-connection-name",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "could not establish connection",
+          "ownProps": {
+            "length": 174,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "missing \"=\" after \"nope_conn\" in connection info string",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "libpq-be-fe-helpers.h",
+            "line": "105",
+            "routine": "libpqsrv_check_proxy_conninfo"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-undefined-named-connection",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "could not establish connection",
+          "ownProps": {
+            "length": 175,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "missing \"=\" after \"probe_conn\" in connection info string",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "libpq-be-fe-helpers.h",
+            "line": "105",
+            "routine": "libpqsrv_check_proxy_conninfo"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-disconnect-never-registered",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "connection \"never_registered_conn\" not available",
+          "ownProps": {
+            "length": 114,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08003",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "dblink.c",
+            "line": "198",
+            "routine": "dblink_conn_not_avail"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-connect-no-such-database",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "could not establish connection",
+          "ownProps": {
+            "length": 204,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "connection to server on socket \"/var/run/postgresql/.s.PGSQL.5432\" failed: FATAL:  database \"nope\" does not exist",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "dblink.c",
+            "line": "384",
+            "routine": "dblink_connect"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-connect-bad-password",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "could not establish connection",
+          "ownProps": {
+            "length": 204,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "connection to server at \"10.89.0.2\", port 5432 failed: FATAL:  password authentication failed for user \"postgres\"",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "dblink.c",
+            "line": "384",
+            "routine": "dblink_connect"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-exec-dead-port",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "could not establish connection",
+          "ownProps": {
+            "length": 236,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "connection to server at \"127.0.0.1\", port 55434 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "dblink.c",
+            "line": "268",
+            "routine": "dblink_get_conn"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-connect-dead-port",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "could not establish connection",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "connection to server at \"127.0.0.1\", port 55434 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?",
+            "file": "dblink.c",
+            "line": "384",
+            "routine": "dblink_connect"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-undefined-named-connection",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "could not establish connection",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "missing \"=\" after \"probe_conn\" in connection info string",
+            "file": "libpq-be-fe-helpers.h",
+            "line": "105",
+            "routine": "libpqsrv_check_proxy_conninfo"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "connect-refused",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "connect ECONNREFUSED 127.0.0.1:55434",
+          "ownProps": {
+            "errno": -61,
+            "code": "ECONNREFUSED",
+            "syscall": "connect",
+            "address": "127.0.0.1",
+            "port": 55434
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "connect-refused",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "connect ECONNREFUSED 127.0.0.1:55434",
+          "ownProps": {
+            "errno": -61,
+            "code": "ECONNREFUSED",
+            "syscall": "connect",
+            "address": "127.0.0.1",
+            "port": 55434
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "connect-refused",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select 1\nparams: ",
+          "ownProps": {
+            "query": "select 1",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "Error",
+            "name": "Error",
+            "message": "connect ECONNREFUSED 127.0.0.1:55434",
+            "ownProps": {
+              "errno": -61,
+              "code": "ECONNREFUSED",
+              "syscall": "connect",
+              "address": "127.0.0.1",
+              "port": 55434
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "connect-refused",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select 1\nparams: ",
+          "ownProps": {
+            "query": "select 1",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "Error",
+            "name": "Error",
+            "message": "connect ECONNREFUSED 127.0.0.1:55434",
+            "ownProps": {
+              "errno": -61,
+              "code": "ECONNREFUSED",
+              "syscall": "connect",
+              "address": "127.0.0.1",
+              "port": 55434
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "connect-timeout",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "timeout expired",
+          "ownProps": {}
+        },
+        "notices": []
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "connect-timeout",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "write CONNECT_TIMEOUT 127.0.0.1:55433",
+          "ownProps": {
+            "code": "CONNECT_TIMEOUT",
+            "errno": "CONNECT_TIMEOUT",
+            "address": "127.0.0.1",
+            "port": 55433
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "connect-timeout",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select 1\nparams: ",
+          "ownProps": {
+            "query": "select 1",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "Error",
+            "name": "Error",
+            "message": "Connection terminated due to connection timeout",
+            "ownProps": {},
+            "chain": {
+              "constructorName": "Error",
+              "name": "Error",
+              "message": "Connection terminated unexpectedly",
+              "ownProps": {}
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "protocol-08P01-startup-bad-length",
+      "driver": "raw-tcp",
+      "arrived": {
+        "kind": "raw-close",
+        "response": {
+          "responded": false,
+          "closedByServer": true,
+          "messages": [],
+          "raw": ""
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "protocol-08P01-startup-huge-length",
+      "driver": "raw-tcp",
+      "arrived": {
+        "kind": "raw-close",
+        "response": {
+          "responded": false,
+          "closedByServer": true,
+          "messages": [],
+          "raw": ""
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "protocol-08P01-startup-unsupported-protocol",
+      "driver": "raw-tcp",
+      "arrived": {
+        "kind": "raw-server-response",
+        "response": {
+          "responded": true,
+          "closedByServer": false,
+          "messages": [
+            {
+              "type": "E",
+              "fields": {
+                "S": "FATAL",
+                "V": "FATAL",
+                "C": "0A000",
+                "M": "unsupported frontend protocol 4.0: server supports 3.0 to 3.0",
+                "F": "postmaster.c",
+                "L": "2167",
+                "R": "ProcessStartupPacket"
+              },
+              "raw": "SFATAL.VFATAL.C0A000.Munsupported frontend protocol 4.0: server supports 3.0 to 3.0.Fpostmaster.c.L2167.RProcessStartupPacket.."
+            }
+          ],
+          "raw": "E....SFATAL.VFATAL.C0A000.Munsupported frontend protocol 4.0: server supports 3.0 to 3.0.Fpostmaster.c.L2167.RProcessStartupPacket.."
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null,
+      "note": "mappers ran on a DatabaseError-like object rebuilt from the parsed ErrorResponse; a driver never delivers this shape to a caller - it is the broken client's socket that gets closed"
+    },
+    {
+      "id": "protocol-startup-unknown-minor-negotiated",
+      "driver": "raw-tcp",
+      "arrived": {
+        "kind": "raw-server-response",
+        "response": {
+          "responded": true,
+          "timedOut": true,
+          "messages": [
+            {
+              "type": "v",
+              "raw": "........"
+            },
+            {
+              "type": "R",
+              "raw": "....SCRAM-SHA-256.."
+            }
+          ],
+          "raw": "v............R........SCRAM-SHA-256.."
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "protocol-invalid-message-type-after-startup",
+      "driver": "raw-tcp",
+      "arrived": {
+        "kind": "raw-server-response",
+        "response": {
+          "responded": true,
+          "closedByServer": false,
+          "messages": [
+            {
+              "type": "R",
+              "raw": "....SCRAM-SHA-256.."
+            },
+            {
+              "type": "E",
+              "fields": {
+                "S": "FATAL",
+                "V": "FATAL",
+                "C": "08P01",
+                "M": "expected SASL response, got message type 126",
+                "F": "auth-sasl.c",
+                "L": "95",
+                "R": "CheckSASLAuth"
+              },
+              "raw": "SFATAL.VFATAL.C08P01.Mexpected SASL response, got message type 126.Fauth-sasl.c.L95.RCheckSASLAuth.."
+            }
+          ],
+          "raw": "R........SCRAM-SHA-256..E...hSFATAL.VFATAL.C08P01.Mexpected SASL response, got message type 126.Fauth-sasl.c.L95.RCheckSASLAuth.."
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null,
+      "note": "mappers ran on a DatabaseError-like object rebuilt from the parsed ErrorResponse; a driver never delivers this shape to a caller - it is the broken client's socket that gets closed"
+    },
+    {
+      "id": "admin-shutdown-57P01",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "terminating connection due to administrator command",
+          "ownProps": {
+            "length": 116,
+            "name": "error",
+            "severity": "FATAL",
+            "code": "57P01",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "postgres.c",
+            "line": "3286",
+            "routine": "ProcessInterrupts"
+          }
+        },
+        "notices": [
+          {
+            "event": "error"
+          }
+        ]
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "admin-shutdown-57P01",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "terminating connection due to administrator command",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "FATAL",
+            "severity": "FATAL",
+            "code": "57P01",
+            "file": "postgres.c",
+            "line": "3286",
+            "routine": "ProcessInterrupts"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "admin-shutdown-57P01",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select pg_sleep(6)\nparams: ",
+          "ownProps": {
+            "query": "select pg_sleep(6)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "DatabaseError",
+            "name": "error",
+            "message": "terminating connection due to administrator command",
+            "ownProps": {
+              "length": 116,
+              "name": "error",
+              "severity": "FATAL",
+              "code": "57P01",
+              "detail": "<undefined>",
+              "hint": "<undefined>",
+              "position": "<undefined>",
+              "internalPosition": "<undefined>",
+              "internalQuery": "<undefined>",
+              "where": "<undefined>",
+              "schema": "<undefined>",
+              "table": "<undefined>",
+              "column": "<undefined>",
+              "dataType": "<undefined>",
+              "constraint": "<undefined>",
+              "file": "postgres.c",
+              "line": "3286",
+              "routine": "ProcessInterrupts"
+            }
+          }
+        },
+        "notices": [
+          {
+            "event": "error"
+          }
+        ]
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "admin-shutdown-57P01",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select pg_sleep(6)\nparams: ",
+          "ownProps": {
+            "query": "select pg_sleep(6)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "PostgresError",
+            "name": "PostgresError",
+            "message": "terminating connection due to administrator command",
+            "ownProps": {
+              "name": "PostgresError",
+              "severity_local": "FATAL",
+              "severity": "FATAL",
+              "code": "57P01",
+              "file": "postgres.c",
+              "line": "3286",
+              "routine": "ProcessInterrupts"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "cannot-connect-recovery-57P03",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "the database system is in recovery mode",
+          "ownProps": {
+            "length": 109,
+            "name": "error",
+            "severity": "FATAL",
+            "code": "57P03",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "postmaster.c",
+            "line": "2378",
+            "routine": "ProcessStartupPacket"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "cannot-connect-recovery-57P03",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "the database system is in recovery mode",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "FATAL",
+            "severity": "FATAL",
+            "code": "57P03",
+            "file": "postmaster.c",
+            "line": "2378",
+            "routine": "ProcessStartupPacket"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "crash-57P02",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "Connection terminated unexpectedly",
+          "ownProps": {}
+        },
+        "notices": [
+          {
+            "length": 395,
+            "message": "terminating connection because of crash of another server process",
+            "name": "notice",
+            "severity": "WARNING",
+            "code": "57P02",
+            "detail": "The postmaster has commanded this server process to roll back the current transaction and exit, because another server process exited abnormally and possibly corrupted shared memory.",
+            "hint": "In a moment you should be able to reconnect to the database and repeat your command.",
+            "file": "postgres.c",
+            "line": "2964",
+            "routine": "quickdie"
+          },
+          {
+            "event": "error"
+          }
+        ]
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "crash-57P02",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "write CONNECTION_CLOSED 127.0.0.1:55432",
+          "ownProps": {
+            "code": "CONNECTION_CLOSED",
+            "errno": "CONNECTION_CLOSED",
+            "address": "127.0.0.1",
+            "port": 55432
+          }
+        },
+        "notices": [
+          {
+            "severity_local": "WARNING",
+            "severity": "WARNING",
+            "code": "57P02",
+            "message": "terminating connection because of crash of another server process",
+            "detail": "The postmaster has commanded this server process to roll back the current transaction and exit, because another server process exited abnormally and possibly corrupted shared memory.",
+            "hint": "In a moment you should be able to reconnect to the database and repeat your command.",
+            "file": "postgres.c",
+            "line": "2964",
+            "routine": "quickdie"
+          }
+        ]
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "crash-57P02",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select pg_sleep(15)\nparams: ",
+          "ownProps": {
+            "query": "select pg_sleep(15)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "Error",
+            "name": "Error",
+            "message": "Connection terminated unexpectedly",
+            "ownProps": {}
+          }
+        },
+        "notices": [
+          {
+            "length": 395,
+            "message": "terminating connection because of crash of another server process",
+            "name": "notice",
+            "severity": "WARNING",
+            "code": "57P02",
+            "detail": "The postmaster has commanded this server process to roll back the current transaction and exit, because another server process exited abnormally and possibly corrupted shared memory.",
+            "hint": "In a moment you should be able to reconnect to the database and repeat your command.",
+            "file": "postgres.c",
+            "line": "2964",
+            "routine": "quickdie"
+          },
+          {
+            "event": "error"
+          }
+        ]
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "crash-57P02",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select pg_sleep(15)\nparams: ",
+          "ownProps": {
+            "query": "select pg_sleep(15)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "Error",
+            "name": "Error",
+            "message": "write CONNECTION_CLOSED 127.0.0.1:55432",
+            "ownProps": {
+              "code": "CONNECTION_CLOSED",
+              "errno": "CONNECTION_CLOSED",
+              "address": "127.0.0.1",
+              "port": 55432
+            }
+          }
+        },
+        "notices": [
+          {
+            "severity_local": "WARNING",
+            "severity": "WARNING",
+            "code": "57P02",
+            "message": "terminating connection because of crash of another server process",
+            "detail": "The postmaster has commanded this server process to roll back the current transaction and exit, because another server process exited abnormally and possibly corrupted shared memory.",
+            "hint": "In a moment you should be able to reconnect to the database and repeat your command.",
+            "file": "postgres.c",
+            "line": "2964",
+            "routine": "quickdie"
+          }
+        ]
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "cannot-connect-shutdown-57P03",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "the database system is shutting down",
+          "ownProps": {
+            "length": 106,
+            "name": "error",
+            "severity": "FATAL",
+            "code": "57P03",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "postmaster.c",
+            "line": "2373",
+            "routine": "ProcessStartupPacket"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "cannot-connect-shutdown-57P03",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "the database system is shutting down",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "FATAL",
+            "severity": "FATAL",
+            "code": "57P03",
+            "file": "postmaster.c",
+            "line": "2373",
+            "routine": "ProcessStartupPacket"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "server-killed-idle-then-query",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "Client has encountered a connection error and is not queryable",
+          "ownProps": {}
+        },
+        "notices": [
+          {
+            "length": 116,
+            "message": "terminating connection due to immediate shutdown command",
+            "name": "notice",
+            "severity": "WARNING",
+            "code": "57P01",
+            "file": "postgres.c",
+            "line": "2976",
+            "routine": "quickdie"
+          },
+          {
+            "event": "error"
+          }
+        ]
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "server-killed-idle-then-query",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "write CONNECTION_CLOSED 127.0.0.1:55432",
+          "ownProps": {
+            "code": "CONNECTION_CLOSED",
+            "errno": "CONNECTION_CLOSED",
+            "address": "127.0.0.1",
+            "port": 55432
+          }
+        },
+        "notices": [
+          {
+            "severity_local": "WARNING",
+            "severity": "WARNING",
+            "code": "57P01",
+            "message": "terminating connection due to immediate shutdown command",
+            "file": "postgres.c",
+            "line": "2976",
+            "routine": "quickdie"
+          }
+        ]
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    }
+  ]
+}

@@ -19,11 +19,16 @@ import {
   neonUnique,
   pgAdminShutdown,
   pgCannotConnectNow,
+  pgClientNotQueryable,
   pgConnectionException,
   pgCrashShutdown,
+  pgDblinkConnectFailure,
+  pgDblinkConnectionNotAvailable,
   pgForeignKey,
   pgNotNull,
+  pgNotNullDomain,
   pgProtocolViolation,
+  pgSaslProtocolViolation,
   pgTerminatedUnexpectedly,
   pgTimeoutExpired,
   pgUndefinedTable,
@@ -151,6 +156,15 @@ describe("mapPgError (SQLSTATE)", () => {
     expect(mapPgError(pg)).toEqual(NotNullViolation({ column: "title", cause: pg }))
     const pgJs = postgresJsNotNull()
     expect(mapPgError(pgJs)).toEqual(NotNullViolation({ column: "title", cause: pgJs }))
+  })
+
+  it("23502 of a DOMAIN's constraint (captured #120): PG names no column -> NotNullViolation with none", () => {
+    const e = pgNotNullDomain()
+    expect(e).toHaveProperty("code", "23502")
+    const mapped = mapPgError(e)
+    expect(mapped).toEqual(NotNullViolation({ cause: e }))
+    expect(mapped).not.toHaveProperty("column")
+    expect(mapDbError(e)).toEqual(NotNullViolation({ cause: e }))
   })
 
   it("other codes / non-errors -> null (caller rethrows as defect)", () => {
@@ -301,10 +315,12 @@ describe("connection failures -> core's DbUnavailable (#88, ADR-0005)", () => {
     ["pg 57P01 admin_shutdown", pgAdminShutdown],
     ["postgres-js 57P01 admin_shutdown", postgresJsAdminShutdown],
     ["drizzle(pg 57P01)", () => drizzleWrapped(pgAdminShutdown(), "select pg_sleep(5)", [])],
-    ["pg 57P02 crash_shutdown (U)", pgCrashShutdown],
+    ["pg 57P02 crash_shutdown (U: PG sends a WARNING notice instead, captured #120)", pgCrashShutdown],
     ["pg 57P03 cannot_connect_now", pgCannotConnectNow],
     ["postgres-js 57P03 cannot_connect_now", postgresJsCannotConnectNow],
-    ...["08000", "08003", "08006", "08001", "08004", "08007"].map(
+    ["pg dblink_connect to a dead port, 08001 (captured #120)", pgDblinkConnectFailure],
+    ["pg dblink_disconnect of an unknown connection, 08003 (captured #120)", pgDblinkConnectionNotAvailable],
+    ...["08000", "08004", "08006", "08007"].map(
       (code) => [`SQLSTATE ${code} (U)`, () => pgConnectionException(code)] as const
     )
   ]
@@ -370,8 +386,10 @@ describe("connection failures -> core's DbUnavailable (#88, ADR-0005)", () => {
   })
 
   it("leaves non-connection look-alikes unmapped (null -> the caller's defect lane)", () => {
-    // 08P01 is class 08 but, as captured, a client bug (wrong Bind parameter count): retrying won't help.
+    // 08P01 is class 08 but, as captured, a client bug (wrong Bind parameter count; #120 added the
+    // server's SASL-phase ErrorResponse): retrying won't help.
     expect(mapPgError(pgProtocolViolation())).toBe(null)
+    expect(mapPgError(pgSaslProtocolViolation())).toBe(null)
     // P2010 / P2039 map only when the wrapped SQLSTATE is a connection failure (#99).
     expect(mapDbError(prisma7RawUndefinedTable())).toBe(null)
     expect(mapPrismaError({ code: "P2010", meta: { code: "08P01" } })).toBe(null)
@@ -384,7 +402,8 @@ describe("connection failures -> core's DbUnavailable (#88, ADR-0005)", () => {
   it("deliberate non-mappings (#99): shapes with nothing but message text outside a named class", () => {
     // pg throws these as bare `Error`s (no class, no own props): an app's `new Error(...)` with the
     // same text is the same object, so reading the message would map app errors too.
-    for (const e of [pgTerminatedUnexpectedly(), pgTimeoutExpired()]) {
+    // pgClientNotQueryable is the #120 capture of the same shape (idle session, postmaster SIGQUIT).
+    for (const e of [pgTerminatedUnexpectedly(), pgTimeoutExpired(), pgClientNotQueryable()]) {
       expect(mapDbError(e)).toBe(null)
       expect(mapDbError(drizzleWrapped(e, "select 1", []))).toBe(null)
     }
