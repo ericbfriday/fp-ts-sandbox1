@@ -4,8 +4,8 @@
  * over the READMEs and source files it covers — `check` reports no failure for the real ones, so
  * an example that stops compiling fails `pnpm test`.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { dirname, join, relative } from "node:path"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs"
+import { dirname, join, relative, sep } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
 import { check, commented, defaultReadmes, defaultSources, snippets, workspaces } from "../src/doc-snippets.ts"
 
@@ -13,6 +13,44 @@ const root = join(import.meta.dirname, "..", "..", "..")
 /** Fixtures live under the root's git-ignored `node_modules`, so `check` can resolve suite packages for them. */
 const scratch = mkdtempSync(join(root, "node_modules", ".doc-snippets-test-"))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
+/**
+ * A second, SHALLOWER name for the root, for `PWD`: what a shell hands down in a checkout reached
+ * through a symlink (macOS's `/tmp` is `/private/tmp`). Measured with TypeScript 7.0.2: `tsc`
+ * prints each error path relative to the directory `PWD` names, when that is its cwd under
+ * another name, and keeps each file's own spelling — so a path spelled from the root comes back
+ * `../..`-relative to a directory the gate cannot know, and resolves wrongly when that directory
+ * is the shallower one. TypeScript 6.0.3 ignores `PWD` (measured the same way), so under it these
+ * two tests pass with or without the fix. `undefined` where no such alias could be made (none
+ * shallower than the root under `/tmp`, no symlink privilege for a directory): the tests that
+ * need it are skipped.
+ */
+const alias = (() => {
+  const depth = (path: string): number => path.split(sep).filter((part) => part !== "").length
+  const link = join("/tmp", `fp-ts-sandbox1-alias-${process.pid}`)
+  // Only a SHALLOWER name shows the defect; at equal depth or deeper the unfixed gate passes too.
+  if (depth(link) >= depth(root)) return undefined
+  try {
+    symlinkSync(root, link)
+  } catch {
+    return undefined
+  }
+  return link
+})()
+afterAll(() => {
+  if (alias !== undefined) unlinkSync(alias)
+})
+
+/** Runs `run` with `PWD` set to `alias`: the child `tsc` inherits it, as it would a shell's. */
+const withAliasedPwd = (run: () => void): void => {
+  const saved = process.env["PWD"]
+  process.env["PWD"] = alias ?? ""
+  try {
+    run()
+  } finally {
+    if (saved === undefined) delete process.env["PWD"]
+    else process.env["PWD"] = saved
+  }
+}
 
 const doc = [
   "# Title",
@@ -85,7 +123,8 @@ describe("README snippet gate", () => {
     expect(sources.every((file) => /^(packages|tooling|examples)\/[^/]+\/src\/.*\.tsx?$/.test(file))).toBe(true)
   })
 
-  it("typechecks one README's blocks as one module and reports an error at the README's own line", () => {
+  /** A README whose second block does not compile: the error belongs at line 10, its own. */
+  const readmeFixture = (): string => {
     const readme = join(scratch, "README.md")
     writeFileSync(
       readme,
@@ -104,7 +143,11 @@ describe("README snippet gate", () => {
         ""
       ].join("\n")
     )
-    const file = relative(root, readme)
+    return relative(root, readme)
+  }
+
+  it("typechecks one README's blocks as one module and reports an error at the README's own line", () => {
+    const file = readmeFixture()
     const result = check([file])
     expect(result.files).toEqual([file])
     expect(result.blocks).toBe(2)
@@ -112,6 +155,15 @@ describe("README snippet gate", () => {
     expect(result.failures[0]).toMatch(new RegExp(`^${file.replaceAll(".", "\\.")}:10:\\d+ - error TS2322: `))
     // The generated module is gone once the run ends.
     expect(check([file]).blocks).toBe(2)
+  })
+
+  it.skipIf(alias === undefined)("reports the README's own line when the checkout is reached through a symlink", () => {
+    const file = readmeFixture()
+    withAliasedPwd(() => {
+      const result = check([file])
+      expect(result.failures).toHaveLength(1)
+      expect(result.failures[0]).toMatch(new RegExp(`^${file.replaceAll(".", "\\.")}:10:\\d+ - error TS2322: `))
+    })
   })
 })
 
@@ -155,7 +207,8 @@ describe("TSDoc @example gate", () => {
     ])
   })
 
-  it("typechecks each @example block of a source file as its own module, at the source's own line", () => {
+  /** A source whose second `@example` does not compile: the error belongs at line 15, its own. */
+  const sourceFixture = (): string => {
     const file = join(scratch, "src", "index.ts")
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(
@@ -181,11 +234,25 @@ describe("TSDoc @example gate", () => {
         "export const two = (): number => 2"
       ].join("\n")
     )
-    const result = check([relative(root, file)])
+    return relative(root, file)
+  }
+
+  it("typechecks each @example block of a source file as its own module, at the source's own line", () => {
+    const result = check([sourceFixture()])
     expect(result.blocks).toBe(2)
     // Two examples each declaring `r` is fine: they are independent modules.
     expect(result.failures).toHaveLength(1)
     expect(result.failures[0]).toMatch(/^node_modules\/\.doc-snippets-test-[^/]+\/src\/index\.ts:15:7 - error TS2322: /)
+  })
+
+  it.skipIf(alias === undefined)("reports the source's own line when the checkout is reached through a symlink", () => {
+    withAliasedPwd(() => {
+      const result = check([sourceFixture()])
+      expect(result.failures).toHaveLength(1)
+      expect(result.failures[0]).toMatch(
+        /^node_modules\/\.doc-snippets-test-[^/]+\/src\/index\.ts:15:7 - error TS2322: /
+      )
+    })
   })
 
   it("every snippet in the covered READMEs and source files typechecks against the workspace", () => {

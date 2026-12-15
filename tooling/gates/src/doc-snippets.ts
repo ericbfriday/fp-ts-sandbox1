@@ -262,8 +262,15 @@ export const check = (files: ReadonlyArray<string>): Result => {
         files: modules.map((module) => relative(configDir, join(root, module.path)))
       })
     )
+    // `tsc` prints each error path relative to the directory `PWD` names, when that is its cwd
+    // under another name (else its physical cwd; TypeScript 7.0.2, measured), and keeps the
+    // spelling a file was given.
+    // This tool spells paths from `root`. A shell in a checkout reached through a symlink (macOS's
+    // `/tmp` is `/private/tmp`) hands down the other spelling, and the two then disagree: the
+    // error is reported at the generated module's line, under a path that resolves nowhere.
     const run = spawnSync(process.execPath, [tscBin(), "-p", config, "--pretty", "false"], {
       cwd: root,
+      env: { ...process.env, PWD: root },
       encoding: "utf8"
     })
     const blocks = modules.reduce((n, m) => n + m.blocks, 0)
