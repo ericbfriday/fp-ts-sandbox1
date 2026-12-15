@@ -33,17 +33,37 @@
  * 1062 → the index name. The `TypeError("fetch failed")` → socket chain is the Node 24.18.0
  * shape measured against a refused loopback port the same day.
  *
- * Read, not provoked (2026-12-15): Prisma's code for a database NOT NULL violation, `P2011`,
- * and the shapes it arrives in. Prisma 6.19.3 (prisma/prisma-engines at tag `6.19.3`): quaint
- * turns SQLSTATE 23502 into `NullConstraintViolation { constraint:
- * DatabaseConstraint::fields(column) }` (`quaint/src/connector/postgres/error.rs` 73–76); the
- * query connector wraps that kind as the user-facing error `P2011`
- * (`query-engine/connectors/query-connector/src/error.rs` 22–26), defined as "Null constraint
- * violation on the {constraint}" (`libs/user-facing-errors/src/query_engine/mod.rs` 139–143;
- * 7–14 defines `DatabaseConstraint`, serialized untagged — a field list is an array), and
- * `meta` is that struct serialized (`libs/user-facing-errors/src/lib.rs` 50–56). `@prisma/client`
- * 6.19.3 hands `meta` on unchanged, `modelName` added for a model query (`runtime/library.mjs`,
- * bundled). Prisma 7.10.1: `@prisma/adapter-pg`'s `case "23502"` names the kind
+ * Read from source 2026-12-15, then provoked the same day (#120's harness gained a Prisma probe,
+ * `packages/db/capture/capture-prisma-not-null.mjs`, against the same PostgreSQL 16.16). Prisma
+ * 6.19.3 (prisma/prisma-engines at tag `6.19.3`): quaint turns SQLSTATE 23502 into
+ * `NullConstraintViolation { constraint: DatabaseConstraint::fields(column) }`
+ * (`quaint/src/connector/postgres/error.rs` 73–76); the query connector wraps that kind as the
+ * user-facing error `P2011` (`query-engine/connectors/query-connector/src/error.rs` 22–26),
+ * defined as "Null constraint violation on the {constraint}"
+ * (`libs/user-facing-errors/src/query_engine/mod.rs` 139–143; 7–14 defines `DatabaseConstraint`,
+ * serialized untagged — a field list is an array), and `meta` is that struct serialized
+ * (`libs/user-facing-errors/src/lib.rs` 50–56). `@prisma/client` 6.19.3 hands `meta` on
+ * unchanged, `modelName` added for a model query (`runtime/library.mjs`, bundled). All of that
+ * arrived as read: `prisma6-not-null-column` (users.name text NOT NULL in the database, `String?`
+ * in schema.prisma, an explicit null through the drift) threw P2011 with
+ * `meta.constraint: ["name"]` and the "fields: (`name`)" message, and `prisma6-not-null-domain`
+ * (the same through a column of the `email_domain` text domain with NOT NULL) threw P2011 with
+ * `constraint: []` and "fields: ()" — the no-column reading below, live. When PG names no column,
+ * Prisma 6's `meta.constraint` is `[]`, not `null`: quaint's `fields` constructor collects
+ * whatever the iterator yields (`Option<String>` yields nothing) and always builds `Fields`
+ * (`quaint/src/error/mod.rs` 36–45), the conversion into the user-facing enum is variant-wise
+ * (`libs/user-facing-errors/src/quaint.rs` 25–33), and a field list is serialized as an array, an
+ * empty one included (`query_engine/mod.rs` 7–14; its `Display` renders it `fields: ()`). PG 16
+ * names no column when a domain's NOT NULL constraint is violated
+ * (`src/backend/executor/execExprInterp.c` 3813–3821 and `utils/adt/domains.c` 150–157 at
+ * `REL_16_STABLE`: `errdatatype`, no `errtablecol`); the row-constraint report does name it
+ * (`executor/execMain.c` 2073–2079). The generated client refuses a null handed to a REQUIRED
+ * field before any query (`prisma6-not-null-required-refused`:
+ * `PrismaClientValidationError`, "Argument `name` must not be null.", no code, the probe counted
+ * 0 rows after and measured queryEvents 0), so a model-query P2011 means a NOT NULL violation
+ * reached the server although the client's types allowed the write — schema/DB drift, or
+ * server-side logic such as a trigger; both are captured (`prisma6-not-null-column`,
+ * `prisma6-not-null-trigger`). Prisma 7.10.1: `@prisma/adapter-pg`'s `case "23502"` names the kind
  * `NullConstraintViolation` but lifts a column list only out of a `Key (…)` detail, which a NOT
  * NULL violation does not carry (PostgreSQL 16 reports it with `Failing row contains …` or no
  * detail at all: `src/backend/executor/execMain.c` 2073–2079 at `REL_16_STABLE`), so
@@ -53,16 +73,13 @@
  * (`packages/client-engine-runtime/src/user-facing-error.ts` 159–160, 267–275; a raw query is
  * wrapped as `P2010` with `{ driverAdapterError }`, 82–88), and `@prisma/client` 7.10.1 passes
  * `meta` through (`runtime/client.mjs`, bundled). The "Invalid `prisma.…()` invocation" prefix
- * is the client's, as in the captured fixtures. When PG names no column, Prisma 6's
- * `meta.constraint` is `[]`, not `null`: quaint's `fields` constructor collects whatever the
- * iterator yields (`Option<String>` yields nothing) and always builds `Fields`
- * (`quaint/src/error/mod.rs` 36–45), the conversion into the user-facing enum is variant-wise
- * (`libs/user-facing-errors/src/quaint.rs` 25–33), and a field list is serialized as an array, an
- * empty one included (`query_engine/mod.rs` 7–14; its `Display` renders it `fields: ()`). PG 16
- * names no column when a domain's NOT NULL constraint is violated
- * (`src/backend/executor/execExprInterp.c` 3813–3821 and `utils/adt/domains.c` 150–157 at
- * `REL_16_STABLE`: `errdatatype`, no `errtablecol`); the row-constraint report does name it
- * (`executor/execMain.c` 2073–2079). None of this was provoked. Decided 2026-12-15
+ * is the client's, as in the captured fixtures. Still read, not provoked: every Prisma 7 shape
+ * in this paragraph — no Prisma 7 client was generated for the probe. The raw-query reading was
+ * wrong about one field: `prisma6-raw-not-null` ($executeRawUnsafe of an INSERT putting NULL
+ * into users.name) arrived as P2010 with `meta.code` "23502" as read, but `meta.message` is
+ * PostgreSQL's DETAIL line ("Failing row contains …"), not the "null value in column …" primary
+ * message the reading had put in the fixture (PG sends both; no mapper reads the message, so no
+ * mapping changed). Decided 2026-12-15
  * (`docs/decisions/2026-12-15-db-prisma-not-null.md`): the three model-query `P2011` shapes below
  * map to `NotNullViolation` — Prisma 6's with the column, the other two without — while the two
  * raw `P2010` shapes deliberately stay unmapped (raw queries' integrity violations stay defects).
@@ -127,8 +144,10 @@
  * Shapes marked `U` below are hand-built from the vendor's docs or source and were not
  * provoked: the class-08 SQLSTATEs other than 08P01/08001/08003, the 57P02 ErrorResponse
  * (PG sends a WARNING notice instead - the ErrorResponse's exact fields stay a vendor-source
- * reconstruction), Prisma P1002, and everything in the dated 2026-12-14 and 2026-12-15
- * paragraphs above.
+ * reconstruction), Prisma P1002, the 2026-12-14 paragraph's shapes (Neon's own fields, Prisma 6's
+ * `meta.target` variants), and the Prisma 7 shapes of the 2026-12-15 paragraph — that same
+ * day's Prisma 6 P2011 model-query shapes and P2010 raw shape ARE captured (see those fixtures'
+ * comments); Prisma 7's stayed U (no Prisma 7 client was generated for the probe).
  */
 
 /** Rebuilt pg-protocol `DatabaseError`: `name` is the protocol message name ("error"). */
@@ -382,40 +401,71 @@ export const prisma6NotFound = (): Error =>
   )
 
 /**
- * `U` (read from the vendors' source at Prisma 6.19.3, see the header; not provoked): a database
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, `packages/db/capture`, scenario
+ * `prisma6-not-null-column`; the fields below are the evidence entry verbatim): a database
  * NOT NULL violation on a model query is P2011, and it maps to `NotNullViolation` with the
  * column. `meta.constraint` is the column PG names, as an array (`DatabaseConstraint::Fields`,
  * serialized untagged); the message's tail is the engine's
  * "Null constraint violation on the {constraint}" with `{constraint}` rendered as
- * `fields: (`title`)`.
+ * `fields: (`name`)`. The provocation is schema/DB drift — `users.name` is text NOT NULL in the
+ * database and `String?` in schema.prisma, the create hands an explicit null; the generated
+ * client refuses a null handed to a REQUIRED field before any query, see
+ * {@link prisma6NotNullRequiredRefused}.
  */
 export const prisma6NotNull = (): Error =>
   new PrismaClientKnownRequestError(
-    "\nInvalid `prisma.posts.create()` invocation:\n\n\nNull constraint violation on the fields: (`title`)",
+    "\nInvalid `prisma.users.create()` invocation:\n\n\nNull constraint violation on the fields: (`name`)",
     {
       code: "P2011",
-      meta: { modelName: "posts", constraint: ["title"] },
+      meta: { modelName: "users", constraint: ["name"] },
       clientVersion: "6.19.3"
     }
   )
 
 /**
- * `U` (same reading): the same violation when PG names no column, as for a domain's NOT NULL
- * constraint — `meta.constraint` is an empty array, and the engine renders it `fields: ()`.
- * Maps to `NotNullViolation` with no column.
+ * Captured (#120, 2026-12-15, same run, scenario `prisma6-not-null-domain`; the fields below
+ * are the evidence entry verbatim): the same violation when PG names no column, as for a
+ * domain's NOT NULL constraint — the probe's `dom` column is of the `email_domain` text domain
+ * with NOT NULL, the null goes through it, and `meta.constraint` is an empty array with the
+ * engine rendering `fields: ()`. Maps to `NotNullViolation` with no column.
  */
 export const prisma6NotNullNoColumn = (): Error =>
   new PrismaClientKnownRequestError(
-    "\nInvalid `prisma.posts.create()` invocation:\n\n\nNull constraint violation on the fields: ()",
+    "\nInvalid `prisma.users.create()` invocation:\n\n\nNull constraint violation on the fields: ()",
     {
       code: "P2011",
-      meta: { modelName: "posts", constraint: [] },
+      meta: { modelName: "users", constraint: [] },
       clientVersion: "6.19.3"
     }
   )
 
+/**
+ * Captured (#120, 2026-12-15, same run, scenario `prisma6-not-null-required-refused`): the same
+ * column declared REQUIRED in schema.prisma and handed `null` from plain JavaScript is refused
+ * by the generated client BEFORE any query — `PrismaClientValidationError`, no code, the args
+ * echoed into the message with the `+` diff marker, and the probe counted 0 rows in the table
+ * afterwards (queryEvents 0 — measured, not inferred). Maps to `null` (no P-code anywhere — a
+ * validation error is not a database error). This was the decision note's unverified guess ("no
+ * Prisma client was generated to check what its input types refuse"), now measured; a
+ * model-query P2011 means a NOT NULL violation reached the server although the client's types
+ * allowed the write — schema/DB drift (`prisma6-not-null-column`) or server-side logic such as
+ * a trigger (`prisma6-not-null-trigger`), both captured. The probe's
+ * required model maps to its own twin table (`users_required`): Prisma 6.19.3 rejects two models
+ * `@@map`'d to ONE table, measured (`packages/db/capture/schema.prisma`).
+ */
+export const prisma6NotNullRequiredRefused = (): Error =>
+  Object.assign(
+    new Error(
+      "\nInvalid `prisma.users_required.create()` invocation:\n\n{\n  data: {\n    email: \"not-null-required-probe@capture.invalid\",\n+   name: String\n  }\n}\n\nArgument `name` must not be null."
+    ),
+    { name: "PrismaClientValidationError", clientVersion: "6.19.3" }
+  )
+
 // --- Prisma 7 (driver adapters, @prisma/adapter-pg) -----------------------------------
 
+// Deliberately a bare `{ name, cause }`: the live `DriverAdapterError` also carries the
+// message "NullConstraintViolation", which nothing in `mapPrismaError` reads (codes are read,
+// not messages) and the pin test's normalization drops as describeError's own field.
 const driverAdapterError = (cause: Record<string, unknown>): Record<string, unknown> => ({
   name: "DriverAdapterError",
   cause
@@ -807,19 +857,24 @@ export const prisma7RawUndefinedTable = (): Error =>
   })
 
 /**
- * `U` (the captured P2010 pair above with 23502 in place of 57P01): a raw query's NOT NULL
- * violation. Prisma 6 keeps the SQLSTATE in `meta.code`. Deliberately unmapped: raw queries'
- * integrity violations stay defects (decided 2026-12-15,
- * `docs/decisions/2026-12-15-db-prisma-not-null.md`).
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, scenario `prisma6-raw-not-null`): a raw query's
+ * NOT NULL violation arrives as P2010 wrapping `meta.code` "23502", as the source reading had
+ * it — but the reading got one field wrong: `meta.message` is PostgreSQL's DETAIL line ("Failing
+ * row contains …"), NOT the "null value in column … violates not-null constraint" primary
+ * message the reading had put here (PG sends both; pg's own fixtures carry each in its field).
+ * The mappers never read messages, so no mapping changed; deliberately unmapped all the same:
+ * raw queries' integrity violations stay defects (decided 2026-12-15,
+ * `docs/decisions/2026-12-15-db-prisma-not-null.md`). The invocation echo names the method the
+ * caller used; the probe called `$executeRawUnsafe`.
  */
 export const prisma6RawNotNull = (): Error =>
   new PrismaClientKnownRequestError(
-    "\nInvalid `prisma.$queryRawUnsafe()` invocation:\n\n\nRaw query failed. Code: `23502`. Message: `null value in column \"title\" of relation \"posts\" violates not-null constraint`",
+    "\nInvalid `prisma.$executeRawUnsafe()` invocation:\n\n\nRaw query failed. Code: `23502`. Message: `Failing row contains (999999, raw-not-null-probe@capture.invalid, null, capture-domain-default).`",
     {
       code: "P2010",
       meta: {
         code: "23502",
-        message: "null value in column \"title\" of relation \"posts\" violates not-null constraint"
+        message: "Failing row contains (999999, raw-not-null-probe@capture.invalid, null, capture-domain-default)."
       },
       clientVersion: "6.19.3"
     }

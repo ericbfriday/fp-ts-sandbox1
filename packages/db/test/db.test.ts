@@ -46,6 +46,7 @@ import {
   prisma6NotFound,
   prisma6NotNull,
   prisma6NotNullNoColumn,
+  prisma6NotNullRequiredRefused,
   prisma6RawAdminShutdown,
   prisma6RawNotNull,
   prisma6ReachedButTimedOut,
@@ -268,11 +269,11 @@ describe("mapPrismaError (P-codes)", () => {
   // mistyped fixture. P2011 maps since 2026-12-15
   // (docs/decisions/2026-12-15-db-prisma-not-null.md); a raw query's integrity violation
   // deliberately does not (that note's decision).
-  it("P2011, a database NOT NULL violation on a model query (U, read from source) -> NotNullViolation, through both mappers", () => {
+  it("P2011, a database NOT NULL violation on a model query (captured #120, 2026-12-15) -> NotNullViolation, through both mappers", () => {
     const withColumn = prisma6NotNull() // Prisma 6 carries the column in meta.constraint
     expect(withColumn).toHaveProperty("code", "P2011")
-    expect(mapPrismaError(withColumn)).toEqual(NotNullViolation({ column: "title", cause: withColumn }))
-    expect(mapDbError(withColumn)).toEqual(NotNullViolation({ column: "title", cause: withColumn }))
+    expect(mapPrismaError(withColumn)).toEqual(NotNullViolation({ column: "name", cause: withColumn }))
+    expect(mapDbError(withColumn)).toEqual(NotNullViolation({ column: "name", cause: withColumn }))
     for (const e of [prisma6NotNullNoColumn(), prisma7NotNull()]) {
       expect(e).toHaveProperty("code", "P2011")
       expect(mapPrismaError(e)).toEqual(NotNullViolation({ cause: e }))
@@ -280,7 +281,14 @@ describe("mapPrismaError (P-codes)", () => {
     }
   })
 
-  it("P2010 wrapping 23502, a raw query's NOT NULL violation (U) -> null: raw queries' integrity violations stay defects (decided 2026-12-15)", () => {
+  it("Prisma 6's generated client refuses a null handed to a REQUIRED field before any query (captured #120, 2026-12-15): PrismaClientValidationError -> null", () => {
+    const e = prisma6NotNullRequiredRefused()
+    expect(e).toHaveProperty("name", "PrismaClientValidationError")
+    expect(mapPrismaError(e)).toBe(null)
+    expect(mapDbError(e)).toBe(null)
+  })
+
+  it("P2010 wrapping 23502, a raw query's NOT NULL violation (captured #120 on Prisma 6; Prisma 7's shape stays U) -> null: raw queries' integrity violations stay defects (decided 2026-12-15)", () => {
     for (const e of [prisma6RawNotNull(), prisma7RawNotNull()]) {
       expect(e).toHaveProperty("code", "P2010")
       expect(mapPrismaError(e)).toBe(null)
