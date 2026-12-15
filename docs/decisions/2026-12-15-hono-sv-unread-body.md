@@ -167,7 +167,20 @@ Measured on 4.10.0, 4.13.27 and 5.0.3, with the same result on all three:
   body` for an empty or unparsable body under the right `Content-Type`, and from 4.13.27 and 5.0.3
   its comma 400. On 4.10.0, which has no comma guard, the two-media-types request now gets the
   real body instead of `{}`.
-- `form` is untouched: it still validates `{}`.
+- `form` still validates `{}` for every request hono does not read, and there is no one-line D
+  for it. hono's own `c.req.parseBody()` has a media-type rule of its own, and it differs by
+  version. 4.13.27 and 5.0.3 take the media type before `;`, lowercased, and parse only
+  `multipart/form-data` or `application/x-www-form-urlencoded`; anything else returns `{}`
+  (`dist/utils/body.js`, the same rule in both). 4.10.0 matches the whole header by prefix,
+  case-sensitively (`contentType?.startsWith(…)`). A prototype in which `sv` calls it
+  unconditionally, measured on the three versions, changed nothing on 4.13.27 and 5.0.3 and two
+  requests on 4.10.0: the two-media-types header, and `multipart/form-data; boundary=…;
+  charset=UTF-8`, a spelling the floor's validator does not read — so a D for `form` through
+  `parseBody()` would make a row of the spelling table depend on the hono version. A missing or
+  `text/plain` header still validates as `{}` on every version. Reading a form body hono did not
+  read would mean parsing the raw text on a guess. It also matters less in practice: a browser
+  sends a form body with a form `Content-Type` (measured on 2026-12-15 in Chrome 159.0.0.0 on
+  macOS; the `U` list below), so the `form` rows need a hand-rolled request.
 
 634 B (+35 B). The hono fixture of the type budget stays at 165246, and in the package's suite
 exactly the five `json` pins flip (5 failed, 46 passed, 8 skipped). Two variants cost more and
@@ -227,8 +240,9 @@ version.
 
 ## Not verified (U)
 
-- Option D for `form`: reading `c.req.parseBody()`, or re-using hono's form conversion (which
-  also folds `[]` keys into arrays), is not prototyped.
+- Reading a form body hono did not read — parsing the raw text as
+  `application/x-www-form-urlencoded` when no header is sent, say — is not prototyped. hono's
+  `parseBody()` does not do it (option D).
 - Other browsers than Chrome 159.0.0.0 on macOS, where `fetch` was measured on 2026-12-15: a
   string body is sent as `text/plain;charset=UTF-8` for `POST`, `PUT` and `PATCH`; a `FormData`
   as `multipart/form-data; boundary=…`; `URLSearchParams` as
