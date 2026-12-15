@@ -62,7 +62,10 @@
  * names no column when a domain's NOT NULL constraint is violated
  * (`src/backend/executor/execExprInterp.c` 3813–3821 and `utils/adt/domains.c` 150–157 at
  * `REL_16_STABLE`: `errdatatype`, no `errtablecol`); the row-constraint report does name it
- * (`executor/execMain.c` 2073–2079). None of this was provoked.
+ * (`executor/execMain.c` 2073–2079). None of this was provoked. Decided 2026-12-15
+ * (`docs/decisions/2026-12-15-db-prisma-not-null.md`): the three model-query `P2011` shapes below
+ * map to `NotNullViolation` — Prisma 6's with the column, the other two without — while the two
+ * raw `P2010` shapes deliberately stay unmapped (raw queries' integrity violations stay defects).
  *
  * Connection failures (#88), captured 2026-11-19 on Node 24.22 against the same PostgreSQL
  * 16.15, from the same driver versions plus `@prisma/adapter-pg` 7.10.1 and a generated
@@ -331,8 +334,9 @@ export const prisma6NotFound = (): Error =>
 
 /**
  * `U` (read from the vendors' source at Prisma 6.19.3, see the header; not provoked): a database
- * NOT NULL violation on a model query is P2011. `meta.constraint` is the column PG names, as an
- * array (`DatabaseConstraint::Fields`, serialized untagged); the message's tail is the engine's
+ * NOT NULL violation on a model query is P2011, and it maps to `NotNullViolation` with the
+ * column. `meta.constraint` is the column PG names, as an array (`DatabaseConstraint::Fields`,
+ * serialized untagged); the message's tail is the engine's
  * "Null constraint violation on the {constraint}" with `{constraint}` rendered as
  * `fields: (`title`)`.
  */
@@ -349,6 +353,7 @@ export const prisma6NotNull = (): Error =>
 /**
  * `U` (same reading): the same violation when PG names no column, as for a domain's NOT NULL
  * constraint — `meta.constraint` is an empty array, and the engine renders it `fields: ()`.
+ * Maps to `NotNullViolation` with no column.
  */
 export const prisma6NotNullNoColumn = (): Error =>
   new PrismaClientKnownRequestError(
@@ -423,7 +428,7 @@ export const prisma7ForeignKey = (): Error =>
  * `U` (same reading, at Prisma 7.10.1): the adapter names the kind `NullConstraintViolation` but
  * finds no column — it reads one only out of a `Key (…)` detail — so `constraint` is an own prop
  * holding `undefined` and no column reaches `meta`; the engine renders the missing constraint as
- * "(not available)".
+ * "(not available)". Maps to `NotNullViolation` with no column (decided 2026-12-15).
  */
 export const prisma7NotNull = (): Error =>
   new PrismaClientKnownRequestError(
@@ -685,7 +690,9 @@ export const prisma7RawUndefinedTable = (): Error =>
 
 /**
  * `U` (the captured P2010 pair above with 23502 in place of 57P01): a raw query's NOT NULL
- * violation. Prisma 6 keeps the SQLSTATE in `meta.code`.
+ * violation. Prisma 6 keeps the SQLSTATE in `meta.code`. Deliberately unmapped: raw queries'
+ * integrity violations stay defects (decided 2026-12-15,
+ * `docs/decisions/2026-12-15-db-prisma-not-null.md`).
  */
 export const prisma6RawNotNull = (): Error =>
   new PrismaClientKnownRequestError(
@@ -704,6 +711,8 @@ export const prisma6RawNotNull = (): Error =>
  * `U`: the same through Prisma 7. A raw query is wrapped as P2010 whatever the adapter mapped,
  * so the cause carries the kind `NullConstraintViolation` (`originalCode` 23502) rather than the
  * `kind: "postgres"` + `code` pair of an unrecognized SQLSTATE (the captured pair above).
+ * Deliberately unmapped, as on Prisma 6: raw queries' integrity violations stay defects
+ * (decided 2026-12-15).
  */
 export const prisma7RawNotNull = (): Error =>
   new PrismaClientKnownRequestError(

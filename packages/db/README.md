@@ -4,7 +4,7 @@ Maps PostgreSQL driver and ORM throws (pg, postgres-js, drizzle-orm, Prisma 6/7)
 errors by reading their error shapes structurally — so a duplicate key becomes `Err(Conflict)`
 and a dead database becomes `Err(DbUnavailable)`, without importing any vendor.
 
-<!-- llms - `@friday-friday/db` — DB error mappers: `mapPgError` (SQLSTATE 23505 -> Conflict, 23503 -> ForeignKeyViolation, 23502 -> NotNullViolation; class 08 except 08P01, 57P01-57P03, socket codes ECONNREFUSED/ECONNRESET/ENOTFOUND/ETIMEDOUT and postgres-js CONNECT_TIMEOUT/CONNECTION_CLOSED -> DbUnavailable; pg's codeless bare-`Error` messages are not read), `mapPrismaError` (P2002 -> Conflict, P2003 -> ForeignKeyViolation, P2025 -> NotFound, P1001/P1002/P1008/P1017 and P2010/P2039 wrapping a connection SQLSTATE -> DbUnavailable, read from `code` or `errorCode`; Prisma 6's codeless lazy-connect error is read by its "Can't reach database server" text on `PrismaClientInitializationError` only), `mapDbError` (Prisma then PG). `Conflict`, `NotFound`, `DbUnavailable` are core's factories (ADR-0005); db declares only `ForeignKeyViolation`/`NotNullViolation`. Structural reads up to 5 hops down `cause` (drizzle wrappers map), zero vendor imports; props carry schema names only, driver detail and hosts stay on server-only `cause` (`DbUnavailable` has no props; `/wire` sends it as tag + 503). -->
+<!-- llms - `@friday-friday/db` — DB error mappers: `mapPgError` (SQLSTATE 23505 -> Conflict, 23503 -> ForeignKeyViolation, 23502 -> NotNullViolation; class 08 except 08P01, 57P01-57P03, socket codes ECONNREFUSED/ECONNRESET/ENOTFOUND/ETIMEDOUT and postgres-js CONNECT_TIMEOUT/CONNECTION_CLOSED -> DbUnavailable; pg's codeless bare-`Error` messages are not read), `mapPrismaError` (P2002 -> Conflict, P2003 -> ForeignKeyViolation, P2011 (model query) -> NotNullViolation, P2025 -> NotFound, P1001/P1002/P1008/P1017 and P2010/P2039 wrapping a connection SQLSTATE -> DbUnavailable, read from `code` or `errorCode`; a raw query's integrity violation deliberately stays unmapped; Prisma 6's codeless lazy-connect error is read by its "Can't reach database server" text on `PrismaClientInitializationError` only), `mapDbError` (Prisma then PG). `Conflict`, `NotFound`, `DbUnavailable` are core's factories (ADR-0005); db declares only `ForeignKeyViolation`/`NotNullViolation`. Structural reads up to 5 hops down `cause` (drizzle wrappers map), zero vendor imports; props carry schema names only, driver detail and hosts stay on server-only `cause` (`DbUnavailable` has no props; `/wire` sends it as tag + 503). -->
 
 ## Try it
 
@@ -67,7 +67,7 @@ a red matrix, so re-verify before relying on a shape across a driver upgrade.
 | --------------------- | ------------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `Conflict`            | `field?`, `constraint?`  | 409                                                  | core (ADR-0005) — produced from unique violations (pg `23505`, Prisma `P2002`) |
 | `ForeignKeyViolation` | `constraint?`, `column?` | 500 `InternalDefect` unless your status map names it | `@friday-friday/db` (pg `23503`, Prisma `P2003`)                               |
-| `NotNullViolation`    | `column?`, `constraint?` | 500 `InternalDefect` unless your status map names it | `@friday-friday/db` (pg `23502`; Prisma's `P2011` is not mapped — see below)   |
+| `NotNullViolation`    | `column?`, `constraint?` | 500 `InternalDefect` unless your status map names it | `@friday-friday/db` (pg `23502`; Prisma `P2011`, model query)                  |
 | `NotFound`            | `resource?`, `id?`       | 404                                                  | core — produced from Prisma `P2025`                                            |
 | `DbUnavailable`       | none                     | 503 (tag + status only, ADR-0005/#87)                | core — produced from connection failures                                       |
 
@@ -94,20 +94,22 @@ them). Honesty about the shapes:
   `ECONNREFUSED` / `ECONNRESET` / `ENOTFOUND` / `ETIMEDOUT` (e.g. `EPIPE`); a Prisma 6
   `PrismaClientInitializationError` whose text is not "Can't reach database server" (e.g. bad
   credentials).
-- Not mapped, pending a decision — Prisma's not-null violation. A database NOT NULL violation on a
-  Prisma **model** query is `P2011` in both generations (read 2026-12-15 from the vendors' source
-  at Prisma 6.19.3 and 7.10.1, not provoked — `U`): Prisma 6's engine turns SQLSTATE `23502` into
-  `P2011` with the column PG names in `meta.constraint` (an array; an empty one when PG names none,
-  as when a domain's NOT NULL constraint is violated — read from PostgreSQL 16's source); Prisma 7's
-  `@prisma/adapter-pg`
-  names the kind `NullConstraintViolation` but lifts a column only out of a `Key (…)` detail line,
-  which a NOT NULL violation does not carry, so no column reaches `meta`. `mapPrismaError` returns
-  `null` for both today, as it does for a **raw** query's not-null violation (`P2010` wrapping
-  `23502`): the caller rethrows, as for any unrecognized error (pinned in `test/db.test.ts`).
-  A prototype that maps `P2011` → `NotNullViolation` measures 1017 B gzipped against this
-  package's 1 kB budget (995 B today; 1013 B if Prisma 6's column is not read), so it waits on
-  the maintainer: `docs/decisions/2026-12-15-db-prisma-not-null.md` (proposed) has the prior art
-  and every option priced.
+- Prisma's not-null violation — mapped since 2026-12-15
+  (`docs/decisions/2026-12-15-db-prisma-not-null.md`): a database NOT NULL violation on a Prisma
+  **model** query is `P2011` in both generations (read 2026-12-15 from the vendors' source at
+  Prisma 6.19.3 and 7.10.1, not provoked — `U`) and maps to `NotNullViolation`. Prisma 6's engine
+  turns SQLSTATE `23502` into `P2011` with the column PG names in `meta.constraint` (an array; an
+  empty one when PG names none, as when a domain's NOT NULL constraint is violated — read from
+  PostgreSQL 16's source), so the column comes along; Prisma 7's `@prisma/adapter-pg` names the
+  kind `NullConstraintViolation` but lifts a column only out of a `Key (…)` detail line, which a
+  NOT NULL violation does not carry, so no column reaches `meta` and the tag carries none.
+  Deliberately not mapped: a **raw** query's integrity violations (`P2010` wrapping
+  `23502`/`23503`/`23505`) stay `null` — the caller's defect lane (pinned in `test/db.test.ts`);
+  so does such a SQLSTATE under `P2039`, a pair no source read produced.
+  A raw query is where the app has stepped outside Prisma's types on purpose, the shapes are read
+  from source and not provoked, and a default status map answers 500 for these tags anyway
+  (RFC-0001 §6). With this mapping and the Neon `sourceError` walk in, the package measures
+  1027 B min+gz of its 1.1 kB gate.
 
 ## API
 
@@ -115,9 +117,10 @@ them). Honesty about the shapes:
   reads the SQLSTATE on `code` (pg and postgres-js shapes, Node socket codes, postgres-js
   connection codes), on the error or up to 5 hops down `cause` (drizzle wrappers map; Neon's
   fetch-failure `sourceError` too).
-- `mapPrismaError(e: unknown): Conflict | ForeignKeyViolation | NotFound | DbUnavailable | null` —
-  reads the P-code on `code` or `errorCode`; `P2010`/`P2039` map only when the wrapped SQLSTATE
-  is a connection failure; `P2011` (not null) is not mapped; the one message read is Prisma 6's
+- `mapPrismaError(e: unknown): Conflict | ForeignKeyViolation | NotNullViolation | NotFound | DbUnavailable | null` —
+  reads the P-code on `code` or `errorCode`; `P2011` (not null, model query) → `NotNullViolation`;
+  `P2010`/`P2039` map only when the wrapped SQLSTATE is a connection failure — a raw query's
+  integrity violation deliberately stays unmapped; the one message read is Prisma 6's
   codeless lazy-connect text, and only on `PrismaClientInitializationError`.
 - `mapDbError(e: unknown): MappedDbError | null` — Prisma first, then PG (one codebase can carry
   both vocabularies). Every mapper returns `null` for anything it does not recognize, and the original

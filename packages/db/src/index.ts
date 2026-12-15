@@ -52,9 +52,9 @@ export const ForeignKeyViolation: ErrorFactory<"ForeignKeyViolation", Constraint
 export type ForeignKeyViolation = ReturnType<typeof ForeignKeyViolation>
 
 /**
- * Adapter tag for a NOT NULL violation: `{ _tag, constraint?, column? }`. Produced only by
- * `mapPgError` (SQLSTATE `23502`): Prisma's own code for it, `P2011` (`U`: read from source,
- * not provoked), is not mapped (see {@link mapPrismaError}); check with `NotNullViolation.is`
+ * Adapter tag for a NOT NULL violation: `{ _tag, constraint?, column? }`. Produced by
+ * `mapPgError` (SQLSTATE `23502`) and `mapPrismaError` (`P2011`: the column under Prisma 6,
+ * none under Prisma 7 — see {@link mapPrismaError}); check with `NotNullViolation.is`
  * (Design Report §5.9).
  */
 export const NotNullViolation: ErrorFactory<"NotNullViolation", ConstraintLocation> = taggedError(
@@ -177,12 +177,13 @@ const firstOf = (u: unknown): string | undefined => firstString([Array.isArray(u
 
 /**
  * Where Prisma says a constraint failed. Two generations of shape (see test/_fixtures.ts):
- * - Rust engine (Prisma <= 6): `meta.target` = field names (P2002), `meta.constraint` (P2003).
- *   Read 2026-12-14 from the query engine's source at Prisma 6.19.3's commit, not provoked: on
- *   PostgreSQL `target` is the field names parsed from the error's detail text, or — when the
- *   text does not parse — `null` (`CannotParse`, via serde's untagged serialization; the `null`
- *   itself is not provoked). The plain index-name string is MySQL's shape. All three are read
- *   structurally: the array gives `field`, the string `constraint`, `null` neither.
+ * - Rust engine (Prisma <= 6): `meta.target` = field names (P2002), `meta.constraint` (P2003,
+ *   and for `P2011` the column names, as an array). Read 2026-12-14 from the query engine's
+ *   source at Prisma 6.19.3's commit, not provoked: on PostgreSQL `target` is the field names
+ *   parsed from the error's detail text, or — when the text does not parse — `null`
+ *   (`CannotParse`, via serde's untagged serialization; the `null` itself is not provoked). The
+ *   plain index-name string is MySQL's shape. All three are read structurally: the array gives
+ *   `field`, the string `constraint`, `null` neither.
  * - Driver adapters (Prisma 7): `meta.driverAdapterError.cause.constraint` is `{ index }`
  *   or `{ fields }`.
  */
@@ -192,12 +193,12 @@ const prismaLocationOf = (node: Probe): { readonly constraint?: string; readonly
   const adapter = asProbe(asProbe(asProbe(meta?.["driverAdapterError"])?.["cause"])?.["constraint"])
   return defined({
     constraint: firstString([target, meta?.["constraint"], adapter?.["index"]]),
-    field: firstOf(target) ?? firstOf(adapter?.["fields"])
+    field: firstOf(target) ?? firstOf(adapter?.["fields"]) ?? firstOf(meta?.["constraint"])
   })
 }
 
 /** The P-codes `mapPrismaError` reads; every `P1xxx` here is a connection failure. */
-const PRISMA_CODE = /^P(10(0[128]|17)|20(0[23]|10|25|39))$/
+const PRISMA_CODE = /^P(10(0[128]|17)|20(0[23]|1[01]|25|39))$/
 
 /**
  * The P-code on a Prisma error node: `code` (`PrismaClientKnownRequestError`) or `errorCode`
@@ -215,20 +216,29 @@ const prismaCode = (node: Probe): string | undefined =>
 
 /**
  * Map a Prisma error by P-code: `P2002` (unique) → `Conflict` (field and/or constraint),
- * `P2003` (foreign key) → `ForeignKeyViolation`, `P2025` (record not found) → `NotFound`, and
- * connection failures → `DbUnavailable`: `P1001` (can't reach server, including Prisma 6's lazy
- * connect, see `prismaCode`), `P1002` (reached, timed out), `P1008` (operation timed out),
- * `P1017` (server closed the connection), and `P2010` (raw query) / `P2039` (Prisma 7 model query)
- * when the SQLSTATE they wrap is one `mapPgError` reads as a connection failure (`meta.code` on
- * Prisma 6, `meta.driverAdapterError.cause.code` on Prisma 7). Verified against Prisma 6.19 (Rust
- * engine) and 7.10 (`@prisma/adapter-pg`) on PostgreSQL 16, except P1002 (`U`, not provoked).
- * Deliberately not read (#99): a Prisma 6 model query cut off by 57P01 throws
- * `PrismaClientUnknownRequestError` with no code, the SQLSTATE only inside Rust debug text.
- * Also not mapped: `P2011`, a database NOT NULL violation on a model query (`U`: read
- * 2026-12-15 from the vendors' source at 6.19.3 and 7.10.1, not provoked; README).
- * Returns `null` otherwise.
+ * `P2003` (foreign key) → `ForeignKeyViolation`, `P2011` (a database NOT NULL violation on a
+ * model query) → `NotNullViolation` (the column on Prisma 6, whose engine puts what PG named in
+ * `meta.constraint`; Prisma 7's adapter names no column for it, so the tag carries none),
+ * `P2025` (record not found) → `NotFound`, and connection failures → `DbUnavailable`: `P1001`
+ * (can't reach server, including Prisma 6's lazy connect, see `prismaCode`), `P1002` (reached,
+ * timed out), `P1008` (operation timed out), `P1017` (server closed the connection), and
+ * `P2010` (raw query) / `P2039` (Prisma 7 model query) when the SQLSTATE they wrap is one
+ * `mapPgError` reads as a connection failure (`meta.code` on Prisma 6,
+ * `meta.driverAdapterError.cause.code` on Prisma 7). Verified against Prisma 6.19 (Rust engine)
+ * and 7.10 (`@prisma/adapter-pg`) on PostgreSQL 16, except P1002 and the `P2011` shapes (`U`,
+ * read from the vendors' source at 6.19.3 and 7.10.1, not provoked). Deliberately not read
+ * (#99): a Prisma 6 model query cut off by 57P01 throws `PrismaClientUnknownRequestError` with
+ * no code, the SQLSTATE only inside Rust debug text. Deliberately not mapped (decided
+ * 2026-12-15, `docs/decisions/2026-12-15-db-prisma-not-null.md`): a RAW query's integrity
+ * violations — `P2010` wrapping `23502`, `23503` or `23505` — stay `null` (the caller's defect
+ * lane), and so does such a SQLSTATE under `P2039`, a pair no source read produced. A raw query
+ * is where the app has stepped outside Prisma's types on purpose, the shapes are read from
+ * source and not provoked, and a default status map answers 500 for these tags anyway
+ * (RFC-0001 §6). Returns `null` otherwise.
  */
-export function mapPrismaError(e: unknown): Conflict | ForeignKeyViolation | NotFound | DbUnavailable | null {
+export function mapPrismaError(
+  e: unknown
+): Conflict | ForeignKeyViolation | NotNullViolation | NotFound | DbUnavailable | null {
   const found = findCoded(e, prismaCode)
   if (found === null) return null
   const [node, code] = found
@@ -238,8 +248,10 @@ export function mapPrismaError(e: unknown): Conflict | ForeignKeyViolation | Not
     const { constraint, field } = prismaLocationOf(node)
     return ForeignKeyViolation({ ...defined({ constraint, column: field }), cause: e })
   }
+  if (code === "P2011") return NotNullViolation({ ...defined({ column: prismaLocationOf(node).field }), cause: e })
   if (code === "P2025") return NotFound({ cause: e })
-  // P2010 / P2039: a 503 only when the wrapped SQLSTATE is a connection failure (#99).
+  // P2010 / P2039: a 503 only when the wrapped SQLSTATE is a connection failure (#99); a wrapped
+  // integrity SQLSTATE deliberately stays null (see above).
   const meta = asProbe(node["meta"])
   return DbUnavailable.is(mapPgError(meta?.["driverAdapterError"] ?? meta)) ? DbUnavailable({ cause: e }) : null
 }

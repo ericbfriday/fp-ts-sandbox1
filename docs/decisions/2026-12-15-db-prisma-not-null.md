@@ -1,10 +1,19 @@
 # 2026-12-15 — Prisma's not-null violation (`P2011`) is not mapped; the same event under pg is `Err(NotNullViolation)`
 
-**Status: proposed (awaiting Eric).** Nothing in the tree changes: the facts below are read from the
-vendors' source and pinned by `U` fixtures (`packages/db/test/_fixtures.ts`, `db.test.ts`), and every
-fix is a prototype a script applied, measured and reverted. This note gathers what the db README's
-"Errors" bullet and the plan's register row say, adds the prior art, and prices every option —
-including the raw-query question the row left unpriced.
+**Status: proposed (awaiting Eric) at the time; decided 2026-12-15 — see below.** Nothing in the
+tree changed when this was written: the facts below are read from the vendors' source and pinned
+by `U` fixtures (`packages/db/test/_fixtures.ts`, `db.test.ts`), and every fix was a prototype a
+script applied, measured and reverted. This note gathers what the db README's "Errors" bullet and
+the plan's register row said, adds the prior art, and prices every option — including the
+raw-query question the row left unpriced.
+
+**Decision (2026-12-15).** Eric decided to map `P2011` and delegated two judgment calls — the
+gate and raw queries. The agent's judgment: prototype A (with Prisma 6's column read) plus the
+Neon `sourceError` walk (N, option 1 of `2026-12-14-db-neon-sourceerror.md`), with db's gate in
+`.size-limit.json` at 1.1 kB (from 1 kB; the two fixes measure 1027 B min+gz together at the
+landed tip), and raw queries' integrity violations stay defects — option 3 declined: a raw query
+is where the app has stepped outside Prisma's types on purpose, the shapes are read from source
+and not provoked, and a default status map answers 500 for these tags anyway (RFC-0001 §6).
 
 ## What was found (2026-12-15)
 

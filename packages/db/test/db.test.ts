@@ -250,18 +250,23 @@ describe("mapPrismaError (P-codes)", () => {
     expect(mapPrismaError(pgUnique())).toBe(null)
   })
 
-  // The two tests below pin a documented gap (README, "Errors"): Prisma's not-null code is known
-  // and not mapped. Each asserts the fixture's code first, so a pin of `null` cannot pass on a
-  // mistyped fixture. The first flips the day a `P2011` mapping lands.
-  it("P2011, a database NOT NULL violation on a model query (U, read from source) -> null: pins the gap", () => {
-    for (const e of [prisma6NotNull(), prisma6NotNullNoColumn(), prisma7NotNull()]) {
+  // Each test below asserts the fixture's code first, so a flipped expectation cannot pass on a
+  // mistyped fixture. P2011 maps since 2026-12-15
+  // (docs/decisions/2026-12-15-db-prisma-not-null.md); a raw query's integrity violation
+  // deliberately does not (that note's decision).
+  it("P2011, a database NOT NULL violation on a model query (U, read from source) -> NotNullViolation, through both mappers", () => {
+    const withColumn = prisma6NotNull() // Prisma 6 carries the column in meta.constraint
+    expect(withColumn).toHaveProperty("code", "P2011")
+    expect(mapPrismaError(withColumn)).toEqual(NotNullViolation({ column: "title", cause: withColumn }))
+    expect(mapDbError(withColumn)).toEqual(NotNullViolation({ column: "title", cause: withColumn }))
+    for (const e of [prisma6NotNullNoColumn(), prisma7NotNull()]) {
       expect(e).toHaveProperty("code", "P2011")
-      expect(mapPrismaError(e)).toBe(null)
-      expect(mapDbError(e)).toBe(null)
+      expect(mapPrismaError(e)).toEqual(NotNullViolation({ cause: e }))
+      expect(mapDbError(e)).toEqual(NotNullViolation({ cause: e }))
     }
   })
 
-  it("P2010 wrapping 23502, a raw query's NOT NULL violation (U) -> null: not a connection failure", () => {
+  it("P2010 wrapping 23502, a raw query's NOT NULL violation (U) -> null: raw queries' integrity violations stay defects (decided 2026-12-15)", () => {
     for (const e of [prisma6RawNotNull(), prisma7RawNotNull()]) {
       expect(e).toHaveProperty("code", "P2010")
       expect(mapPrismaError(e)).toBe(null)
