@@ -200,8 +200,8 @@ importers:
         specifier: ^4.10.2
         version: 4.10.2
       hono:
-        specifier: 4.13.24
-        version: 4.13.24
+        specifier: 4.13.27
+        version: 4.13.27
       oxlint:
         specifier: ^1.93.0
         version: 1.93.0(oxlint-tsgolint@7.0.2007)
@@ -314,8 +314,8 @@ importers:
         specifier: workspace:*
         version: link:../schema
       hono:
-        specifier: 4.13.24
-        version: 4.13.24
+        specifier: 4.13.27
+        version: 4.13.27
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -2065,8 +2065,8 @@ packages:
   highlight.js@10.7.3:
     resolution: {integrity: sha512-tzcUFauisWKNHaRkN4Wjl/ZA07gENAjFl3J/c480dprkGTg5EQstgaNFqBfUqCq54kZRIEcreTsAgF/m2quD7A==}
 
-  hono@4.13.24:
-    resolution: {integrity: sha512-p981GJXImXdtToFBi2P9SiopUeDDqGiFYj/J29F0bNw9QiiTS/pyU5MwA2VhJCOdg0BD9rCamVrxVSv23PxPeg==}
+  hono@4.13.27:
+    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.1.2:
@@ -3965,7 +3965,7 @@ snapshots:
 
   highlight.js@10.7.3: {}
 
-  hono@4.13.24: {}
+  hono@4.13.27: {}
 
   hookable@6.1.2: {}
 

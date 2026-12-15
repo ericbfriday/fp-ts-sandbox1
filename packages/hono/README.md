@@ -44,11 +44,11 @@ Core is a peer of every adapter, and schema is a peer of this one (ADR-0006), so
 
 | peer                                            | range         | floor tested by CI                             |
 | ----------------------------------------------- | ------------- | ---------------------------------------------- |
-| `hono`                                          | `^4.10`       | 4.10.0 (peer-floor matrix; devDep pin 4.13.24) |
+| `hono`                                          | `^4.10`       | 4.10.0 (peer-floor matrix; devDep pin 4.13.27) |
 | `@friday-friday/core` / `@friday-friday/schema` | `workspace:^` | workspace                                      |
 
 hono 5 (stable since 2026-12-08) sits outside the peer range for now. The suite was run against
-5.0.1 on 2026-12-12: everything passes, with one absorbed trap — `respond` keeps `Ok(undefined)` a
+5.0.1 on 2026-12-12 and 5.0.3 on 2026-12-15: everything passes, with one absorbed trap — `respond` keeps `Ok(undefined)` a
 200 where hono 5's `c.json(undefined)` throws — and one documented difference: for a non-`Error`
 throw, `onErrorHandler`'s `report` receives hono 5's wrapper `Error`, not the raw value. A
 non-blocking CI job keeps that evidence current. `hc` has also been driven against a real hono 5

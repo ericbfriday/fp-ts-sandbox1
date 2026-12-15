@@ -209,7 +209,7 @@ pnpm add @friday-friday/hono hono @friday-friday/core @friday-friday/schema
 
 | peer | range | floor tested by CI |
 |---|---|---|
-| hono | `^4.10` | 4.10.0 (peer-floor matrix; devDep pin 4.13.24) |
+| hono | `^4.10` | 4.10.0 (peer-floor matrix; devDep pin 4.13.27) |
 | `@friday-friday/core` / `@friday-friday/schema` | `workspace:^` | workspace |
 
 ## Errors

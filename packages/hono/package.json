@@ -42,7 +42,7 @@
   "devDependencies": {
     "@friday-friday/core": "workspace:*",
     "@friday-friday/schema": "workspace:*",
-    "hono": "4.13.24",
+    "hono": "4.13.27",
     "zod": "^4.6.7"
   },
   "scripts": {

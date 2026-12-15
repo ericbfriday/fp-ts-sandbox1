@@ -37,7 +37,7 @@ the root `typescript` devDependency for an npm alias (`if: matrix.ts.spec != ''`
 committed; specs `~6.0.3`, empty = lockfile version, `7.1.0-beta`), then runs `pnpm run check`.
 `pnpm run check` also runs in the `peer-floor` job (after swapping each row's `root_floor` —
 hono@4.10.0, @trpc/server@11.0.0 — into the root pins) and in the non-blocking `hono-5` job,
-which moves the root `hono` pin to 5.0.1 together with the package's.
+which moves the root `hono` pin to 5.0.3 together with the package's.
 
 ## The fixtures
 
@@ -163,9 +163,9 @@ rule lives once in `../../CONTRIBUTING.md` ("type-instantiation budget" bullet);
 rows' `root_floor` (gate test "%s floor row swaps the root pin too") keep it true at the floors,
 and the `hono-5` job moves the root `hono` pin with the package's (gate test "the hono-5 job
 swaps the root hono pin with the package's, to the same version"). Without that step the
-fixture program mixes two hono versions and `check` fails. Measured once under hono 5.0.1
-(2026-12-12, TypeScript 7.0.2): the `hono` fixture cost 165147 instantiations, −0.1% against
-its recorded 165246.
+fixture program mixes two hono versions and `check` fails. Measured under hono 5.0.1
+(2026-12-12) and 5.0.3 (2026-12-15), TypeScript 7.0.2: the `hono` fixture cost 165147 instantiations
+both times, −0.1% against its recorded 165246.
 
 ## Known behavior
 

@@ -29,7 +29,7 @@
  *
  * Peer range: `^4.10` — floor 4.10.0, the version CI's peer-floor matrix tests
  * (docs/decisions/2026-11-19-peer-floors.md; the `^5.0.0-0` arm was dropped there as untested).
- * The devDependency pin is hono 4.13.24 (newest 4.13.x, verified 2026-12-12; the old
+ * The devDependency pin is hono 4.13.27 (newest 4.13.x, verified 2026-12-15; the old
  * "4.13.19 violates minimumReleaseAge" claim is obsolete — this repo sets no
  * `minimumReleaseAge`, and pnpm's built-in 24 h window is non-strict: it fails no install
  * (DEVELOPER.md "Supply-chain policy", measured 2026-12-15). The pin is simply older than a
