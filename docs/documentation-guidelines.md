@@ -98,10 +98,10 @@ reference).
 The README is a business card plus one tutorial — zod (~200 lines), Remeda (83) and valibot
 (94) all hold that line; zod v3's mega-README was the failure they reacted against. Budget:
 **≤ ~150 lines** per package. A README that needs more says why here. The list so far:
-`packages/core/README.md` (436 lines — core carries the whole suite's vocabulary and keeps
-every template section), `packages/trpc/README.md` (195 lines — two channels, a tag table
-and an outcome table) and `tooling/eslint-plugin/README.md` (292 lines — one section per
-rule, each with its flagged and clean pairs). The eleven other package READMEs run 82–158
+`packages/core/README.md` (438 lines — core carries the whole suite's vocabulary and keeps
+every template section), `packages/trpc/README.md` (197 lines — two channels, a tag table
+and an outcome table) and `tooling/eslint-plugin/README.md` (294 lines — one section per
+rule, each with its flagged and clean pairs). The eleven other package READMEs run 84–160
 lines. `tooling/gates`, `tooling/codemods` and `tooling/type-budget` are contributor manuals,
 not held to it.
 
@@ -111,8 +111,9 @@ not held to it.
 # @friday-friday/<name>
 
 <One sentence naming the framework boundary this package guards — the job, not the
-category. Anti-pattern: "a library for functional programming." Must agree with the
-package's line in llms.txt (§10).>
+category. Anti-pattern: "a library for functional programming.">
+
+<!-- llms - `@friday-friday/<name>` — <the package's llms.txt entry, verbatim, on this one physical line (§10)> -->
 
 ## Try it
 
@@ -158,6 +159,13 @@ tRPC adapter's data channel, not this package.>
 <Links: GLOSSARY.md, the module's RFC/ADR/decision notes, docs/recipes/ entries,
 examples/next-app when relevant. Everything the reader needs is one hop from here.>
 ```
+
+The `<!-- llms … -->` line under the pitch is the package's llms.txt entry itself (§10): one
+physical line, the entry text verbatim between `<!-- llms ` and ` -->`, blank line above and
+below. The comment is invisible when the README renders, so the pitch and the entry are edited
+in one place and `pnpm run docs:llms` generates the `## Packages` list of `llms.txt` from them;
+`test/llms.test.ts` fails when the committed file is not what the READMEs generate. Examples
+carry the line under their directory instead of a package name (`examples/next-app`).
 
 ### Worked example: `packages/hono/README.md`
 
@@ -348,16 +356,15 @@ Plus:
 
 ## 10. Keeping docs honest
 
-Status of 2026-12-12: two of the three target gates below are built; the third is still a
-rule kept by hand.
+Status of 2026-12-14: the three target gates below are built.
 
 Now (PR checklist, mirrors CONTRIBUTING's review axes):
 
 - New export → doc comment (§5). New tag → a row in every table that union appears in (§8).
 - Peer range change → README compatibility table mirrors `package.json` and the CI
   peer-floor row, or the PR doesn't merge.
-- The package README exists, its hero shows an Err, and its pitch matches the package's
-  llms.txt line.
+- The package README exists, its hero shows an Err, and its `<!-- llms … -->` line under the
+  pitch is the package's llms.txt entry (`pnpm run docs:llms` regenerates the list from it).
 
 Single-sourcing rules exist because drift was already in the tree when this guidance was
 written. Both cases are fixed and kept as the examples that motivated the rule:
@@ -381,22 +388,26 @@ budgets and smokes):
   real tree in `pnpm test`. It compiles code, not the comments around it — a false
   `// r: Result<…>` comment still passes — so expected outputs are run against the real code
   when they are written.
-- **llms.txt derived, not hand-maintained** — generated from package READMEs (pitch lines)
-  and the package map, so it cannot lag again. Still open (P2). Since 2026-12-12 a gate test
-  requires an entry for every workspace (`tooling/gates/test/gates.test.ts`); the content of the
-  entries is still hand-kept.
+- ~~**llms.txt derived, not hand-maintained**~~ **Built 2026-12-14.** `tooling/gates/src/llms.ts`
+  (`pnpm run docs:llms`; `--check` verifies without writing) generates llms.txt's `## Packages`
+  list — its membership, its order, and its entries' text — from what it reads: the AGENTS.md
+  package map gives the membership and the order, and each workspace's README gives its entry's
+  text, the `<!-- llms … -->` line under its pitch (§4). `test/llms.test.ts` fails `pnpm test`
+  when the committed file is not exactly what the READMEs generate. Still hand-written: every
+  entry's text itself (it lives in its README, next to the pitch it summarizes) and every other
+  section of `llms.txt`.
 
 ## 11. Rollout order
 
-Status of 2026-12-12 in bold at the end of each tier.
+Status of 2026-12-12, P2's line updated on 2026-12-14, in bold at the end of each tier.
 
 - **P0 — READMEs** (the gap everything else hangs on), in dependency order: `core` →
   `schema` → `next` → the ten adapters → `tooling/eslint-plugin` → a short
   `examples/next-app` README pointing at the future onboarding arc. **Done.**
 - **P1 — core TSDoc**: the §5 gap list, then `@example` on flagship exports. **Done**, and
   extended to every adapter and the plugin; the doc-coverage gate (§10) holds the line.
-- **P2 — agent surface**: per-package AGENTS notes (the plan's open polish item), llms.txt
-  regeneration (§10). **Open.**
+- **P2 — agent surface**: per-package AGENTS notes (the plan's open polish item). llms.txt
+  regeneration is done (§10, 2026-12-14). **Open** for the per-package notes.
 - **P3 — publish-time** (behind Eric's go-ahead): generated reference, site + `.md` twins +
   `llms-full.txt`, changesets-style release notes, the migration landing page for the
   codemod. **Open.**

@@ -3,6 +3,8 @@
 The live proof of issue #9: one feature — a profile update form — end-to-end on Result in a real
 Next.js 16 app, where the failure path is data all the way from the browser to the store and back.
 
+<!-- llms - `examples/next-app` — profile update form end-to-end on Result (issue #9). Uses core's `NotFound`/`Conflict`; its `Forbidden{action?}` and `Unauthenticated{where?}` are optional-only extensions (ADR-0005, #91). -->
+
 ## What it proves
 
 Look for these four behaviors, each visible in a file you can read in one sitting:

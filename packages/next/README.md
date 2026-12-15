@@ -4,6 +4,8 @@ Next.js adapter: sentinel-safe triage (`unstable_rethrow` first), `useActionStat
 return errors as data, loaders that raise `notFound()`/`forbidden()`/`redirect()` from tags, and
 RFC 9457 route-handler responses. Client-thrown errors live at `@friday-friday/next/client`.
 
+<!-- llms - `@friday-friday/next` — Next.js adapter: sentinel-safe triage (`unstable_rethrow` first), `orNotFound`/`orRedirect`/`orForbidden` loaders (tags read from core's `NotFound`/`Unauthenticated`/`Forbidden` factories, ADR-0005), `toResponse(r, statuses?, { onDefect, safeProps }?)` (problem+json built by core `/wire` `toProblem`; an unmapped tag is a 500 `InternalDefect`), `action()` (useActionState; validates with `parseAsync` inside the triage, so async schemas return `Err(ValidationFailure)`; repeated FormData keys become arrays, single keys stay scalars; defects return core `/wire`'s fixed-text `InternalDefect`, the original only to `onDefect`; redirect/`notFound` sentinels survive the triage, also through `mapAsync`). `/client` (imports `client-only`, so it throws under `react-server`): `orThrow(r)` + `resultBoundary(Fallback)` for errors a CLIENT component throws; a server-thrown error reaches the browser as `{ digest }` only (dev: digest, name, message, stack, env and owner), never its tagged data, so server domain errors cross as returned Results. Core `toThrowable` puts no `cause` on the Error (React dev would serialize it). -->
+
 ## Try it
 
 ```ts

@@ -8,6 +8,8 @@ this plugin flags all four (`must-use-result`, `no-try-around-redirect`,
 `no-instanceof-tagged-error`, `no-inferred-required-error-props`, ADR-0003). Enforced repo-wide by `pnpm run lint`;
 publish-ready, not on npm.
 
+<!-- llms - `@friday-friday/eslint-plugin` — `must-use-result`, `no-try-around-redirect`, `no-instanceof-tagged-error`, `no-inferred-required-error-props` (enforced repo-wide; publish-ready, not yet published: peers `eslint ^10.15.0`, `typescript-eslint ^8.72.2`; three rules are type-aware, `no-try-around-redirect` reads imports and scope only). -->
+
 ## Try it
 
 ```ts

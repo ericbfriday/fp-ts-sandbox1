@@ -7,6 +7,8 @@ rebuilds it on the client — so retry, `throwOnError` and Error Boundaries keep
 procedure without the middleware is the data channel: the Result itself is its output;
 `resultResolver` serves `.output()` procedures the same error channel.
 
+<!-- llms - `@friday-friday/trpc` — tRPC v11 dual channel: `resultMiddleware` (Err -> TRPCError with mapped code, cause preserved), `resultResolver(map, handler)` (same mapping inside the resolver, for procedures with `.output(schema)`: the schema validates the Ok value and the client infers T; `.use(resultMiddleware).output()` fails every call as InternalDefect), `errorFormatter({ report, safeProps }?)` (`data.friday_friday` = core `/wire` sanitized tagged error; `ValidationFailure` issues projected to `{ message, path }`, defects masked as the fixed-text `InternalDefect` on `data.friday_friday` — outside dev, in tRPC's own `error.message` too; for an infrastructure tag — `NetworkError`, `DbUnavailable`, `Timeout` — `error.message` is core `toProblem`'s stand-in unless `safeProps` names `message`, so pair it with `resultMiddleware`: tRPC's default shape forwards the raw message), data channel = a plain procedure without `resultMiddleware`, `fromTRPC<T, E>` client reconstruction. -->
+
 ## Try it
 
 ```ts

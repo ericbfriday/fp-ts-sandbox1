@@ -11,7 +11,7 @@ Two halves:
 - `test/*.test.ts` — the gate-coverage tests (#43). They read the workspace manifests, the root
   `package.json` scripts and `.github/workflows/ci.yml`, and fail when a package, subpath or script
   is added without the wiring the docs claim covers it.
-- `src/*.ts` — five gate CLIs, each wired to a root `pnpm run` script.
+- `src/*.ts` — six gate CLIs, each wired to a root `pnpm run` script.
 
 ## At a glance
 
@@ -24,6 +24,7 @@ Two halves:
 | runtime matrix (Bun, Deno) | `pnpm run smoke:bun`, `pnpm run smoke:deno`        | CI `runtime-matrix` job only — non-blocking (`continue-on-error: true`) and not in `pnpm run ci`                  |
 | doc snippets               | `pnpm run docs:check [<file>…]`                    | the CLI is for authoring; the same check over the real tree runs inside `pnpm test` (`test/doc-snippets.test.ts`) |
 | doc coverage               | `pnpm run docs:coverage [<file>…]`                 | the same check over the real tree runs inside `pnpm test` (`test/doc-coverage.test.ts`)                           |
+| llms.txt package list      | `pnpm run docs:llms [--check]`                     | the same check over the real tree runs inside `pnpm test` (`test/llms.test.ts`)                                   |
 
 The "blocks where" column is read from `package.json#scripts` and `.github/workflows/ci.yml` — and
 the gate-coverage tests hold both files to it, so renaming a script or dropping a workflow step fails
@@ -40,7 +41,8 @@ has a `test/smoke.mjs` that imports every dist export entry; every built export 
 peer ranges have no `||` and a CI `peer-floor` row at their lower bound; the root scripts and the CI
 workflow run each gate in the documented order; every tooling directory is either shipped
 (`shippedTooling`) or listed in `notShipped` with a reason; the AGENTS.md package map names every
-package and public subpath; `llms.txt` lists every workspace; and every pure annotation
+package and public subpath; llms.txt's `## Packages` list is exactly what the workspaces' READMEs
+generate (`test/llms.test.ts`); and every pure annotation
 (`/*#__PURE__*/`) under `packages/*/src` sits directly before a call or a `new` expression, where a
 bundler can use it — anywhere else it marks nothing. The build itself refuses one: every
 `tsdown.config.ts` lists `src/strict-annotations.ts`, which turns Rolldown's `INVALID_ANNOTATION`
@@ -166,6 +168,44 @@ doc-coverage: FAIL — 1 of <total> exports have no doc comment
 Fix per line: add a doc comment with at least one line of prose above the named export
 (`pnpm run docs:coverage packages/core/src/index.ts` checks one file).
 
+## `pnpm run docs:llms` — llms.txt's package list is generated
+
+The `## Packages` section of `llms.txt` is generated, not hand-maintained
+(docs/documentation-guidelines.md §10): one entry per workspace, in the AGENTS.md package map's
+order, each entry's text read verbatim out of the `<!-- llms … -->` comment line under the
+workspace README's pitch paragraph (§4 of the guidelines) — invisible when the README renders, so
+pitch and entry are edited in one place and cannot lag apart. Every other section of `llms.txt`
+stays hand-written, and so does every entry's text itself: it lives in its README.
+
+With no arguments the script rewrites `llms.txt` only when it would change (`llms.txt: updated` /
+`llms.txt: unchanged`). `--check` never writes: it exits 0 in sync, and exits 1 naming the first
+differing line when the committed file is not what the READMEs generate:
+
+```text
+llms.txt:10 expected: - `@friday-friday/hono` — Hono server adapter: …
+llms.txt:10 found:    - `@friday-friday/query` — TanStack Query: …
+run: pnpm run docs:llms
+```
+
+`--check` is the only argument the script takes: any other exits 2, so a mistyped flag cannot
+write.
+
+A problem — a workspace without a README, without exactly one well-formed entry line (one physical
+`<!-- llms … -->` line outside any fenced code block, starting ``- `<name>` —`` or ``- `<dir>` —``),
+missing from the AGENTS.md package map or listed in it twice, a second `## Packages` heading, or a
+line inside that section that is not an entry — is reported with its file, and the run exits 1
+without writing:
+
+```text
+packages/<pkg>/README.md: no `<!-- llms … -->` entry line under the pitch paragraph (docs/documentation-guidelines.md §4)
+
+llms: FAIL — 1 problem(s)
+```
+
+Fix: add or mend that README's comment line (§4's template), or move a line out of the generated
+section, then run `pnpm run docs:llms`. The
+same check over the real tree runs inside `pnpm test` (`test/llms.test.ts`).
+
 ## `pnpm run smoke:bun` / `pnpm run smoke:deno` — the runtime matrix (#119)
 
 Needs `pnpm run build` first. Runs the same `test/smoke.mjs` that `pnpm run smoke` runs under Node,
@@ -202,8 +242,9 @@ the dist output behaves differently there.
    (dist-smoke gate tests; also what the runtime matrix runs).
 3. A `.size-limit.json` entry per built export target, ignoring the package's peers (gate test).
 4. A line in the AGENTS.md package map naming the package and each public subpath (gate test), a
-   ``- `<name>` —`` line in `llms.txt` (the package name or the directory; gate test), and a row
-   in the root README table (house rule, not gate-enforced).
+   `<!-- llms … -->` line under the README's pitch carrying the package's llms.txt entry (the
+   package name or the directory; `pnpm run docs:llms` generates the list from it,
+   `test/llms.test.ts`), and a row in the root README table (house rule, not gate-enforced).
 5. A doc comment on every export, and working `` ```ts `` examples (both gates run inside
    `pnpm test`).
 6. New `tooling/` directory? It must join `shippedTooling` or `notShipped` with a reason

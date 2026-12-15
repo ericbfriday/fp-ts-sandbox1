@@ -5,6 +5,8 @@ tuples on the client; this adapter triages both lanes into one `AuthError` union
 tagged errors, so core's fixed-vocabulary guards (`Unauthenticated.is`, `Forbidden.is`)
 recognize every auth failure your handler or hook receives (ADR-0005).
 
+<!-- llms - `@friday-friday/better-auth` — Better Auth: `authCall` (server lane, structural `isAPIError`), `fromAuthTuple` (client lane), `requireSession`/`requireRole`, `beforeDbHook`. One `AuthError` vocabulary: `Unauthenticated{code?} | Forbidden{required?, code?} | AuthApiError{status, code?}`; `Unauthenticated`/`Forbidden` extend core's fixed tags with an optional `code`, so core's `is()` guards recognise them (ADR-0005). -->
+
 ## Try it
 
 ```ts

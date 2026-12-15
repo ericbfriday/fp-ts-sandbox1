@@ -13,6 +13,7 @@ Project brief: see **`IDEA.md`** (read it first). The authoritative design sourc
 - `pnpm run pack:check` — publish gate (#65): `pnpm pack` every `packages/*` package, then publint `--strict` + attw `--profile esm-only` on the tarball; the packed manifest must have no `@friday-friday/source` condition (each package's `publishConfig.exports` drops it) and a `repository.directory` (needs `pnpm run build`; never publishes)
 - `pnpm run docs:check` — typecheck every README ```ts block and TSDoc `@example` (`tooling/gates/src/doc-snippets.ts`); also runs inside `pnpm test`
 - `pnpm run docs:coverage` — every export has a doc comment (`tooling/gates/src/doc-coverage.ts`); also runs inside `pnpm test`
+- `pnpm run docs:llms` — the `## Packages` list of `llms.txt`, generated from the AGENTS.md package map and each workspace README's `<!-- llms … -->` line (`tooling/gates/src/llms.ts`); the same check runs inside `pnpm test`
 - `pnpm run build:examples` — `next build` of each example (needs `pnpm run build` first: the app resolves package `dist`)
 - `pnpm run ci` — everything CI runs, locally
 
@@ -48,7 +49,7 @@ Every `packages/*` entry has a size budget (`.size-limit.json`) and a plain-Node
 - `packages/effect` — `@friday-friday/effect`: Result/Effect bridge (`toEffect`, `fromExit`, `runResult`)
 - `tooling/eslint-plugin` — `@friday-friday/eslint-plugin`: the four custom rules, run on `packages/*/src` and `examples/*/src` (from `src`). Publish-ready (#106, #44 decision 8): tsdown build to `dist`, dist smoke, a 6 kB size budget, and covered by `pnpm run pack:check` via `shippedTooling`; peers `eslint`, `typescript-eslint`. Not published until Eric says so.
 - `tooling/codemods` — `neverthrow-imports.mjs`, a neverthrow → core import rewriter that flags method calls for REVIEW (plain script, not a workspace package; internal, never shipped: #44 decisions 3 and 8)
-- `tooling/gates` — gate-coverage tests + `src/source-smoke.ts` (`pnpm run smoke:source`, ADR-0002) + `src/runtime-smoke.ts` (`pnpm run smoke:bun` / `smoke:deno`, #119) + `src/publish-gate.ts` (`pnpm run pack:check`, #65) + `src/doc-snippets.ts` (`pnpm run docs:check`) + `src/doc-coverage.ts` (`pnpm run docs:coverage`) + `src/strict-annotations.ts` (the tsdown plugin every `tsdown.config.ts` lists: a pure annotation Rolldown cannot use fails the build) (plain dir, not a workspace package)
+- `tooling/gates` — gate-coverage tests + `src/source-smoke.ts` (`pnpm run smoke:source`, ADR-0002) + `src/runtime-smoke.ts` (`pnpm run smoke:bun` / `smoke:deno`, #119) + `src/publish-gate.ts` (`pnpm run pack:check`, #65) + `src/doc-snippets.ts` (`pnpm run docs:check`) + `src/doc-coverage.ts` (`pnpm run docs:coverage`) + `src/llms.ts` (`pnpm run docs:llms`) + `src/strict-annotations.ts` (the tsdown plugin every `tsdown.config.ts` lists: a pure annotation Rolldown cannot use fails the build) (plain dir, not a workspace package)
 - `tooling/type-budget` — type-instantiation budget: stress/baseline fixture pairs for core, hono and trpc (#117), per-TS ceilings in `budget.json`, `src/check.ts` (plain dir, not a workspace package)
 - `examples/next-app` — `@friday-friday/example-next-app`: profile form end-to-end on Result (issue #9); typechecked with its own tsconfig and built with `next build` in CI
 

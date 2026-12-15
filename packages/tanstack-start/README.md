@@ -6,6 +6,8 @@ as `Err(ValidationFailure)` data with structured issues (the TanStack/router#642
 and maps loader `Err` tags onto Router's own `notFound()`/`redirect()` sentinels — unwrapped,
 because they are control flow, not errors.
 
+<!-- llms - `@friday-friday/tanstack-start` — Start/Router: `resultHandler` (validates INSIDE the handler — the #6428 workaround; ValidationFailure as structured data), rethrows Router redirect()/notFound() sentinels unwrapped, other throws become `Panic` via core `toPanic`; `loaderResult` (always a promise; rejects with Router's notFound()/redirect() sentinels unwrapped), `toFormErrors` re-exported from schema. -->
+
 ## Try it
 
 ```ts

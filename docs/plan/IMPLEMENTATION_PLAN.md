@@ -68,8 +68,8 @@ Everything consciously postponed or accepted, with where it lives. Nothing else 
 | tRPC `errorFormatter`: `error.message` carried an infrastructure tag's raw message (a connection string, in the probe) while `data.friday_friday` was tag-only | `docs/decisions/2026-12-12-trpc-shape-message.md` (awaiting review) | FIXED 2026-12-12 — for an infrastructure tag the message is now the stand-in core `toProblem` carries for the same error (`detail`, else `title`) unless `safeProps` names `message`; a behavior change to a shipped export's output. Awaiting the maintainer. Stated limits: tRPC's dev-only `data.stack` still embeds the message line; `resultMiddleware` without `errorFormatter()` falls back to tRPC's default shape |
 | `sv`'s 422 was not in a validated route's types: `SvMiddleware` stopped at `MiddlewareHandler`'s third parameter and dropped the failure response that hono's `validator` carries, so an `hc<typeof app>` client's status for a validated route was the handler's statuses alone and `res.status === 422` was TS2367 — FIXED 2026-12-12: the fourth parameter is `TypedResponse<Problem, 422, "json">`, and a type test pins the status type (`201` or `422`) and the narrowed body. The runtime is unchanged. Found while closing the hono 5 `U` marks; identical on hono 4.13.24 and 5.0.1, so not a v5 delta | `docs/decisions/2026-12-12-sv-422-in-types.md` (proposed), `packages/hono/README.md` (`sv`) | on the stack 2026-12-12, awaiting the maintainer |
 | `@friday-friday/eslint-plugin` crashed (ESLint exit 2) under a parser configured without `parserOptions` — `parserServices.program` is `null` there, not `undefined` | `tooling/eslint-plugin` README, `test/no-program.test.ts` | none — fixed 2026-12-12: `services()` tests `== null` |
-| Doc gates: every fenced `ts` block of the covered READMEs and every TSDoc `@example` typechecks, and every export has a doc comment — both inside `pnpm test` | `tooling/gates/README.md` | `llms.txt` is still hand-maintained: brought up to date and corrected against the tree on 2026-12-12, derived by nothing; a gate test requires an entry per workspace, the content of the entries is hand-kept (docs rollout P2) |
-| Docs rollout P2 and P3 | `docs/documentation-guidelines.md` §11 | P2 open (per-package agent notes, `llms.txt` generation); P3 (generated reference, site, release notes) behind Eric's go-ahead |
+| Doc gates: every fenced `ts` block of the covered READMEs and every TSDoc `@example` typechecks, every export has a doc comment, and llms.txt's `## Packages` list matches what the READMEs generate — all inside `pnpm test` | `tooling/gates/README.md` | llms.txt's `## Packages` list is generated since 2026-12-14: `tooling/gates/src/llms.ts` (`pnpm run docs:llms`) builds membership and order from the AGENTS.md package map and each entry's text from the `<!-- llms … -->` line in the workspace's README (docs rollout P2); the entries' text and every other section of llms.txt stay hand-written |
+| Docs rollout P2 and P3 | `docs/documentation-guidelines.md` §11 | P2 open for the per-package agent notes (llms.txt regeneration done 2026-12-14, §10); P3 (generated reference, site, release notes) behind Eric's go-ahead |
 
 ### Found while documenting (2026-12-12) — recorded, not changed
 
@@ -166,11 +166,12 @@ Exit criteria (from report §9): size budgets green, TS 6/7/7.1 matrix green, `e
 
 ### Docs rollout (guidance: `docs/documentation-guidelines.md`; status of 2026-12-12)
 
-- **P0 — READMEs: done.** Every `packages/*` package, `tooling/eslint-plugin`, `examples/next-app`, and — contributor-facing — `tooling/gates`, `tooling/codemods` and `tooling/type-budget`. Core's (436 lines), tRPC's (195 lines) and the eslint plugin's (292 lines) are the documented exceptions to the ~150-line budget (`docs/documentation-guidelines.md` §4).
+- **P0 — READMEs: done.** Every `packages/*` package, `tooling/eslint-plugin`, `examples/next-app`, and — contributor-facing — `tooling/gates`, `tooling/codemods` and `tooling/type-budget`. Core's (438 lines), tRPC's (197 lines) and the eslint plugin's (294 lines) are the documented exceptions to the ~150-line budget (`docs/documentation-guidelines.md` §4).
 - **P1 — TSDoc: done.** A doc comment on every export of every `packages/*` and `tooling/*` workspace (190 exports in 20 files), `@example` on the flagship exports.
 - **Gates.** `pnpm test` typechecks every fenced `ts` block of the covered READMEs and every TSDoc `@example` against the workspace (`docs:check` is the authoring CLI), and fails on an export without a doc comment (`docs:coverage` is the authoring CLI).
-- **P2 — open.** Per-package agent notes (#125); `llms.txt` is still hand-maintained — a gate
-  test requires an entry for every workspace, but nothing derives the entries.
+- **P2 — open.** Per-package agent notes (#125). llms.txt regeneration landed 2026-12-14: the
+  `## Packages` list is generated from the AGENTS.md package map and the workspaces' READMEs
+  (`tooling/gates/src/llms.ts`, `pnpm run docs:llms`), and a test fails on drift.
 - **P3 — publish-time, behind Eric's go-ahead.** Generated reference, site + `.md` twins + `llms-full.txt`, release notes, the codemod's migration page.
 
 ## Guardrails (all phases)

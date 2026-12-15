@@ -4,6 +4,8 @@ Runs Effects as Results at the one seam where an Effect-based module meets Resul
 a failure comes back as `Err(e)`, a die comes back as a thrown `Panic` — defects stay defects
 in both directions, and nothing else crosses.
 
+<!-- llms - `@friday-friday/effect` — Effect bridge: `toEffect(result)` (a Result or a promise of one as an Effect; Err -> Fail), `fromExit(exit)` (Fail -> Err; Die and Interrupt -> `Panic`), `runResult(effect, { signal }?)` (failures as data: `AsyncResult<T, E>`; a defect rejects with `Panic`). -->
+
 ## Try it
 
 ```ts

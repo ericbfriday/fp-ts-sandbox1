@@ -2,6 +2,8 @@
 
 `fetch` as data: `fetchResult` runs a request and answers `AsyncResult<T, FetchError>` — transport failures, timeouts, non-2xx RFC 9457 problem bodies and schema mismatches each arrive as their own tagged error, and `reconstruct` rebuilds the error the server sent, losslessly, because the client parses with the same core `/wire` module every producer builds the body with.
 
+<!-- llms - `@friday-friday/http` — HTTP client: `fetchResult(url, { schema, signal, timeoutMs, retries })` -> `HttpError{status, problem?} | NetworkError | Timeout | ValidationFailure`; `HttpError` is http's adapter tag, `NetworkError{reason?}` and `Timeout{ms?}` are core's fixed tags (import them from `@friday-friday/core`; http does not re-export them, ADR-0005); RFC 9457 parsing; `reconstruct()` rebuilds the tagged error the server sent (an infrastructure tag arrives as tag + status only, no `reason`/`ms`). -->
+
 ## Try it
 
 ```ts

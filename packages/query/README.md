@@ -5,6 +5,8 @@ fetcher into query options where `Err` throws the plain tagged error — so `que
 exactly `E`, and `retry` predicates and `throwOnError` work on tags — and tags the query key
 so the client infers the error too.
 
+<!-- llms - `@friday-friday/query` — TanStack Query: `toQueryFn` (Err throws the tagged error so `query.error === E`; Ok(undefined) -> null; signal forwarded), `retryUnless`, `resultQueryOptions` (every `QueryObserverOptions` field passes through untouched; returns a `DataTag`-ged `queryKey` so `getQueryData`/`getQueryState(...).error` infer T and E; `queryFn: skipToken` passes through for conditional queries). -->
+
 ## Try it
 
 ```ts

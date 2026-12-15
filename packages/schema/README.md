@@ -2,6 +2,8 @@
 
 Standard Schema validation as data: `parse`/`parseAsync` run any Standard Schema V1 vendor (Zod, Valibot, ArkType, hand-rolled) and return `Result<T, ValidationFailure>` — a failed check is an `Err` with structured `{ message, path }` issues, never a vendor throw, and every adapter in the suite speaks this one error shape.
 
+<!-- llms - `@friday-friday/schema` — Standard Schema -> Result: `parse`/`parseAsync` -> `ValidationFailure` with structured issues, `toValidationFailure(issues)` (the one producer: each issue projected to `{ message, path }`), `toFieldErrors`/`toFormErrors`, phantom `branded`, `toJsonSchema`. Types-only vendoring of `@standard-schema/spec`. -->
+
 ## Try it
 
 ```ts

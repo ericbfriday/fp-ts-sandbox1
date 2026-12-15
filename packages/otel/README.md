@@ -4,6 +4,8 @@ OpenTelemetry spans around Result-returning functions: an `Err` marks the span `
 its tag on an attribute without recording anything, so expected failures and bugs stay separable
 in your dashboards.
 
+<!-- llms - `@friday-friday/otel` — OpenTelemetry spans: `traced`/`tracedSync` mark Err as ERROR + `friday_friday.error.tag` attribute WITHOUT recording exceptions (expected errors vs bugs separate in dashboards); defects recorded as exceptions. -->
+
 ## Try it
 
 ```ts

@@ -2,6 +2,8 @@
 
 Environment variables as data: `parseEnv` runs a Standard Schema over `process.env` (or `import.meta.env`, or a fixture) and returns `Result<T, ValidationFailure>` whose issue messages are built from the variable name only — a failed startup names the variable, and no value or derived copy of a secret can reach the failure, so it is safe to log or stringify.
 
+<!-- llms - `@friday-friday/env` — `parseEnv(schema, env?)`: Standard Schema over `process.env`/`import.meta.env`; ValidationFailure field errors built from the variable name only (`NAME is missing`/`NAME is invalid`, so no value or derived copy of a secret is echoed), blank values count as unset; a bad environment is `Err` data and never a throw — only a defect throws, as `Panic` (a vendor `validate` that throws: `Panic(cause)`; a schema that validates asynchronously — any `validate` that answers with a promise — gives `Panic` naming `parseAsync`, because `parseEnv` validates synchronously). T3 Env (`@t3-oss/env-core`) interop documented. -->
+
 ## Try it
 
 ```ts

@@ -5,6 +5,8 @@ structural guard, dual combinators, boundary triage for unknown throws, and the 
 `/gen` and `/wire` subpaths — the primitives every framework adapter in the suite builds its
 error channel on (RFC-0001).
 
+<!-- llms - `@friday-friday/core` — Result (`{ ok: true, value } | { ok: false, error }`), tagged errors, the fixed-vocabulary factories (`NotFound`, `Conflict`, `Forbidden`, `Unauthenticated`, `Timeout`, `NetworkError`, `DbUnavailable`; every prop optional, ADR-0005; schema owns `ValidationFailure`; `taggedError` rejects a fixed-tag factory with a required or retyped prop at compile time), pipe/flow, dual combinators (`map`, `andThen`, `orElse`, `tap`, `matchTag`, `all`), boundary triage (`trySync(fn, opts)` on the root entry, `tryAsync(fn, opts)` on `/async`; opts = `{ catch, rethrow?, signal? }`), `toPanic` (the one idempotent defect conversion every lane uses), `isPanic` (structural Panic guard that works across copies of core). Subpaths: `/async` (`retry`, `timeout` -> Err(Timeout) with core root's `Timeout` (import it from `@friday-friday/core`; `/async` does not export it), `mapAsync`/`andThenAsync`/`orElseAsync`, `allAsync`, `mapConcurrent`), `/gen` (do-notation via `$()` + `gen`/`genAsync`), `/wire` (`sanitize`, `toProblem` RFC 9457 body (default statuses from the factories' tags, plus `NetworkError` 502, `DbUnavailable` 503, `Timeout` 504), `fromWire` parse-back, `toDefect` fixed `InternalDefect` envelope, `PROBLEM_CONTENT_TYPE`; rules in docs/decisions/2026-11-17-core-wire-subpath.md). -->
+
 ## Try it
 
 ```ts

@@ -4,6 +4,8 @@ Maps PostgreSQL driver and ORM throws (pg, postgres-js, drizzle-orm, Prisma 6/7)
 errors by reading their error shapes structurally — so a duplicate key becomes `Err(Conflict)`
 and a dead database becomes `Err(DbUnavailable)`, without importing any vendor.
 
+<!-- llms - `@friday-friday/db` — DB error mappers: `mapPgError` (SQLSTATE 23505 -> Conflict, 23503 -> ForeignKeyViolation, 23502 -> NotNullViolation; class 08 except 08P01, 57P01-57P03, socket codes ECONNREFUSED/ECONNRESET/ENOTFOUND/ETIMEDOUT and postgres-js CONNECT_TIMEOUT/CONNECTION_CLOSED -> DbUnavailable; pg's codeless bare-`Error` messages are not read), `mapPrismaError` (P2002 -> Conflict, P2003 -> ForeignKeyViolation, P2025 -> NotFound, P1001/P1002/P1008/P1017 and P2010/P2039 wrapping a connection SQLSTATE -> DbUnavailable, read from `code` or `errorCode`; Prisma 6's codeless lazy-connect error is read by its "Can't reach database server" text on `PrismaClientInitializationError` only), `mapDbError` (Prisma then PG). `Conflict`, `NotFound`, `DbUnavailable` are core's factories (ADR-0005); db declares only `ForeignKeyViolation`/`NotNullViolation`. Structural reads up to 5 hops down `cause` (drizzle wrappers map), zero vendor imports; props carry schema names only, driver detail and hosts stay on server-only `cause` (`DbUnavailable` has no props; `/wire` sends it as tag + 503). -->
+
 ## Try it
 
 ```ts

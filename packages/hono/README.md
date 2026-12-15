@@ -4,6 +4,8 @@ Hono server adapter: return Results from handlers with status-literal typing (th
 infers `res.status` as a narrow union), RFC 9457 problem bodies, Standard Schema validation, and
 a defect-proof `onError`.
 
+<!-- llms - `@friday-friday/hono` — Hono server adapter: `respond(c, result, statuses)` keeps status-literal unions (hc client infers `res.status` as `200 | 404 | ...`), `problem()` RFC 9457, `sv()` Standard Schema validation (422 Problem), `onErrorHandler` (HTTPException passthrough with headers; sanitized 500 for defects). -->
+
 ## Try it
 
 ```ts

@@ -477,25 +477,6 @@ describe("AGENTS.md package map", () => {
   })
 })
 
-describe("llms.txt package list (the agent-facing package map)", () => {
-  // docs/documentation-guidelines.md §10: llms.txt is hand-maintained and nothing derives it. This
-  // pins what that left out from 2026-11-17 to 2026-12-12 — the `effect` entry: every workspace
-  // has a line starting "- `<name>` — ", under its package name or its directory. A line is
-  // matched at its start, so prose quoting the form does not count. The content of the lines is
-  // not checked.
-  const lines = readFileSync(join(root, "llms.txt"), "utf8").split("\n")
-  const all = [...packages, ...workspaces("tooling"), ...workspaces("examples")]
-  const hasLine = (name: string): boolean => lines.some((line) => line.startsWith(`- \`${name}\` — `))
-
-  it.each(all.map((w) => [w.dir, w] as const))("lists %s under its package name or its directory", (dir, w) => {
-    const found = hasLine(w.manifest.name) || hasLine(dir)
-    expect(
-      found,
-      `no line "- \`${w.manifest.name}\` — " or "- \`${dir}\` — " in llms.txt`
-    ).toBe(true)
-  })
-})
-
 describe("pure annotations (build hygiene)", () => {
   // The annotation marks the call after it. Elsewhere it marks nothing and the build refuses it
   // as INVALID_ANNOTATION: eight that only warned were removed on 2026-12-12, and since then the
