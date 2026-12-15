@@ -1,0 +1,8 @@
+# Own pnpm root (like ../pnpm-workspace.yaml): NOT a member of any other workspace, its
+# lockfile stays here. The release-age rule applies: everything pinned is older than 24 h.
+minimumReleaseAge: 1440
+# Prisma 7's CLI downloads engines in postinstall/generate - allowed HERE and nowhere else.
+allowBuilds:
+  prisma: true
+  "@prisma/client": true
+  "@prisma/engines": true
