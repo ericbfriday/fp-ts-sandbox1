@@ -57,10 +57,23 @@ cd examples/next-app && pnpm exec next dev    # or the development server
 ```
 
 (Both serving lines were run locally on 2026-12-12 and the flow below was driven in a browser
-against each, and again on 2026-12-15 for the first bullet; CI runs only the two build commands.
-The app has shipped an icon since 2026-12-15 — `src/app/icon.svg`. Before it, a browser run under
+against each, and again on 2026-12-15 for the first bullet; CI runs the two build commands and,
+non-blocking since #119, a gate that starts the built app itself — see below. The app has
+shipped an icon since 2026-12-15 — `src/app/icon.svg`. Before it, a browser run under
 `next start` showed one console error, a 404 for `/favicon.ico`; after it, Chrome 159.0.0.0 fetches
 `/icon.svg` and asks for no `/favicon.ico`.)
+
+**What CI checks about the running app** (`pnpm run smoke:example`,
+`tooling/gates/src/example-smoke.ts`, non-blocking job `example app (Node)`): it starts the built
+app on a free loopback port and checks over plain HTTP the same behaviors the flow below drives in
+a browser — the pages and routes by status (pages also by content markers; content types are
+asserted only on the two `/api/profile` responses), and the form's server action called
+the way the browser calls it (`Next-Action` header, body encoded by next's own vendored
+`encodeReply`): `Conflict` and `ValidationFailure` must come back as form state, a valid submit
+must carry the redirect out as `x-action-redirect`, and the saved page must show the saved name.
+It exists because on 2026-12-15 every submit answered 500 while `next build` and every other gate
+stayed green. What it cannot see is browser-only: hydration and client errors, the typed value
+kept after a rejected submit, the browser following the redirect, the pending button state.
 
 Then open `http://localhost:3000/profile` and try the failure path (each line below was seen in
 a browser on 2026-12-12, under `next start` and under `next dev`):

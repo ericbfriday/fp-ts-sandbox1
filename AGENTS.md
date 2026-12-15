@@ -15,7 +15,8 @@ Project brief: see **`IDEA.md`** (read it first). The authoritative design sourc
 - `pnpm run docs:coverage` — every export has a doc comment (`tooling/gates/src/doc-coverage.ts`); also runs inside `pnpm test`
 - `pnpm run docs:llms` — the `## Packages` list of `llms.txt`, generated from the AGENTS.md package map and each workspace README's `<!-- llms … -->` line (`tooling/gates/src/llms.ts`); the same check runs inside `pnpm test`
 - `pnpm run build:examples` — `next build` of each example (needs `pnpm run build` first: the app resolves package `dist`)
-- `pnpm run ci` — the local gates: lint, `check`, `test`, `size`, `smoke`, `smoke:source`, `pack:check`, `build:examples`. CI also runs what needs other versions or runtimes, none of it in this script: the TypeScript 6.0 and 7.1-beta legs of `check` and the type tests, the peer-floor job (eight adapters, each peer pinned at its floor), and the non-blocking hono 5 job and Bun/Deno smokes (`pnpm run smoke:bun`, `smoke:deno`)
+- `pnpm run smoke:example` — start the built example app on a free loopback port and exercise it over HTTP, including the profile form's server action called the way the browser calls it (`tooling/gates/src/example-smoke.ts`; needs `pnpm run build` and `pnpm run build:examples`; #119). Not in `pnpm run ci`; CI's non-blocking `example-app` job runs it
+- `pnpm run ci` — the local gates: lint, `check`, `test`, `size`, `smoke`, `smoke:source`, `pack:check`, `build:examples`. CI also runs what needs other versions or runtimes, none of it in this script: the TypeScript 6.0 and 7.1-beta legs of `check` and the type tests, the peer-floor job (eight adapters, each peer pinned at its floor), and the non-blocking hono 5 job, Bun/Deno smokes (`pnpm run smoke:bun`, `smoke:deno`), and the example-app job (`pnpm run smoke:example`)
 
 ## Conventions
 

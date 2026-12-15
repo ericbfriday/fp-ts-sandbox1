@@ -53,6 +53,7 @@ Functional-light TypeScript suite: a plain-object `Result` core with thin, frame
 - `pnpm run pack:check`: pack every package into a temp dir and run publint `--strict` and attw `--profile esm-only` on each tarball; the packed manifest must carry no `@friday-friday/source` condition and a `repository.directory` (needs `pnpm run build`; never publishes)
 - `pnpm run docs:check`: typecheck every ```ts block of the READMEs (one module per README) and every TSDoc `@example`; `pnpm run docs:coverage`: list every export without a doc comment. Both also run inside `pnpm test`
 - `pnpm run smoke:bun` / `pnpm run smoke:deno`: the dist smoke under Bun and under Deno (CI runs both in a non-blocking job)
+- `pnpm run smoke:example`: start the built example app on a free loopback port and exercise it over HTTP — the documented routes plus the profile form's server action called the way the browser calls it (needs `pnpm run build` and `pnpm run build:examples`; CI runs it in a non-blocking job, #119)
 - `pnpm run ci`: run the local gates before pushing: lint, typecheck (TS 7 only), test, size, smoke, source smoke, publish gate, example build. CI adds the TypeScript 6.0 and 7.1-beta legs, the peer-floor job, and the non-blocking hono 5 job and Bun/Deno smokes. Spell it `pnpm run ci`: in pnpm 12 a bare `pnpm ci` is the built-in clean install and never runs this script
 
 ## Status

@@ -11,7 +11,7 @@ Two halves:
 - `test/*.test.ts` — the gate-coverage tests (#43). They read the workspace manifests, the root
   `package.json` scripts and `.github/workflows/ci.yml`, and fail when a package, subpath or script
   is added without the wiring the docs claim covers it.
-- `src/*.ts` — six gate CLIs, each wired to a root `pnpm run` script.
+- `src/*.ts` — seven gate CLIs, each wired to a root `pnpm run` script.
 
 ## At a glance
 
@@ -22,6 +22,7 @@ Two halves:
 | source-condition smoke     | `pnpm run smoke:source`                            | `pnpm run ci`; CI `size` job, right after `pnpm run smoke`                                                        |
 | publish gate               | `pnpm run pack:check`                              | `pnpm run ci`; CI `publish-check` job                                                                             |
 | runtime matrix (Bun, Deno) | `pnpm run smoke:bun`, `pnpm run smoke:deno`        | CI `runtime-matrix` job only — non-blocking (`continue-on-error: true`) and not in `pnpm run ci`                  |
+| example app over HTTP      | `pnpm run smoke:example`                           | CI `example-app` job only — non-blocking (`continue-on-error: true`) and not in `pnpm run ci`                     |
 | doc snippets               | `pnpm run docs:check [<file>…]`                    | the CLI is for authoring; the same check over the real tree runs inside `pnpm test` (`test/doc-snippets.test.ts`) |
 | doc coverage               | `pnpm run docs:coverage [<file>…]`                 | the same check over the real tree runs inside `pnpm test` (`test/doc-coverage.test.ts`)                           |
 | llms.txt package list      | `pnpm run docs:llms [--check]`                     | the same check over the real tree runs inside `pnpm test` (`test/llms.test.ts`)                                   |
@@ -234,6 +235,42 @@ Failures: `<dir>: has no test/smoke.mjs` (add one — every smoked package needs
 ``<dir>: `bun test/smoke.mjs` exited 1`` with the runtime's output — the same smoke passes under
 Node, so a runtime-specific failure means
 the dist output behaves differently there.
+
+## `pnpm run smoke:example` — the example app is started and exercised over HTTP (#119)
+
+Needs `pnpm run build` and `pnpm run build:examples` first. Starts the built `examples/next-app`
+on a free loopback port (127.0.0.1 only, spawned directly as its own process group), waits up to
+30 s for it, and checks over plain HTTP the routes the example's README documents plus the
+profile form's server action called the way the browser calls it: the `Next-Action` header, the
+action id read from the build's `server-reference-manifest.json` (it differs per build), and a
+body encoded by next's OWN vendored react-server-dom-webpack `encodeReply`, resolved by path
+from the app's installed next — never a `react-server-dom-webpack` dependency, whose copy could
+drift from the protocol the server's decoder speaks. The valid submit mutates the app's
+in-memory store, so it runs last and the saved page must show the saved name. Afterwards the
+server's whole process group is stopped (SIGTERM, escalating to SIGKILL) and the port must be
+free again — a port still held at the end fails the check, with the listening PIDs from `lsof`
+as diagnostics. Why it exists: on 2026-12-15 every submit of the form answered 500 while
+`next build` and every other gate were green — this is the gate that RUNS the app. It cannot
+see browser-only behavior: hydration and client errors, the typed value kept after a rejected
+submit, the browser following the redirect, the pending button state. Not in `pnpm run ci`; CI
+runs it in the non-blocking `example-app` job.
+
+`--runtime <command...>` replaces `node <next bin>` as the start command (the script still
+appends `start --hostname 127.0.0.1 -p <port>`). Measured 2026-12-15 under Bun 1.4.5 and Deno
+2.5.6 (`deno run -A npm:next@16.4.6`), serving the Node-built app: every check passes under
+both — a measurement for the maintainer's decision (ADR-0004), not a supported configuration.
+
+```text
+ok   GET / redirects to /profile
+ok   POST updateProfile with a valid name redirects to the saved page
+...
+the port is free again
+```
+
+Failures: ``examples/next-app: .next is missing (run `pnpm run build:examples` first)``,
+``@friday-friday/<pkg>: dist is missing (run `pnpm run build` first)`` for the app's suite
+dependencies, one `FAIL <check>` line per failed check with expected and observed, or
+`port <port> is still listening after the server was stopped`.
 
 ## Adding a package so every gate passes
 

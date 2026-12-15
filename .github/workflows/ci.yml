@@ -5,9 +5,11 @@
 # package -> publint --strict + attw --profile esm-only on each tarball). `pnpm run ci` runs the
 # same gates locally (typecheck on TS 7 only; the peer-floor matrix is CI-only).
 # The runtime-matrix job (#119) additionally runs the dist smokes under Bun and Deno; it is
-# non-blocking (continue-on-error) until stable. A separate non-blocking job tracks hono 5
-# (pending decision, docs/decisions/2026-12-12-hono-5.md) — a range-widening peer-floor row
-# would violate the one-lower-bound-per-range gate.
+# non-blocking (continue-on-error) until stable. So is the `example-app` job (#119), which starts
+# the built example and exercises it over HTTP - the only gate that RUNS the app (on 2026-12-15
+# every submit answered 500 while the build and every other gate were green). A separate
+# non-blocking job tracks hono 5 (pending decision, docs/decisions/2026-12-12-hono-5.md) — a
+# range-widening peer-floor row would violate the one-lower-bound-per-range gate.
 # Publishing is intentionally absent: never publish to npm from CI without Eric.
 name: CI
 
@@ -243,3 +245,29 @@ jobs:
         if: matrix.runtime.name == 'deno'
         uses: denoland/setup-deno@v2
       - run: pnpm run ${{ matrix.runtime.script }}
+
+  example-app:
+    # #119: nothing in CI ran the built example app, so a bug where EVERY submit of its profile
+    # form answered 500 was caught only by a hand-run browser while `next build` and every other
+    # gate were green. This job starts the built app and exercises it over HTTP
+    # (`pnpm run smoke:example`, tooling/gates/src/example-smoke.ts), including the form's server
+    # action called the way the browser calls it. Non-blocking until stable, like the runtime
+    # matrix. Bun and Deno serve the same Node-built app with every check passing (measured
+    # 2026-12-15 via the script's --runtime flag), but whether the example app ever runs on
+    # another runtime is the maintainer's call (ADR-0004), so they are not wired in.
+    name: example app (Node)
+    runs-on: ubuntu-latest
+    continue-on-error: true # non-blocking until stable (#119)
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - run: pnpm run build:examples
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+      - run: pnpm run smoke:example
