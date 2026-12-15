@@ -92,13 +92,32 @@ CAPTURE_DATABASE_URL=postgresql://postgres:fp-db-capture-throwaway-not-a-secret@
   node --conditions=@friday-friday/source capture-prisma-not-null.mjs --out captured-<date>.json
 ```
 
-Its five scenario ids: `prisma6-not-null-column` (NOT NULL in the database, optional in
+Its six scenario ids: `prisma6-not-null-column` (NOT NULL in the database, optional in
 `schema.prisma`, an explicit null through the drift), `prisma6-not-null-domain` (the same null
 through the domain-typed column), `prisma6-not-null-required-refused` (the column REQUIRED in
-`schema.prisma`, null from plain JavaScript), `prisma6-not-null-control` (the valid insert reads
-back), and `prisma6-raw-not-null` (`$executeRawUnsafe` of an INSERT putting NULL into the NOT
-NULL column). Reruns produce byte-identical entries: fixed probe emails (`.invalid`), explicit
-row ids in the messages that echo them, and the control deletes its row first.
+`schema.prisma`, null from plain JavaScript — refused with `queryEvents: 0`),
+`prisma6-not-null-control` (the valid insert reads back), `prisma6-raw-not-null`
+(`$executeRawUnsafe` of an INSERT putting NULL into the NOT NULL column), and
+`prisma6-not-null-trigger` (schema and database in agreement, a BEFORE INSERT trigger nulling
+the column server-side — the other path to a model-query P2011). Reruns produce byte-identical
+entries: fixed probe emails (`.invalid`), explicit row ids in the messages that echo them, the
+control deletes its row first, and the trigger drops itself after recording.
+
+The Prisma 7 half runs the same six scenarios through the driver adapters — a SECOND generated
+client, in its own standalone project `prisma7/` (own `pnpm-workspace.yaml` = own pnpm root and
+lockfile, `minimumReleaseAge: 1440`, the engines' build scripts allowed only there; measured:
+`pnpm install` there touches neither this directory's nor the repo root's lockfile). Prisma
+7.10.1 + `@prisma/adapter-pg` 7.10.1 over pg 8.23.1, the `prisma-client` generator with an
+explicit git-ignored `output` (Prisma 7 also rejects the datasource `url` key — "no longer
+supported in schema files"), `PrismaClient` over a `PrismaPg` adapter. Driver id `prisma7`,
+scenario ids `prisma7-not-null-*`, same upsert into the ONE evidence document:
+
+```sh
+cd prisma7
+pnpm install && ./node_modules/.bin/prisma generate   # client lands in prisma7/generated (git-ignored)
+CAPTURE_DATABASE_URL=postgresql://postgres:fp-db-capture-throwaway-not-a-secret@127.0.0.1:55432/capture \
+  node --conditions=@friday-friday/source capture-prisma7-not-null.mjs --out ../captured-<date>.json
+```
 
 The script connects with each driver, provokes the scenario, runs the live error object through
 `mapPgError` and `mapDbError` imported from `../src/index.ts` (plain Node 24 type stripping, run
@@ -135,16 +154,29 @@ ONE JSON document — also written to the `--out` path.
 | `server-killed-idle-then-query`               | `SIGQUIT` the postmaster under an idle connection, then query                                                                                            | pg: a bare codeless client-state error + the 57P01 as a WARNING notice; postgres-js: CONNECTION_CLOSED                                                                                                                                                                                                 |
 | `prisma6-not-null-column`                     | a Prisma 6 create sending an explicit NULL into `users.name` (NOT NULL in the database, `String?` in schema.prisma — schema/DB drift, the probe's ALTER) | P2011 with the column: `meta.constraint: ["name"]`, message tail "fields: (`name`)" — the source reading, live                                                                                                                                                                                         |
 | `prisma6-not-null-domain`                     | the same create sending NULL into `users.dom` (of the NOT NULL domain `email_domain`)                                                                    | P2011 with `meta.constraint: []` — PG names no column for a domain's violation, rendered `fields: ()`                                                                                                                                                                                                  |
-| `prisma6-not-null-required-refused`           | the column REQUIRED in schema.prisma, `null` from plain JavaScript                                                                                       | the client refuses before any query: `PrismaClientValidationError` ("Argument `name` must not be null."), no code, 0 rows after; a P2011 needs the drift                                                                                                                                               |
-| `prisma6-not-null-control`                    | the same insert with valid values                                                                                                                        | the row is created and reads back — the probe reached the table                                                                                                                                                                                                                                        |
+| `prisma6-not-null-required-refused`           | the column REQUIRED in schema.prisma, `null` from plain JavaScript                                                                                       | refused before any query, measured: `PrismaClientValidationError` ("Argument `name` must not be null."), no code, `queryEvents: 0`, 0 rows after                                                                                                                                                       |
+| `prisma6-not-null-control`                    | the same insert with valid values                                                                                                                        | the row is created and reads back — the probe reached the table (`queryEvents: 3`)                                                                                                                                                                                                                     |
 | `prisma6-raw-not-null`                        | `$executeRawUnsafe` of an INSERT putting NULL into the NOT NULL column                                                                                   | P2010 wrapping `meta.code` "23502" — and `meta.message` is PG's DETAIL line ("Failing row contains …"), NOT the "null value in column …" primary message the source reading had put in the fixture                                                                                                     |
+| `prisma6-not-null-trigger`                    | schema and database in agreement, a BEFORE INSERT trigger sets `NEW.name := null` on `users_required`, the create hands a valid name                     | P2011 with the column (`meta.constraint: ["name"]`, `modelName "users_required"`), `queryEvents: 1`, 0 rows after — server-side logic, not drift                                                                                                                                                       |
+| `prisma7-not-null-column`                     | the Prisma 7 create through the same drift (adapter-pg 7.10.1)                                                                                           | P2011, the adapter cause's `constraint` an own prop holding `undefined`, the engine rendering "(not available)" — the source reading, live                                                                                                                                                             |
+| `prisma7-not-null-domain`                     | the Prisma 7 create through the domain-typed column                                                                                                      | the same shape, PG's "domain email_domain does not allow null values" as the cause's `originalMessage`, still no constraint                                                                                                                                                                            |
+| `prisma7-not-null-required-refused`           | the column REQUIRED in schema.prisma, `null` from plain JavaScript                                                                                       | the client's own `PrismaClientValidationError` and 0 rows after — on Prisma 7 the query count is not the proof (see the trigger row)                                                                                                                                                                   |
+| `prisma7-not-null-control`                    | the same insert with valid values                                                                                                                        | the row is created and reads back (`queryEvents: 3`)                                                                                                                                                                                                                                                   |
+| `prisma7-raw-not-null`                        | `$executeRawUnsafe` of the same INSERT through adapter-pg                                                                                                | P2010 wrapping the kind `NullConstraintViolation` (no `code`/`message` pair) — and the wrapper's Message slot carries the PRIMARY "null value in column …" message, unlike Prisma 6's raw P2010                                                                                                        |
+| `prisma7-not-null-trigger`                    | the same trigger through adapter-pg                                                                                                                      | P2011, the adapter cause's `constraint` undefined, "(not available)" — and `queryEvents: 0`: this failed query emitted none while the control's three successful ones emitted 3, so on Prisma 7 a count of 0 does not show that no query was sent                                                      |
 
 Each JSON entry records: the scenario id; the driver (the drivers' versions are in the document's
-top-level `drivers` block, Prisma's in its `prisma` block; a `raw-tcp` entry has none); **what
+top-level `drivers` block, Prisma's in its `prisma` block, Prisma 7's in its `prisma7` block; a
+`raw-tcp` entry has none); **what
 arrived** (a thrown
 error / rejected promise, a `notice` or `error` event, or a dropped connection) with `name`,
 `message`, constructor name, own enumerable properties, and the full `cause`/`sourceError` chain
-in the same fields; and what `mapPgError` / `mapDbError` returned for the live error object (tag
+in the same fields; the NOT NULL probe's refused/control/trigger entries add `queryEvents`, the
+count of Prisma `query` log events the action emitted. Observed: Prisma 6 emitted one per query
+including the failing trigger create; Prisma 7's failing trigger create emitted none while the
+control's three successful queries emitted three — so on Prisma 7 a count of 0 does not show
+that no query was sent; and what `mapPgError` / `mapDbError` returned
+for the live error object (tag
 plus props; the mapped error's `cause` is the original object shown in the same entry, so it is
 not duplicated).
 
@@ -206,8 +238,10 @@ Everything else in `captured-2026-12-15.json` was provoked. What stayed out, and
   accept-then-reset listener came out as the same "Can't reach database server" shapes (Prisma 6
   has no P1008/P1017 — those are Prisma 7 adapter-pg shapes). "Reached but timed out" never
   surfaced, so the fixture keeps its docs-sourced message.
-- The Prisma `P2011` model-query shapes and Prisma 6's raw `P2010` shape were source-read `U`
-  until the same day's NOT NULL probe (`capture-prisma-not-null.mjs`, above) provoked them
-  against this PostgreSQL 16.16; the entries are in the evidence document and the fixtures say
-  so. Still source-read `U`: every Prisma 7 shape of that reading (Prisma 7 needs a second
-  generated client and driver adapter; not generated as of this run) and Prisma's `P1002`.
+- The Prisma `P2011` model-query shapes and the raw `P2010` shapes of both generations were
+  source-read `U` until the same day's NOT NULL probes provoked them against this PostgreSQL
+  16.16 — Prisma 6 first (`capture-prisma-not-null.mjs`, above), then Prisma 7 through the
+  driver adapters (`prisma7/`, a second generated client); the entries are in the evidence
+  document and the fixtures say so. Still source-read `U`: Prisma's `P1002` (see above) and
+  adapter-pg's `{ fields }` unique shape (a 23505 whose detail does not parse was never
+  provoked).

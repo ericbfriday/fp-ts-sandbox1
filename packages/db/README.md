@@ -104,10 +104,11 @@ them). Honesty about the shapes:
 - Prisma's not-null violation — mapped since 2026-12-15
   (`docs/decisions/2026-12-15-db-prisma-not-null.md`): a database NOT NULL violation on a Prisma
   **model** query is `P2011` in both generations (read 2026-12-15 from the vendors' source at
-  Prisma 6.19.3 and 7.10.1; Prisma 6's shapes are captured as of the same day's later run —
-  `packages/db/capture/capture-prisma-not-null.mjs` against PostgreSQL 16.16: `meta.constraint`
-  `["name"]` through schema/DB drift and `[]` through a NOT NULL domain — while Prisma 7's stay
-  `U`, not provoked) and maps to `NotNullViolation`. Prisma 6's engine
+  Prisma 6.19.3 and 7.10.1; both generations' shapes are captured as of the same day's later
+  runs against PostgreSQL 16.16 — Prisma 6 via `packages/db/capture/capture-prisma-not-null.mjs`:
+  `meta.constraint` `["name"]` through schema/DB drift and `[]` through a NOT NULL domain, Prisma
+  7 via `capture/prisma7/`: `meta.driverAdapterError.cause.constraint` an own prop holding
+  `undefined` and the "(not available)" message) and maps to `NotNullViolation`. Prisma 6's engine
   turns SQLSTATE `23502` into `P2011` with the column PG names in `meta.constraint` (an array; an
   empty one when PG names none, as when a domain's NOT NULL constraint is violated), so the
   column comes along; Prisma 7's `@prisma/adapter-pg` names the
@@ -124,9 +125,10 @@ them). Honesty about the shapes:
   `23502`/`23503`/`23505`) stay `null` — the caller's defect lane (pinned in `test/db.test.ts`);
   so does such a SQLSTATE under `P2039`, a pair no source read produced.
   A raw query is where the app has stepped outside Prisma's types on purpose, and a default
-  status map answers 500 for these tags anyway (RFC-0001 §6). Prisma 6's raw `P2010` wrapping
-  23502 is captured (2026-12-15): its `meta.message` is PG's DETAIL line, not the "null value in
-  column …" primary message the source reading had assumed. With this mapping and the Neon
+  status map answers 500 for these tags anyway (RFC-0001 §6). Both generations' raw `P2010`
+  wrapping 23502 are captured (2026-12-15): Prisma 6's `meta.message` is PG's DETAIL line, not
+  the "null value in column …" primary message the source reading had assumed, while Prisma 7's
+  carries that primary message, as read. With this mapping and the Neon
   `sourceError` walk in, the package measures
   1027 B min+gz of its 1.1 kB gate.
 

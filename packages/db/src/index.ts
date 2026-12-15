@@ -230,11 +230,12 @@ const prismaCode = (node: Probe): string | undefined =>
  * `P2010` (raw query) / `P2039` (Prisma 7 model query) when the SQLSTATE they wrap is one
  * `mapPgError` reads as a connection failure (`meta.code` on Prisma 6,
  * `meta.driverAdapterError.cause.code` on Prisma 7). Verified against Prisma 6.19 (Rust engine)
- * and 7.10 (`@prisma/adapter-pg`) on PostgreSQL 16. Prisma 6's `P2011` model-query shapes
- * (`meta.constraint` `["name"]` through schema/DB drift and `[]` through a NOT NULL domain) and
- * its raw `P2010` wrapping 23502 are captured (2026-12-15,
- * `packages/db/capture/capture-prisma-not-null.mjs`); still `U`, read from the vendors' source,
- * not provoked: P1002 and Prisma 7's `P2011`/raw `P2010` shapes. Deliberately not read
+ * and 7.10 (`@prisma/adapter-pg`) on PostgreSQL 16. The `P2011` model-query shapes of both
+ * generations and their raw `P2010` wrapping 23502 are captured (2026-12-15,
+ * `packages/db/capture`: Prisma 6 via `capture-prisma-not-null.mjs` — `meta.constraint`
+ * `["name"]` through schema/DB drift, `[]` through a NOT NULL domain — Prisma 7 via
+ * `capture/prisma7/`: the adapter cause's `constraint` holds `undefined`, the message renders
+ * "(not available)"); still `U`, read from the vendors' source, not provoked: P1002. Deliberately not read
  * (#99): a Prisma 6 model query cut off by 57P01 throws `PrismaClientUnknownRequestError` with
  * no code, the SQLSTATE only inside Rust debug text. Deliberately not mapped (decided
  * 2026-12-15, `docs/decisions/2026-12-15-db-prisma-not-null.md`): a RAW query's integrity

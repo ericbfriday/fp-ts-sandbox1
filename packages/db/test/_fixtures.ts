@@ -73,8 +73,15 @@
  * (`packages/client-engine-runtime/src/user-facing-error.ts` 159–160, 267–275; a raw query is
  * wrapped as `P2010` with `{ driverAdapterError }`, 82–88), and `@prisma/client` 7.10.1 passes
  * `meta` through (`runtime/client.mjs`, bundled). The "Invalid `prisma.…()` invocation" prefix
- * is the client's, as in the captured fixtures. Still read, not provoked: every Prisma 7 shape
- * in this paragraph — no Prisma 7 client was generated for the probe. The raw-query reading was
+ * is the client's, as in the captured fixtures. All of that arrived as read later the same day:
+ * the probe's Prisma 7 half (`capture/prisma7/`: 7.10.1 + `@prisma/adapter-pg` 7.10.1 over
+ * pg 8.23.1, a second generated client) provoked the model-query `P2011` —
+ * `meta.driverAdapterError.cause.constraint` an own prop holding `undefined`, the "(not
+ * available)" message — and its raw `P2010` (kind `NullConstraintViolation`; unlike Prisma 6,
+ * the wrapper's Message carries the PRIMARY "null value in column …" message, exactly what this
+ * paragraph read); the domain-typed column came out the same shape with PG's "domain email_domain
+ * does not allow null values" as `originalMessage`. Still read, not provoked: adapter-pg's
+ * `{ fields }` unique shape ({@link prisma7UniqueByFields}). The raw-query reading was
  * wrong about one field: `prisma6-raw-not-null` ($executeRawUnsafe of an INSERT putting NULL
  * into users.name) arrived as P2010 with `meta.code` "23502" as read, but `meta.message` is
  * PostgreSQL's DETAIL line ("Failing row contains …"), not the "null value in column …" primary
@@ -145,9 +152,9 @@
  * provoked: the class-08 SQLSTATEs other than 08P01/08001/08003, the 57P02 ErrorResponse
  * (PG sends a WARNING notice instead - the ErrorResponse's exact fields stay a vendor-source
  * reconstruction), Prisma P1002, the 2026-12-14 paragraph's shapes (Neon's own fields, Prisma 6's
- * `meta.target` variants), and the Prisma 7 shapes of the 2026-12-15 paragraph — that same
- * day's Prisma 6 P2011 model-query shapes and P2010 raw shape ARE captured (see those fixtures'
- * comments); Prisma 7's stayed U (no Prisma 7 client was generated for the probe).
+ * `meta.target` variants), and adapter-pg's `{ fields }` unique shape — the 2026-12-15
+ * paragraph's Prisma 6 and Prisma 7 P2011/P2010 shapes are all captured now (see those fixtures'
+ * comments; the `capture/prisma7/` probe generated the second client).
  */
 
 /** Rebuilt pg-protocol `DatabaseError`: `name` is the protocol message name ("error"). */
@@ -524,21 +531,25 @@ export const prisma7ForeignKey = (): Error =>
   )
 
 /**
- * `U` (same reading, at Prisma 7.10.1): the adapter names the kind `NullConstraintViolation` but
- * finds no column — it reads one only out of a `Key (…)` detail — so `constraint` is an own prop
- * holding `undefined` and no column reaches `meta`; the engine renders the missing constraint as
- * "(not available)". Maps to `NotNullViolation` with no column (decided 2026-12-15).
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, `packages/db/capture/prisma7`, scenario
+ * `prisma7-not-null-column`; the fields below are the evidence entry verbatim): the adapter
+ * names the kind `NullConstraintViolation` but finds no column — it reads one only out of a
+ * `Key (…)` detail — so `constraint` is an own prop holding `undefined` and no column reaches
+ * `meta`; the engine renders the missing constraint as "(not available)". Maps to
+ * `NotNullViolation` with no column (decided 2026-12-15). The domain-typed column
+ * (`prisma7-not-null-domain`) came out the same shape, its cause carrying PG's "domain
+ * email_domain does not allow null values" as `originalMessage` and still no constraint.
  */
 export const prisma7NotNull = (): Error =>
   new PrismaClientKnownRequestError(
-    "\nInvalid `prisma.posts.create()` invocation:\n\n\nNull constraint violation on the (not available)",
+    "\nInvalid `prisma.users.create()` invocation:\n\n\nNull constraint violation on the (not available)",
     {
       code: "P2011",
       meta: {
-        modelName: "posts",
+        modelName: "users",
         driverAdapterError: driverAdapterError({
           originalCode: "23502",
-          originalMessage: "null value in column \"title\" of relation \"posts\" violates not-null constraint",
+          originalMessage: "null value in column \"name\" of relation \"users\" violates not-null constraint",
           kind: "NullConstraintViolation",
           constraint: undefined
         })
@@ -881,21 +892,25 @@ export const prisma6RawNotNull = (): Error =>
   )
 
 /**
- * `U`: the same through Prisma 7. A raw query is wrapped as P2010 whatever the adapter mapped,
- * so the cause carries the kind `NullConstraintViolation` (`originalCode` 23502) rather than the
- * `kind: "postgres"` + `code` pair of an unrecognized SQLSTATE (the captured pair above).
+ * Captured (#120, 2026-12-15, same run, scenario `prisma7-raw-not-null`; the fields below are
+ * the evidence entry verbatim): a raw query is wrapped as P2010 whatever the adapter mapped, so
+ * the cause carries the kind `NullConstraintViolation` (`originalCode` 23502) rather than the
+ * `kind: "postgres"` + `code` pair of an unrecognized SQLSTATE (the captured pair above). The
+ * shape arrived as read — including the wrapper's `Message:` slot carrying the PRIMARY
+ * "null value in column …" message, unlike Prisma 6's raw P2010, whose slot holds PG's DETAIL
+ * line — while the invocation echo names the method the probe called (`$executeRawUnsafe`).
  * Deliberately unmapped, as on Prisma 6: raw queries' integrity violations stay defects
  * (decided 2026-12-15).
  */
 export const prisma7RawNotNull = (): Error =>
   new PrismaClientKnownRequestError(
-    "\nInvalid `prisma.$queryRawUnsafe()` invocation:\n\n\nRaw query failed. Code: `23502`. Message: `null value in column \"title\" of relation \"posts\" violates not-null constraint`",
+    "\nInvalid `prisma.$executeRawUnsafe()` invocation:\n\n\nRaw query failed. Code: `23502`. Message: `null value in column \"name\" of relation \"users\" violates not-null constraint`",
     {
       code: "P2010",
       meta: {
         driverAdapterError: driverAdapterError({
           originalCode: "23502",
-          originalMessage: "null value in column \"title\" of relation \"posts\" violates not-null constraint",
+          originalMessage: "null value in column \"name\" of relation \"users\" violates not-null constraint",
           kind: "NullConstraintViolation",
           constraint: undefined
         })

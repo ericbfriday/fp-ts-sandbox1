@@ -288,7 +288,7 @@ describe("mapPrismaError (P-codes)", () => {
     expect(mapDbError(e)).toBe(null)
   })
 
-  it("P2010 wrapping 23502, a raw query's NOT NULL violation (captured #120 on Prisma 6; Prisma 7's shape stays U) -> null: raw queries' integrity violations stay defects (decided 2026-12-15)", () => {
+  it("P2010 wrapping 23502, a raw query's NOT NULL violation (captured #120, 2026-12-15, both generations) -> null: raw queries' integrity violations stay defects (decided 2026-12-15)", () => {
     for (const e of [prisma6RawNotNull(), prisma7RawNotNull()]) {
       expect(e).toHaveProperty("code", "P2010")
       expect(mapPrismaError(e)).toBe(null)

@@ -13,8 +13,8 @@ Neon `sourceError` walk (N, option 1 of `2026-12-14-db-neon-sourceerror.md`), wi
 `.size-limit.json` at 1.1 kB (from 1 kB; the two fixes measure 1027 B min+gz together at the
 landed tip), and raw queries' integrity violations stay defects — option 3 declined: a raw query
 is where the app has stepped outside Prisma's types on purpose, the shapes were read from source
-and not provoked when this was written (Prisma 6's raw 23502 shape was provoked later the same
-day — see the `U` list below), and a default status map answers 500 for these tags anyway
+and not provoked when this was written (both generations' raw 23502 shapes were provoked later
+the same day — see the `U` list below), and a default status map answers 500 for these tags anyway
 (RFC-0001 §6).
 
 ## What was found (2026-12-15)
@@ -204,8 +204,8 @@ instead — the same failures, and exit code 1 either way.
 - The agent's recommendation, for what it is worth: A and N in one change, with the gate at 1.1 kB,
   and raw queries left as defects. A is parity with what `mapPgError` already promises and with the
   one prior art this package points at, for 22 B inside the stated bar; N restores a contract the
-  README states. B buys a typed branch for shapes that were read, not provoked (Prisma 6's raw
-  23502 shape was provoked later that day; Prisma 7's were not), and that a default
+  README states. B buys a typed branch for shapes that were read, not provoked when written (both
+  generations' raw 23502 shapes were provoked later that day), and that a default
   status map answers 500 anyway.
 
 ## Not verified (U)
@@ -218,8 +218,18 @@ instead — the same failures, and exit code 1 either way.
   field is refused by the generated client before any query (`PrismaClientValidationError`,
   "Argument `name` must not be null."; the probe counted 0 rows in the table afterwards). One
   reading was wrong: the raw `P2010`'s `meta.message` is PostgreSQL's DETAIL line ("Failing row
-  contains …"), not the "null value in column …" primary message. Still unprovoked (`U`): every
-  Prisma 7 shape here — no Prisma 7 client was generated for that probe.
+  contains …"), not the "null value in column …" primary message. Later still, the second
+  standalone project (`packages/db/capture/prisma7/`, Prisma 7.10.1 + `@prisma/adapter-pg`
+  7.10.1 over pg 8.23.1) provoked Prisma 7's shapes too: the model-query `P2011` (the adapter
+  cause's `constraint` an own prop holding `undefined`, the "(not available)" message) and the
+  raw `P2010` (kind `NullConstraintViolation`, the wrapper carrying the PRIMARY message — unlike
+  Prisma 6's raw P2010) arrived exactly as read, and the required-field refusal is the same
+  `PrismaClientValidationError` as on Prisma 6. Later still, a BEFORE INSERT trigger nulling a
+  NOT NULL column the schema itself requires (schema and database in agreement, the create
+  handing a valid name) was captured on both generations: P2011 as on the drift path — the
+  refusal is about what the client's types allow, not about drift being the only route to the
+  server-side violation. Still unprovoked (`U`): Prisma's `P1002`, the
+  `meta.target` variants, and adapter-pg's `{ fields }` unique shape.
 - The sizes are this machine's (Node 24.18.0, the repo's pinned tsdown and size-limit), one build per
   variant; the comparison with the gate, not the exact byte, is the decision input. The prototypes ran
   under Vitest on Node only — no Bun or Deno leg — and the example app was not rebuilt against them.
