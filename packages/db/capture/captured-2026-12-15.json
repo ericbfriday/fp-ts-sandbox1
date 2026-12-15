@@ -1,6 +1,6 @@
 {
   "harness": "packages/db/capture capture.mjs (issue #120)",
-  "capturedAt": "2026-12-15T22:28:54.585Z",
+  "capturedAt": "2026-12-15T22:54:53.712Z",
   "phase": "killed-idle",
   "phasesSoFar": [
     "queries",
@@ -11,7 +11,9 @@
     "killed-idle",
     "prisma6-p1002",
     "prisma6-not-null",
-    "prisma7-not-null"
+    "prisma7-not-null",
+    "prisma6-unique",
+    "prisma7-unique"
   ],
   "postgres": {
     "version": "PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
@@ -2696,6 +2698,380 @@
         "causeIsOriginal": true
       },
       "note": "schema and database agree on users_required.name; a BEFORE INSERT trigger sets NEW.name := null server-side and the create hands a valid name - a P2011 here is server-side logic, not drift"
+    },
+    {
+      "id": "prisma6-unique-expression",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nUnique constraint failed on the fields: (`lower(email)`)",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "modelName": "users",
+              "target": [
+                "lower(email)"
+              ]
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "lower(email)"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "lower(email)"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "users has a unique index on lower(email) (this probe's DDL) and a base row unique-base@capture.invalid; the create hands the same address in another letter case, so PG's detail is \"Key (lower(email))=(unique-base@capture.invalid) already exists.\" - a function call where the engine's detail parser expects a plain field list"
+    },
+    {
+      "id": "prisma6-unique-raised-detail",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n\nUnique constraint failed on the fields: (`email`)",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "modelName": "users_required",
+              "target": [
+                "email"
+              ]
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "queryEvents": 1,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "email"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "email"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "a BEFORE INSERT trigger on users_required executes raise unique_violation using detail = 'Key (email)=(…) already exists.' - a 23505 with a parseable detail and NO constraint name; the trigger drops itself after recording"
+    },
+    {
+      "id": "prisma6-unique-raised-plain",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n\nUnique constraint failed on the (not available)",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "modelName": "users_required",
+              "target": null
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "queryEvents": 1,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "the same trigger shape raising unique_violation with a message and NO detail - a 23505 with neither constraint nor detail for the engine's parser; the trigger drops itself after recording"
+    },
+    {
+      "id": "prisma6-unique-control",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nUnique constraint failed on the fields: (`email`)",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "modelName": "users",
+              "target": [
+                "email"
+              ]
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 1
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "email"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "email"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "the ordinary duplicate insert against users.email unique (the row the queries phase seeds) - expected the 2026-11-17 shape (meta.target [\"email\"]); dbRowsAfter is the seeded row still alone"
+    },
+    {
+      "id": "prisma7-unique-expression",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nUnique constraint failed on the constraint: `users_email_lower_key`",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "UniqueConstraintViolation",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "originalCode": "23505",
+                    "originalMessage": "duplicate key value violates unique constraint \"users_email_lower_key\"",
+                    "kind": "UniqueConstraintViolation",
+                    "constraint": {
+                      "index": "users_email_lower_key"
+                    },
+                    "table": "users"
+                  }
+                }
+              },
+              "modelName": "users"
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_lower_key"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_lower_key"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "users has a unique index on lower(email) (this probe's DDL) and a base row unique-base@capture.invalid; the create hands the same address in another letter case, so PG's detail is \"Key (lower(email))=(unique-base@capture.invalid) already exists.\" and PG names the index users_email_lower_key"
+    },
+    {
+      "id": "prisma7-unique-raised-detail",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n\nUnique constraint failed on the fields: (`email`)",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "modelName": "users_required",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "UniqueConstraintViolation",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "originalCode": "23505",
+                    "originalMessage": "unique_violation",
+                    "kind": "UniqueConstraintViolation",
+                    "constraint": {
+                      "fields": [
+                        "email"
+                      ]
+                    },
+                    "table": "<undefined>"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "queryEvents": 0,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "email"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "email"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "a BEFORE INSERT trigger on users_required executes raise unique_violation using detail = 'Key (email)=(…) already exists.' - a 23505 with a parseable detail and NO constraint name; the trigger drops itself after recording"
+    },
+    {
+      "id": "prisma7-unique-raised-plain",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n\nUnique constraint failed on the (not available)",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "modelName": "users_required",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "UniqueConstraintViolation",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "originalCode": "23505",
+                    "originalMessage": "email already registered (capture-unique-plain)",
+                    "kind": "UniqueConstraintViolation",
+                    "constraint": "<undefined>",
+                    "table": "<undefined>"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "queryEvents": 0,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "the same trigger shape raising unique_violation with a message and NO detail - a 23505 with neither constraint nor detail; the trigger drops itself after recording"
+    },
+    {
+      "id": "prisma7-unique-control",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nUnique constraint failed on the constraint: `users_email_key`",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "UniqueConstraintViolation",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "originalCode": "23505",
+                    "originalMessage": "duplicate key value violates unique constraint \"users_email_key\"",
+                    "kind": "UniqueConstraintViolation",
+                    "constraint": {
+                      "index": "users_email_key"
+                    },
+                    "table": "users"
+                  }
+                }
+              },
+              "modelName": "users"
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 1
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "the ordinary duplicate insert against users.email unique (the row the queries phase seeds) - expected the 2026-11-17 shape (constraint { index: \"users_email_key\" }); dbRowsAfter is the seeded row still alone"
     }
   ],
   "prisma": {
