@@ -181,12 +181,14 @@ const firstOf = (u: unknown): string | undefined => firstString([Array.isArray(u
 /**
  * Where Prisma says a constraint failed. Two generations of shape (see test/_fixtures.ts):
  * - Rust engine (Prisma <= 6): `meta.target` = field names (P2002), `meta.constraint` (P2003,
- *   and for `P2011` the column names, as an array). Read 2026-12-14 from the query engine's
- *   source at Prisma 6.19.3's commit, not provoked: on PostgreSQL `target` is the field names
- *   parsed from the error's detail text, or — when the text does not parse — `null`
- *   (`CannotParse`, via serde's untagged serialization; the `null` itself is not provoked). The
- *   plain index-name string is MySQL's shape. All three are read structurally: the array gives
- *   `field`, the string `constraint`, `null` neither.
+ *   and for `P2011` the column names, as an array). `meta.target` is read 2026-12-14 from the
+ *   query engine's source at Prisma 6.19.3's commit, not provoked: on PostgreSQL `target` is
+ *   the field names parsed from the error's detail text, or — when the text does not parse —
+ *   `null` (`CannotParse`, via serde's untagged serialization; the `null` itself is not
+ *   provoked). The plain index-name string is MySQL's shape. All three are read structurally:
+ *   the array gives `field`, the string `constraint`, `null` neither. The `P2011` array IS
+ *   provoked (captured 2026-12-15, `packages/db/capture`): `["name"]` through schema/DB drift,
+ *   `[]` through a NOT NULL domain.
  * - Driver adapters (Prisma 7): `meta.driverAdapterError.cause.constraint` is `{ index }`
  *   or `{ fields }`.
  */
@@ -228,16 +230,18 @@ const prismaCode = (node: Probe): string | undefined =>
  * `P2010` (raw query) / `P2039` (Prisma 7 model query) when the SQLSTATE they wrap is one
  * `mapPgError` reads as a connection failure (`meta.code` on Prisma 6,
  * `meta.driverAdapterError.cause.code` on Prisma 7). Verified against Prisma 6.19 (Rust engine)
- * and 7.10 (`@prisma/adapter-pg`) on PostgreSQL 16, except P1002 and the `P2011` shapes (`U`,
- * read from the vendors' source at 6.19.3 and 7.10.1, not provoked). Deliberately not read
+ * and 7.10 (`@prisma/adapter-pg`) on PostgreSQL 16. Prisma 6's `P2011` model-query shapes
+ * (`meta.constraint` `["name"]` through schema/DB drift and `[]` through a NOT NULL domain) and
+ * its raw `P2010` wrapping 23502 are captured (2026-12-15,
+ * `packages/db/capture/capture-prisma-not-null.mjs`); still `U`, read from the vendors' source,
+ * not provoked: P1002 and Prisma 7's `P2011`/raw `P2010` shapes. Deliberately not read
  * (#99): a Prisma 6 model query cut off by 57P01 throws `PrismaClientUnknownRequestError` with
  * no code, the SQLSTATE only inside Rust debug text. Deliberately not mapped (decided
  * 2026-12-15, `docs/decisions/2026-12-15-db-prisma-not-null.md`): a RAW query's integrity
  * violations — `P2010` wrapping `23502`, `23503` or `23505` — stay `null` (the caller's defect
  * lane), and so does such a SQLSTATE under `P2039`, a pair no source read produced. A raw query
- * is where the app has stepped outside Prisma's types on purpose, the shapes are read from
- * source and not provoked, and a default status map answers 500 for these tags anyway
- * (RFC-0001 §6). Returns `null` otherwise.
+ * is where the app has stepped outside Prisma's types on purpose, and a default status map
+ * answers 500 for these tags anyway (RFC-0001 §6). Returns `null` otherwise.
  */
 export function mapPrismaError(
   e: unknown

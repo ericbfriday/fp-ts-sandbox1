@@ -12,12 +12,16 @@ gate and raw queries. The agent's judgment: prototype A (with Prisma 6's column 
 Neon `sourceError` walk (N, option 1 of `2026-12-14-db-neon-sourceerror.md`), with db's gate in
 `.size-limit.json` at 1.1 kB (from 1 kB; the two fixes measure 1027 B min+gz together at the
 landed tip), and raw queries' integrity violations stay defects — option 3 declined: a raw query
-is where the app has stepped outside Prisma's types on purpose, the shapes are read from source
-and not provoked, and a default status map answers 500 for these tags anyway (RFC-0001 §6).
+is where the app has stepped outside Prisma's types on purpose, the shapes were read from source
+and not provoked when this was written (Prisma 6's raw 23502 shape was provoked later the same
+day — see the `U` list below), and a default status map answers 500 for these tags anyway
+(RFC-0001 §6).
 
 ## What was found (2026-12-15)
 
-**Prisma 6.19.3** (prisma/prisma-engines at tag `6.19.3`; read, not provoked): SQLSTATE `23502`
+**Prisma 6.19.3** (prisma/prisma-engines at tag `6.19.3`; read first, provoked later the same
+day by `packages/db/capture/capture-prisma-not-null.mjs` — both model-query shapes below arrived
+exactly as read): SQLSTATE `23502`
 becomes the user-facing error `P2011`, "Null constraint violation on the {constraint}"
 (`libs/user-facing-errors/src/query_engine/mod.rs` 139–143), with the column PostgreSQL names in
 `meta.constraint`, an array (`quaint/src/connector/postgres/error.rs` 73–76; a field list is
@@ -48,7 +52,9 @@ of its own ("everything else→`500` as `InternalDefect`"), so a default status 
 way; the mapped value buys the branch (`NotNullViolation.is`, the column name under Prisma 6), not a
 different answer. And a NOT NULL violation that reaches the database on a model query is more often
 a bug than bad input, Prisma's generated input types refusing an omitted required field (`U`: not
-checked against a generated client) — the argument for leaving it a defect.
+checked against a generated client — checked later the same day for an explicit `null`: the
+generated 6.19.3 client refuses it before any query, `PrismaClientValidationError`, see the `U`
+list) — the argument for leaving it a defect.
 
 ## Why Prisma does this (read from the vendors' source)
 
@@ -198,22 +204,32 @@ instead — the same failures, and exit code 1 either way.
 - The agent's recommendation, for what it is worth: A and N in one change, with the gate at 1.1 kB,
   and raw queries left as defects. A is parity with what `mapPgError` already promises and with the
   one prior art this package points at, for 22 B inside the stated bar; N restores a contract the
-  README states. B buys a typed branch for shapes that are read, not provoked, and that a default
+  README states. B buys a typed branch for shapes that were read, not provoked (Prisma 6's raw
+  23502 shape was provoked later that day; Prisma 7's were not), and that a default
   status map answers 500 anyway.
 
 ## Not verified (U)
 
-- Nothing here was provoked against a database: `P2011` in both generations and the raw-query shapes
-  on Prisma 7 are read from the vendors' source (the fixtures carry `U`); no Prisma client threw any
-  of them.
+- Nothing here was provoked when the note was written. Later the same day the capture harness's
+  NOT NULL probe (`packages/db/capture/capture-prisma-not-null.mjs`, PostgreSQL 16.16) provoked
+  the Prisma 6 shapes: both model-query `P2011` variants arrived exactly as read (`meta.constraint`
+  `["name"]` through schema/DB drift — NOT NULL in the database, optional in `schema.prisma` —
+  and `[]` through a NOT NULL domain), and a `null` handed from plain JavaScript to a REQUIRED
+  field is refused by the generated client before any query (`PrismaClientValidationError`,
+  "Argument `name` must not be null."; the probe counted 0 rows in the table afterwards). One
+  reading was wrong: the raw `P2010`'s `meta.message` is PostgreSQL's DETAIL line ("Failing row
+  contains …"), not the "null value in column …" primary message. Still unprovoked (`U`): every
+  Prisma 7 shape here — no Prisma 7 client was generated for that probe.
 - The sizes are this machine's (Node 24.18.0, the repo's pinned tsdown and size-limit), one build per
   variant; the comparison with the gate, not the exact byte, is the decision input. The prototypes ran
   under Vitest on Node only — no Bun or Deno leg — and the example app was not rebuilt against them.
 - The prior art was read, not run: no library was installed or executed. `@effect/sql-pg`'s reason
   classes were read from its own `classifySqlState`, not from `effect`'s `SqlError.ts`. The registry
   search covered six keyword queries, first twelve results each.
-- "A NOT NULL violation on a model query is more often a bug than bad input" is a judgement; no
-  Prisma client was generated to check what its input types refuse.
+- "A NOT NULL violation on a model query is more often a bug than bad input" is a judgement. The
+  generated 6.19.3 client was since checked for an explicit `null` (it refuses before any query,
+  first bullet); whether refusals make the database-side violation rarer in practice is still a
+  judgement.
 - `@unthrown/drizzle@0.3.0` peers `drizzle-orm ^1.0.0-rc.5-0`, `pg ^8.16.0` and `unthrown ^5.10.0`
   (its `package.json`). This repo's captures used drizzle-orm 0.45.4; whether the two install
   together was not tried.
