@@ -41,8 +41,13 @@ through, so the client gets hono's `text/plain`, not a Problem, and `report` is 
 
 A related answer, on every version: with the right `Content-Type` and a body that is empty or not
 JSON, hono answers its own `400` `Malformed JSON in request body`, as text, before the schema runs
-(measured for `json` on 4.10.0, 4.13.24, 4.13.27 and 5.0.3). So an `sv` route has two answers that
-are not Problems, and its types know neither: `SvMiddleware` declares
+(measured for `json` on 4.10.0, 4.13.24, 4.13.27 and 5.0.3). For `form` (measured on 4.10.0,
+4.13.27 and 5.0.3): a `multipart/form-data` request whose body is empty or not multipart, or
+whose header names no boundary, is hono's own `400` `Malformed FormData request. Failed to parse
+body as FormData.`; an empty `application/x-www-form-urlencoded` body is a valid empty form,
+validated as `{}`; a bad percent-escape is kept as sent (`name=%zz` arrives as `{ name: "%zz" }`).
+So an `sv` route has three answers that are not Problems, and its types know none of them:
+`SvMiddleware` declares
 `TypedResponse<Problem, 422, "json">`, and `hono.test-d.ts` pins a client's status as `201 | 422`.
 
 ### The peer floor is stricter still
@@ -59,9 +64,17 @@ accepting schema and a valid body:
 | `Application/JSON`, `APPLICATION/JSON`, `application/json ; charset=utf-8`                             | **not read**  | read    | read     |
 | `text/json`, `application/x-json`                                                                     | not read      | not read | not read |
 
-For `form` on 4.10.0 (measured there only): `multipart/form-data; boundary=…` and
-`application/x-www-form-urlencoded` with parameters are read; `multipart/form-data; boundary=…;
-charset=UTF-8` and `Multipart/Form-Data` are not.
+For `form`, measured the same day on three versions (4.10.0 again) with `sv("form", …)`, an
+accepting schema and a valid body:
+
+| `Content-Type`                                                   | 4.10.0        | 4.13.27 | 5.0.3 |
+| ---------------------------------------------------------------- | ------------- | ------- | ----- |
+| `multipart/form-data; boundary=…`, the boundary also quoted      | read          | read    | read  |
+| `application/x-www-form-urlencoded`, with and without parameters | read          | read    | read  |
+| `multipart/form-data; boundary=…; charset=UTF-8`                 | **not read**  | read    | read  |
+| `Multipart/Form-Data`, `MULTIPART/FORM-DATA`                     | **not read**  | read    | read  |
+| `Application/X-WWW-Form-Urlencoded`                              | **not read**  | read    | read  |
+| two media types                                                  | not read      | 400     | 400   |
 
 ## Why it happens (read from hono's published source)
 
@@ -206,8 +219,8 @@ that let the handler run without the request's data.
    `json`; B refuses it.
 5. Should hono be told that the advisory's remaining spellings produce the same effect? Filing an
    issue is outward-facing and is not done.
-6. Should hono's two text answers from an `sv` route (the comma case, the unparsable body) become
-   Problems too? Neither is in this note's prototypes.
+6. Should hono's three text answers from an `sv` route (the comma case, the unparsable JSON body,
+   the unparsable form body) become Problems too? None is in this note's prototypes.
 
 Until then the README says what to send, and `sv-unread-body.test.ts` pins each row above, per
 version.
@@ -223,7 +236,5 @@ version.
   with no `Content-Type` at all. Firefox and Safari were not measured.
 - Whether hono would change the missing and wrong media type cases: no upstream request was found,
   and none was filed.
-- The `form` spelling table on versions other than 4.10.0, and hono's form answers to an empty or
-  unparsable body.
 - The test's version switch assumes that a prerelease of 4.13.27 or 5.0.3, and a later minor,
   carry the guard. A version that did not would fail the branch that then runs, not pass silently.
