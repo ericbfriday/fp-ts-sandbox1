@@ -38,30 +38,43 @@
  *
  * **T3 Env interop** (report: interop, don't compete): T3 Env (`@t3-oss/env-core`) owns the
  * *shape definition* UX (client/server splitting, per-environment schema selection). Checked
- * against its docs and source at 0.13.11: `createEnv` has no `validation` option, and a failed
- * validation logs every raw vendor issue (which can echo a value) and throws
- * `Error("Invalid environment variables")`. To validate through `parseEnv` instead, return a
- * Standard Schema from its `createFinalSchema` option and throw from `onValidationError`, which
- * then receives variable names only. T3 Env calls `createFinalSchema` on the client as well, where
- * the server variables are absent: branch on the `isServer` argument it is given, or keep the
- * hook in a server-only module. A fragment of `createEnv`'s options object; `ignore`, as above,
- * and because `@t3-oss/env-core` is not a dependency of this package:
- * ```ts ignore
- * server: { DATABASE_URL: z.string().url() }, // the shape: which variables exist, and where
- * runtimeEnv: process.env,
- * createFinalSchema: (): StandardSchemaV1<EnvLike, { DATABASE_URL: string }> => ({
- *   "~standard": {
- *     version: 1,
- *     vendor: "friday-friday",
- *     validate: (value) => {
- *       const r = parseEnv(EnvSchema, value as EnvLike) // it is the runtimeEnv record
- *       return r.ok ? { value: r.value } : { issues: r.error.issues }
+ * against its shipped source at 0.13.11 — this package's dev-only fixture, pinned exactly so a
+ * range cannot re-resolve these checked facts onto an unverified version: `createEnv` has no
+ * `validation` option, and a failed validation writes every raw vendor issue (which can echo a
+ * value) to `console.error`, then throws a bare `Error("Invalid environment variables")` — the
+ * issues reach the log, not the error. To validate through `parseEnv` instead, return a Standard
+ * Schema from its `createFinalSchema` option and throw from `onValidationError`, which then
+ * receives variable names only. T3 Env calls `createFinalSchema` on the client as well, where the
+ * server variables are absent: branch on the `isServer` argument it is given, or keep the hook in
+ * a server-only module (the recipe below is the server case). The doc-snippet gate compiles it,
+ * and `packages/env/test/t3-env.test.ts` runs it against the fixture:
+ * ```ts
+ * import { parseEnv, type EnvLike } from "@friday-friday/env"
+ * import type { StandardSchemaV1 } from "@friday-friday/schema"
+ * import { createEnv } from "@t3-oss/env-core"
+ * import { z } from "zod"
+ *
+ * const EnvSchema = z.object({ DATABASE_URL: z.string().url() })
+ *
+ * const env = createEnv({
+ *   server: { DATABASE_URL: z.string().url() }, // the shape: which variables exist, and where
+ *   runtimeEnv: process.env,
+ *   createFinalSchema: (): StandardSchemaV1<EnvLike, { DATABASE_URL: string }> => ({
+ *     "~standard": {
+ *       version: 1,
+ *       vendor: "friday-friday",
+ *       validate: (value) => {
+ *         const r = parseEnv(EnvSchema, value as EnvLike) // it is the runtimeEnv record
+ *         return r.ok ? { value: r.value } : { issues: r.error.issues }
+ *       }
  *     }
+ *   }),
+ *   // without this hook T3 Env's default writes the raw issues and throws its bare Error
+ *   onValidationError: (issues) => {
+ *     throw new Error(`Invalid environment variables: ${JSON.stringify(issues)}`)
  *   }
- * }),
- * onValidationError: (issues) => {
- *   throw new Error(`Invalid environment variables: ${JSON.stringify(issues)}`)
- * }
+ * })
+ * // env: { readonly DATABASE_URL: string } — typed from createFinalSchema's output
  * ```
  * For everything else, `parseEnv(schema)` at module load is the whole story: the Result is
  * plain data, so failures can be surfaced, logged, or defaulted without a throw at import
