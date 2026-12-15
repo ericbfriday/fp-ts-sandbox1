@@ -188,7 +188,7 @@ instead — the same failures, and exit code 1 either way.
    of relation "posts" …`). Codes are read, not messages (#99); the same text on any other error would
    map too.
 
-## For Eric to decide
+## Decided (was: for Eric to decide)
 
 - **Map `P2011` (A), or leave it documented (option 4)?**
 - **If mapping, where does db's entry in `.size-limit.json` go** — 1.05 kB for the two fixes, or 1.1 kB

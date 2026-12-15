@@ -1,7 +1,12 @@
 # 2026-12-12 — tRPC's `shape.message` follows the same wire contract as `data.friday_friday` (#122 follow-up)
 
-**Status: awaiting the maintainer's review** (a behavior change to the output of a shipped export,
-`@friday-friday/trpc`'s `errorFormatter`; nothing is published until Eric says so, AGENTS.md).
+**Status: accepted (2026-12-15); implemented in `a58f867`.** A behavior change to the output of a
+shipped export, `@friday-friday/trpc`'s `errorFormatter`; nothing is published until Eric says so
+(AGENTS.md).
+
+**Decision (2026-12-15).** Eric delegated the sign-off. Accepted: for an infrastructure tag,
+`shape.message` carries the stand-in core's `toProblem` produces, never the raw message; a caller
+who wants the raw text opts in with `errorFormatter({ safeProps: ["message"] })`.
 
 Design Report §5.3 "tRPC v11 (`@fl/trpc`)" fixes the error channel's contract: "Err(e) becomes
 `throw new TRPCError({ code: map[e._tag], cause: e })`, and the suite's `errorFormatter` writes

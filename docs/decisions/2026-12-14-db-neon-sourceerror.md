@@ -191,7 +191,7 @@ bytes (the number `pnpm run size` compares with the 1 kB limit), `vitest run pac
    messages (#99); this exact text on any other error would map too, and the one message-read
    exception (Prisma 6's lazy connect) is scoped to a named class for that reason.
 
-## For Eric to decide
+## Decided (was: for Eric to decide)
 
 - Option 1, 2, or 3 — and if 1 or 2, whether the budget moves (option 4), and by how much. The
   budget question is shared with `2026-12-15-db-prisma-not-null.md`: one number settles both.

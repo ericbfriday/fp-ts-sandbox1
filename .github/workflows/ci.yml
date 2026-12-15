@@ -126,7 +126,8 @@ jobs:
       - run: pnpm run check
       - run: pnpm exec vitest run "packages/${{ matrix.pkg }}"
 
-  # hono 5 support is PENDING ERIC'S DECISION (docs/decisions/2026-12-12-hono-5.md). This job is
+  # hono 5 is outside the peer range by decision (2026-12-15, docs/decisions/2026-12-12-hono-5.md).
+  # This job is
   # deliberately separate from `peer-floor` and NOT a matrix row: the peer-floor matrix tests the
   # range's LOWER bound (hono 4.10.0, docs/decisions/2026-11-19-peer-floors.md), and tooling/gates
   # fails a peer range with `||` — so hono 5 cannot join the floor without Eric widening the range

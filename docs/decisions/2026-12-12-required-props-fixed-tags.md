@@ -1,6 +1,13 @@
 # 2026-12-12 — Requiring the required props of a fixed tag (#123, extends ADR-0003 to a fourth rule)
 
-**Status: proposed (awaiting Eric).**
+**Status: accepted (2026-12-15); implemented in `442ca59` and `bb49bdc`.**
+
+**Decision (2026-12-15).** Eric delegated the sign-off. The note is accepted as implemented: the
+types and the fourth rule stay as recorded, and the fourth rule stays its own rule (a fold into a
+combined rule is deferred until a reason to couple the diagnostics appears). The generic-wrapper
+residual keeps its one sentence in the RFC and gets no lint heuristic: TypeScript cannot check a
+generic body per instantiation, so a heuristic would guess from syntax and flag legitimate helpers
+for app tags.
 
 ## The bug (#123)
 
@@ -78,9 +85,11 @@ Every statement in this section was probed on TS 7.0.2 and 6.0.3, with the same 
   is the same escape. Assigning `taggedError` to a contextual signature typed on the unconstrained
   overload (`const f: (t: "ValidationFailure") => () => ErrorFactory<"ValidationFailure", {}> = taggedError`)
   compiles too, exactly as before #123.
-- **TypeScript 7.1-beta**: unverified locally (`U`); the dispatch is plain conditional types and
-  mapped types declared once and referenced, so the known 7.1 deferred-conditional identity quirk
-  should not bite.
+- **TypeScript 7.1-beta**: unverified locally when this was written (`U`); the dispatch is plain
+  conditional types and mapped types declared once and referenced, so the known 7.1
+  deferred-conditional identity quirk should not bite. It does not: PR #128's
+  `typecheck (TypeScript 7.1-beta)` job (`typescript` 7.1.0-beta: `pnpm run check` and
+  `pnpm run test:types`) passed on 2026-12-15 with this change in the stack (run 49591824333).
 
 ## Alternatives rejected, with measured costs (type-instantiation budget, TS 7.0.2)
 
@@ -92,7 +101,7 @@ Every statement in this section was probed on TS 7.0.2 and 6.0.3, with the same 
 | one signature, conditional DEFAULT | 4959 | default fails the deferred-constraint declaration check (TS2344); once worked around, budget blows up |
 | **two overloads + inline distributive swap (chosen)** | **3878** | generic pass-through not guarded (accepted, see above) |
 
-## Open design choice for the maintainer
+## Decided (was: open design choice for the maintainer)
 
 Whether the fourth rule stays a separate rule or folds into a future combined rule; and whether
 the generic-wrapper residual (a fixed tag through `<T extends string>` is unguarded) deserves a

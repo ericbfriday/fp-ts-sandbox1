@@ -49,8 +49,9 @@
  * body" on both majors (see the respond doc comment). NOT verified / NOT absorbed on 5.x:
  * for a non-Error throw `report` receives hono 5's wrapper Error, not the raw value — the
  * wrapper has no marker and cannot be unwrapped reliably (see onErrorHandler doc comment).
- * hono 5 support is PENDING ERIC'S DECISION: docs/decisions/2026-12-12-hono-5.md (v4 gets
- * security fixes only until end of April 2027, per the v5.0.0 release notes).
+ * hono 5 is outside the peer range by decision (2026-12-15, docs/decisions/2026-12-12-hono-5.md).
+ * Moving to it is the maintainer's call: when hono 4's security fixes end (April 2027, per the
+ * v5.0.0 release notes) or when the maintainer's own apps move to v5.
  */
 import type { Result, TaggedError } from "@friday-friday/core"
 import { type Problem, PROBLEM_CONTENT_TYPE, toDefect, toProblem } from "@friday-friday/core/wire"

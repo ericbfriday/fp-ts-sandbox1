@@ -1,7 +1,15 @@
 # 2026-12-14 — `/*#__PURE__*/`: where it belongs, and eight that did nothing
 
-**Status: proposed (awaiting Eric).** No behavior changes: `packages/core/dist` and
-`packages/query/dist` are byte-identical. What this touches is the wording of a locked decision.
+**Status: accepted (2026-12-15): the errata reading.** No behavior changes: `packages/core/dist`
+and `packages/query/dist` are byte-identical. What this touches is the wording of a locked
+decision.
+
+**Decision (2026-12-15).** Eric delegated the sign-off. 1. The errata reading is accepted, and
+IDEA.md §4.5 carries a one-sentence errata pointing here and at RFC-0001 §4's errata block: an
+annotation belongs where there is a call to annotate, so unused exports tree-shake. The eight
+comments stay gone. 2. The quick gate keeps scanning `packages/*/src`: `tooling/eslint-plugin`
+carries no annotations, and its build already fails on one Rolldown cannot use, as every package's
+does (its `tsdown.config.ts` lists `tooling/gates/src/strict-annotations.ts`).
 
 ## The locked sentence
 
@@ -78,7 +86,7 @@ below the regex literal with an apostrophe in `packages/db/src/index.ts`, the db
 that line while the quicker check passes it. The nine differences above are the quicker check's;
 the build has none of them.
 
-## For Eric to decide
+## Decided (was: for Eric to decide)
 
 1. IDEA.md §4.5 itself is untouched. Accept the errata reading — "separate named exports,
    annotated where there is a call to annotate, so unused ones tree-shake" — or keep the literal

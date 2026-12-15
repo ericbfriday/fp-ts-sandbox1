@@ -142,7 +142,7 @@ The infrastructure tags are the three whose `/wire` default status is above 500 
 `errorFormatter()` falls back to tRPC's default error shape, which forwards `cause.message` raw —
 pair them; and in development tRPC's own `data.stack` still embeds the message line (dev is a
 trusted channel; documented limit). The `shape.message` rule is the 2026-12-12 change recorded in
-docs/decisions/2026-12-12-trpc-shape-message.md, awaiting the maintainer's review.
+docs/decisions/2026-12-12-trpc-shape-message.md, accepted 2026-12-15.
 
 ## API
 
