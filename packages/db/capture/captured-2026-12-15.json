@@ -1,6 +1,6 @@
 {
   "harness": "packages/db/capture capture.mjs (issue #120)",
-  "capturedAt": "2026-12-15T17:37:46.071Z",
+  "capturedAt": "2026-12-15T22:28:54.245Z",
   "phase": "killed-idle",
   "phasesSoFar": [
     "queries",
@@ -9,7 +9,8 @@
     "crash-57p02",
     "shutdown-57p03",
     "killed-idle",
-    "prisma6-p1002"
+    "prisma6-p1002",
+    "prisma6-not-null"
   ],
   "postgres": {
     "version": "PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
@@ -2293,6 +2294,181 @@
         "props": {},
         "causeIsOriginal": true
       }
+    },
+    {
+      "id": "prisma6-not-null-column",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nNull constraint violation on the fields: (`name`)",
+          "ownProps": {
+            "code": "P2011",
+            "meta": {
+              "modelName": "users",
+              "constraint": [
+                "name"
+              ]
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "name"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "name"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "users.name is text NOT NULL in the database (added by this probe's ALTER) and String? in schema.prisma; the create hands an explicit null"
+    },
+    {
+      "id": "prisma6-not-null-domain",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nNull constraint violation on the fields: ()",
+          "ownProps": {
+            "code": "P2011",
+            "meta": {
+              "modelName": "users",
+              "constraint": []
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.dom is of type email_domain (a text domain with NOT NULL, created by the queries phase); PostgreSQL names no column for a domain's violation"
+    },
+    {
+      "id": "prisma6-not-null-required-refused",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientValidationError",
+          "name": "PrismaClientValidationError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n{\n  data: {\n    email: \"not-null-required-probe@capture.invalid\",\n+   name: String\n  }\n}\n\nArgument `name` must not be null.",
+          "ownProps": {
+            "name": "PrismaClientValidationError",
+            "clientVersion": "6.19.3"
+          }
+        },
+        "queryEvents": 0,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": null,
+      "mapDbError": null,
+      "note": "users_required.name is String in schema.prisma and its twin table has name text NOT NULL; a PrismaClientValidationError with queryEvents 0 means the client refused before any query, a P2011 means the null reached PostgreSQL"
+    },
+    {
+      "id": "prisma6-not-null-control",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "no-error",
+        "row": {
+          "id": 999998,
+          "email": "not-null-control-probe@capture.invalid",
+          "name": "capture-ok",
+          "dom": "not-null-control-probe@capture.invalid"
+        },
+        "queryEvents": 3,
+        "dbRowsAfter": 1
+      },
+      "mapPrismaError": null,
+      "mapDbError": null,
+      "note": "the same insert with name: \"capture-ok\" and a non-null dom succeeds; row is the client's read-back by email, dbRowsAfter the pg row count afterwards, queryEvents the Prisma query log events the action emitted"
+    },
+    {
+      "id": "prisma6-raw-not-null",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.$executeRawUnsafe()` invocation:\n\n\nRaw query failed. Code: `23502`. Message: `Failing row contains (999999, raw-not-null-probe@capture.invalid, null, capture-domain-default).`",
+          "ownProps": {
+            "code": "P2010",
+            "meta": {
+              "code": "23502",
+              "message": "Failing row contains (999999, raw-not-null-probe@capture.invalid, null, capture-domain-default)."
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": null,
+      "mapDbError": null,
+      "note": "$executeRawUnsafe of an INSERT that puts NULL into users.name (text NOT NULL)"
+    },
+    {
+      "id": "prisma6-not-null-trigger",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n\nNull constraint violation on the fields: (`name`)",
+          "ownProps": {
+            "code": "P2011",
+            "meta": {
+              "modelName": "users_required",
+              "constraint": [
+                "name"
+              ]
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "queryEvents": 1,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "name"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "name"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "schema and database agree on users_required.name; a BEFORE INSERT trigger sets NEW.name := null server-side and the create hands a valid name - a P2011 here is server-side logic, not drift"
     }
   ],
   "prisma": {
