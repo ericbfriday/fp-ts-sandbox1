@@ -47,13 +47,17 @@ jobs:
       matrix:
         # Matrix approach: install the frozen lockfile (pins TS 7.0), then swap the root
         # `typescript` devDependency for an npm alias of the target version, e.g.
-        #   pnpm add -D -w typescript@npm:typescript@~6.0.3
+        #   pnpm add -D -w typescript@npm:typescript@6.0.3
         # Everything that runs `tsc` (pnpm run check, vitest --typecheck) then resolves
         # that version. The lockfile change is throwaway and never committed.
         # tooling/eslint-plugin keeps its own pinned typescript ~6.0 and is unaffected.
         # The empty spec means "use the lockfile version" (7.0.x, the repo default).
+        # Specs are exact versions. A range does not fail under minimumReleaseAge
+        # (pnpm-workspace.yaml): pnpm resolves the newest version at least 24 h old, so every
+        # run would move to a newer patch the day after it is published. An exact version
+        # stays where it was pinned (DEVELOPER.md, "Supply-chain policy").
         ts:
-          - { name: "6.0", spec: "~6.0.3" }
+          - { name: "6.0", spec: "6.0.3" }
           - { name: "7.0", spec: "" }
           - { name: "7.1-beta", spec: "7.1.0-beta" }
     steps:

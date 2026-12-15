@@ -29,11 +29,11 @@
  *
  * Peer range: `^4.10` — floor 4.10.0, the version CI's peer-floor matrix tests
  * (docs/decisions/2026-11-19-peer-floors.md; the `^5.0.0-0` arm was dropped there as untested).
- * The devDependency pin is hono 4.13.27 (newest 4.13.x, verified 2026-12-15; the old
- * "4.13.19 violates minimumReleaseAge" claim is obsolete — this repo sets no
- * `minimumReleaseAge`, and pnpm's built-in 24 h window is non-strict: it fails no install
- * (DEVELOPER.md "Supply-chain policy", measured 2026-12-15). The pin is simply older than a
- * day, as that section asks.
+ * The devDependency pin is hono 4.13.27 (newest 4.13.x, verified 2026-12-15). The old "4.13.19
+ * violates minimumReleaseAge" claim was obsolete when it was written — the repo then set no
+ * `minimumReleaseAge` — and the window has been a gate since later that day: `pnpm-workspace.yaml`
+ * sets `minimumReleaseAge: 1440`, so `pnpm add` refuses a version younger than a day
+ * (DEVELOPER.md "Supply-chain policy", measured 2026-12-15).
  *
  * hono 5 (5.0.1, stable since 2026-12-08) was verified live on 2026-12-12: the full suite
  * (runtime + type tests) and `pnpm run check` pass against it; HTTPException passthrough keeps
