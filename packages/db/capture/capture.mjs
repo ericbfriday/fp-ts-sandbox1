@@ -575,10 +575,13 @@ const doc = {
   node: process.version,
   mappers: "mapPgError/mapDbError imported live from ../src/index.ts (node --conditions=@friday-friday/source, plain Node 24 type stripping)",
   drivers: versions(),
-  // capture-prisma.mjs writes this block into the same document. This script rebuilds the
-  // document, so a phase of it that runs after the probe (the README's order) must carry the
-  // block over; without this line five phases silently dropped it.
+  // capture-prisma.mjs and the capture-prisma7-*.mjs siblings write these blocks into the same
+  // document. This script rebuilds the document, so a phase of it that runs after the probes
+  // (the README's order) must carry the blocks over; without these lines the phases silently
+  // dropped them (measured 2026-12-16: a rerun of the queries phase on the committed document
+  // kept `prisma` but dropped `prisma7`).
   ...(previous?.prisma === undefined ? {} : { prisma: previous.prisma }),
+  ...(previous?.prisma7 === undefined ? {} : { prisma7: previous.prisma7 }),
   scenarios: [...(previous?.scenarios ?? [])]
 }
 
