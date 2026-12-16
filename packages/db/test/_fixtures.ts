@@ -203,6 +203,26 @@
  * {@link prisma7UniqueByFields}) — the 2026-12-15
  * paragraph's Prisma 6 and Prisma 7 P2011/P2010 shapes are all captured now (see those fixtures'
  * comments; the `capture/prisma7/` probe generated the second client).
+ *
+ * Since 2026-12-16 the Captured label is literal: EVERY fixture whose comment says Captured is
+ * a dump of its entry in `capture/captured-2026-12-15.json` (96 entries) field for field —
+ * `message`, `name`, and every own prop the capture recorded, the present-`undefined` ones and
+ * pg's wire `length` included — and `test/captured-fixtures.test.ts` holds each one to the
+ * document with `toStrictEqual` (37 pairs, plus the fetch failure compared through its
+ * serialized `cause` chain). The one pin that is not an own-props dump:
+ * {@link pgSaslProtocolViolation} is held field by field to the raw-tcp entry's parsed
+ * ErrorResponse (S/V/C/M/F/L/R) because that entry records the wire response, not a driver
+ * error object. The pass that made the nineteen non-Prisma fixtures literal also replaced the
+ * 2026-11-17/19 Linux-session values with the harness's (this capture machine is macOS):
+ * socket errnos -61/-60/-54 where the sessions had -111/-110/-104, the harness's addresses
+ * (the refused 127.0.0.1:55434, the silent 127.0.0.1:55433, the backlog listener on
+ * 127.0.0.1:55440 and the dropped-SYN target 192.0.2.1:5432) where five fixtures had
+ * 10.0.0.5:5432, `db.invalid` for the DNS name, postgres-js 4.3.0's query-prop-free
+ * connection errors where the 4.1.1 transcription carried `query`/`parameters`/`args`/`types`,
+ * and the Bind 08P01's `line` 1733 where 16.15's had been 1731. The seven remaining
+ * provoked-but-trimmed fixtures above (the 2026-11-17 integrity shapes and their postgres-js
+ * twins) keep that trimmed form: their doc comments carry no Captured label, and no mapper
+ * reads the fields a dump would add.
  */
 
 /** Rebuilt pg-protocol `DatabaseError`: `name` is the protocol message name ("error"). */

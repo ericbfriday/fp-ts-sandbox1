@@ -56,8 +56,23 @@ _Not on npm yet — 0.x, unpublished; see the repository README for status._
 
 No vendor peer exists — the package imports zero driver or ORM code, at runtime or compile time.
 Its knowledge of driver shapes is captured live in `test/_fixtures.ts`: pg 8.23.1 (pg-protocol
-1.16.1), postgres-js (postgres) 4.1.1, drizzle-orm 0.45.4, Prisma 6.19.3 (Rust engine) and
-Prisma 7.10.1 + `@prisma/adapter-pg` 7.10.1, provoked against PostgreSQL 16 on Node 24. Those
+1.16.1), postgres-js (postgres) 4.1.1 and 4.3.0, drizzle-orm 0.45.4, Prisma 6.19.3 (Rust engine)
+and Prisma 7.10.1 + `@prisma/adapter-pg` 7.10.1, provoked against PostgreSQL 16 on Node 24. Where
+the evidence comes from: every fixture whose comment says Captured is a literal dump of its
+entry in `capture/captured-2026-12-15.json` (96 entries, keyed `<id>::<driver>`), and
+`test/captured-fixtures.test.ts` holds each one to that document with `toStrictEqual` — the pg
+integrity shapes of 2026-11-17 keep their trimmed session form (their comments carry no
+Captured label; no mapper reads the fields a dump would add), the Prisma shapes were
+provisioned by the capture directory's own probes (2026-12-15/16), and the nineteen other
+fixtures that say Captured — pg, postgres-js, drizzle and node: the connection failures, the
+dblink class-08 errors and a domain's NOT NULL — pin to harness entries: fourteen that
+`capture.mjs`'s phases recorded on 2026-12-15, and five that `capture/capture-connection.mjs`
+added on 2026-12-16 (the DNS lookup, dropped SYNs, the backlog reset, the Bind mismatch and
+the refused `fetch`). They carry the harness's loopback
+values and macOS socket errnos (-61/-60/-54) where the 2026-11-17/19 Linux sessions had
+10.0.0.5:5432 and -111/-110/-104, and the postgres-js connection errors carry no
+`query`/`parameters` props, which postgres-js 4.3.0 no longer adds (the 4.1.1 session had
+them). Those
 versions are evidence, not CI pins: a driver that changes its error shape is a new capture, not
 a red matrix, so re-verify before relying on a shape across a driver upgrade. The capture
 harness — a throwaway PostgreSQL 16 in a container plus a script that provokes every scenario —
