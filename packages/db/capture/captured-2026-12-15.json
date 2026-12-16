@@ -1,6 +1,6 @@
 {
   "harness": "packages/db/capture capture.mjs (issue #120)",
-  "capturedAt": "2026-12-15T22:54:53.712Z",
+  "capturedAt": "2026-12-16T06:50:01.651Z",
   "phase": "killed-idle",
   "phasesSoFar": [
     "queries",
@@ -13,7 +13,8 @@
     "prisma6-not-null",
     "prisma7-not-null",
     "prisma6-unique",
-    "prisma7-unique"
+    "prisma7-unique",
+    "prisma6-connection"
   ],
   "postgres": {
     "version": "PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
@@ -3072,6 +3073,173 @@
         "causeIsOriginal": true
       },
       "note": "the ordinary duplicate insert against users.email unique (the row the queries phase seeds) - expected the 2026-11-17 shape (constraint { index: \"users_email_key\" }); dbRowsAfter is the seeded row still alone"
+    },
+    {
+      "id": "prisma6-unreachable-connect",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "Can't reach database server at `127.0.0.1:55437`\n\nPlease make sure your database server is running at `127.0.0.1:55437`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "P1001",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "$connect() to 127.0.0.1:55437, a port with NO listener (the probe asserts the raw connect is refused first) - PrismaClientInitializationError with errorCode P1001"
+    },
+    {
+      "id": "prisma6-unreachable-query",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nCan't reach database server at `127.0.0.1:55437`\n\nPlease make sure your database server is running at `127.0.0.1:55437`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "<undefined>",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.findMany() on a fresh client over the same refused URL - the lazy connect gives the same InitializationError but leaves errorCode undefined"
+    },
+    {
+      "id": "prisma6-timed-out-connect",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "Can't reach database server at `192.0.2.1:5432`\n\nPlease make sure your database server is running at `192.0.2.1:5432`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "P1001",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "$connect() against 192.0.2.1:5432 (TEST-NET-1) with no connect timeout in the URL; the probe asserts the address is dark (a raw connect still pending after 1.5s) first - the SYNs are silently dropped on this machine's network, and the engine gave up on its own after ~5s, answering P1001 while a raw socket on this path still waits ~75s for the OS ETIMEDOUT (measured 2026-12-16)"
+    },
+    {
+      "id": "prisma6-timed-out-query",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nCan't reach database server at `192.0.2.1:5432`\n\nPlease make sure your database server is running at `192.0.2.1:5432`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "<undefined>",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.findMany() on a fresh client over the same dark TEST-NET-1 address with no connect timeout - the lazy connect against dropped SYNs answered the same codeless way after ~5s of the engine's own (a raw socket on this path waits ~75s for the OS ETIMEDOUT, measured 2026-12-16)"
+    },
+    {
+      "id": "prisma6-raw-admin-shutdown",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.$queryRawUnsafe()` invocation:\n\n\nRaw query failed. Code: `57P01`. Message: `FATAL: terminating connection due to administrator command`",
+          "ownProps": {
+            "code": "P2010",
+            "meta": {
+              "code": "57P01",
+              "message": "FATAL: terminating connection due to administrator command"
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "$queryRawUnsafe('select pg_sleep(8)') on a connection_limit=1 pool; the backend pid is read on that single connection first, then pg_terminate_backend'd from a control connection"
+    },
+    {
+      "id": "prisma6-model-admin-shutdown",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientUnknownRequestError",
+          "name": "PrismaClientUnknownRequestError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nError occurred during query execution:\nConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: \"57P01\", message: \"terminating connection due to administrator command\", severity: \"FATAL\", detail: None, column: None, hint: None }), transient: false })",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientUnknownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": null,
+      "mapDbError": null,
+      "note": "users.findMany() blocked by a control-connection `lock table users in access exclusive mode` (a findMany is too fast to catch mid-flight otherwise), then the same pooled connection's backend is pg_terminate_backend'd"
     }
   ],
   "prisma": {
