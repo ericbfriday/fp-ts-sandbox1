@@ -128,6 +128,36 @@
  *   `meta.code` (Prisma 6) or `meta.driverAdapterError.cause.code` (Prisma 7).
  * - Prisma 6 model query hit by 57P01: `PrismaClientUnknownRequestError`, no code at all.
  *
+ * Captured (#120, 2026-12-15): the harness gave the nine Prisma connection-failure shapes
+ * above their run too - `capture/capture-prisma-connection.mjs` (Prisma 6) and
+ * `capture/prisma7/capture-prisma7-connection.mjs` (adapter-pg), against the same PostgreSQL
+ * 16.16. Each fixture below is a literal dump of its evidence entry now, and
+ * `test/captured-fixtures.test.ts` holds it to the document (the fixtures carry the harness's
+ * listener-less port 127.0.0.1:55437 where the old session's 10.0.0.5:5432 was). Four of the
+ * nine reproduced the transcription field for field (`prisma6RawAdminShutdown`,
+ * `prisma6ModelAdminShutdown`, `prisma7ConnectionClosed`, `prisma7TimedOut`); five differ in
+ * own props, and the fixtures hold the captured form: the two
+ * initialization errors own `retryable` (undefined) beside `errorCode`, the two Prisma 7 57P01
+ * causes own `detail`/`column`/`hint` (undefined), and `prisma7Unreachable` drops the
+ * `message: "DatabaseNotReachable"` prop the transcription had (the live `DriverAdapterError`
+ * does not own it). Those own-prop claims hold in the shipped code, read 2026-12-16: Prisma
+ * 6.19.3 `@prisma/client/runtime/library.js` line 21 and Prisma 7.10.1
+ * `@prisma/client-runtime-utils/dist/index.mjs` lines 16-18 declare `retryable` a class field
+ * on `PrismaClientInitializationError`; `@prisma/adapter-pg` 7.10.1 `dist/index.mjs` lines
+ * 530-539 (the `default` branch of its SQLSTATE mapping) return `detail`/`column`/`hint`,
+ * which the named branches do not; all six `PrismaClientInitializationError` entries in the
+ * document hold `retryable` present and undefined. ETIMEDOUT (P1008) came from 192.0.2.1
+ * (TEST-NET-1): the capture machine's loopback never drops SYNs - a port with no listener
+ * on it is refused at once, and past a full accept backlog the kernel RESETS within
+ * milliseconds (measured
+ * 2026-12-16, a backlog-5 listener whose event loop never accepts: 5 of 300 connects completed
+ * their handshake, 295 answered ECONNRESET, all within 11 ms; at a requested 511, the
+ * default, three runs completed 128, 248 and 300 of 300, the excess reset each time) - and
+ * a non-routable private address answers EHOSTUNREACH (10.255.255.1, measured), so the probe
+ * targeted TEST-NET-1, whose SYNs
+ * this machine's network silently drops; the socket connect retransmitted for ~75 s before
+ * Node raised ETIMEDOUT.
+ *
  * Captured (#120, 2026-12-15): the harness in `packages/db/capture` (throwaway arm64
  * container on the same machine: PostgreSQL 16.16, pg 8.23.1, postgres-js 4.3.0, drizzle-orm
  * 0.45.4; evidence in that directory's `captured-2026-12-15.json`) re-ran every provoked shape
@@ -150,10 +180,17 @@
  * driver-version drift: postgres-js 4.3.0's connection errors carry only
  * `code`/`errno`/`syscall`/`address`/`port` - the `query`/`parameters`/`args`/`types` the fixtures below
  * hold are the 4.1.1 shapes (#88/#99). The same run's Prisma probe (capture-prisma.mjs, Prisma
- * 6.19.3): dropped SYNs (non-routable address, `connect_timeout=2`) and an accept-then-reset
- * listener BOTH come out as the "Can't reach database server" P1001 shapes below - on Prisma 6
- * there is no P1008/P1017 (those are Prisma 7 adapter-pg shapes) - and P1002 stayed unprovoked
- * (see {@link prisma6ReachedButTimedOut}).
+ * 6.19.3): a non-routable address (10.255.255.1 - the scenario id `prisma6-syns-dropped` keeps
+ * its name as an evidence key, but on this network the address answers EHOSTUNREACH, measured
+ * 2026-12-16, so that entry holds Prisma 6's P1001 answer to a refused route, not a SYN drop)
+ * with `connect_timeout=2`, and an accept-then-reset listener, BOTH come out as the "Can't
+ * reach database server" P1001 shapes below - the harness has produced neither P1008 nor P1017
+ * from Prisma 6 - and P1002 stayed unprovoked (see {@link prisma6ReachedButTimedOut}); Prisma
+ * 7's P1008/P1017 joined the document later the same day from the connection probe, and
+ * Prisma 6's answers to truly dropped SYNs (TEST-NET-1, no connect timeout) the day after:
+ * P1001 and its codeless lazy variant again, after ~5 s of the engine's own - a raw socket's
+ * ETIMEDOUT takes ~75 s on that path, so the engine does not wait for the OS (see the
+ * paragraph above).
  *
  * Shapes marked `U` below are hand-built from the vendor's docs or source and were not
  * provoked: the class-08 SQLSTATEs other than 08P01/08001/08003, the 57P02 ErrorResponse

@@ -112,7 +112,11 @@ try {
     )
   }
 
-  // SYNs dropped (non-routable address) with connect_timeout - #99 measured P1008 on Prisma 7
+  // non-routable address with connect_timeout - #99 measured P1008 on Prisma 7. The scenario
+  // id keeps its syns-dropped name as an evidence key, but 10.255.255.1 answers EHOSTUNREACH
+  // on this network (measured 2026-12-15/16: EHOSTUNREACH in 0.46 to 3.5 s), so the entry holds
+  // Prisma 6's P1001 answer to a refused route, not a SYN drop - truly dropped SYNs are
+  // capture-prisma-connection.mjs's prisma6-timed-out-* scenarios (TEST-NET-1, 2026-12-16)
   {
     const caught = await guarded("prisma6-syns-dropped", 60_000, async () =>
       runClient(`${BASE}10.255.255.1:5432/capture?connect_timeout=2`, (client) => client.users.findFirst())

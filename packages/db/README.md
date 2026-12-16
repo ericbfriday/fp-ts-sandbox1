@@ -83,7 +83,11 @@ them). Honesty about the shapes:
   from a server); the `57P02` ErrorResponse (PG 16.15 and 16.16 both send it as a WARNING notice while
   the drivers throw codeless — captured twice now); Prisma `P1002` (attempted 2026-12-15 per the docs —
   a listener that accepts and never answers with `connect_timeout=2` — and Prisma 6.19.3 still answered
-  P1001 or its codeless lazy shape, so `P1002` keeps its docs-sourced message); and Prisma 6's
+  P1001 or its codeless lazy shape, so `P1002` keeps its docs-sourced message; both of those
+  shapes are harness-captured since the same day's connection probe, which gave all nine
+  #88/#99 Prisma connection-failure fixtures their entries —
+  `capture/capture-prisma-connection.mjs` and `capture/prisma7/capture-prisma7-connection.mjs`,
+  pinned by `test/captured-fixtures.test.ts`); and Prisma 6's
   MySQL `meta.target` string (no MySQL here — the PostgreSQL `null` variant was provoked the
   same day's unique probe, see the unique-violation bullet below). Also, since 2026-12-14: Neon's serverless driver (pg-style SQLSTATE fields on
   both transports; a fetch failure's original sits on `sourceError`, which the walk also reads, so a
@@ -91,7 +95,8 @@ them). Honesty about the shapes:
   `docs/decisions/2026-12-14-db-neon-sourceerror.md`, decided 2026-12-15).
 - Deliberately unmapped — pg's codeless "Connection terminated unexpectedly" / "timeout expired"
   (a bare `Error`: an app's `new Error` with the same text is indistinguishable); a Prisma 6
-  model query cut off by `57P01` (`PrismaClientUnknownRequestError`, no code); `08P01`
+  model query cut off by `57P01` (`PrismaClientUnknownRequestError`, no code — captured 2026-12-15,
+  `prisma6-model-admin-shutdown` via `capture-prisma-connection.mjs`); `08P01`
   protocol_violation (a client bug — retrying cannot help); postgres-js `CONNECTION_ENDED` /
   `CONNECTION_DESTROYED` (client-side state, not a dead server: a query submitted while
   `sql.end()` is in progress, or one raised only around pool destroy — jobs waiting or arriving
