@@ -195,15 +195,21 @@ class DrizzleQueryError extends Error {
   }
 }
 
-/** Rebuilt Prisma `PrismaClientInitializationError`: the P-code is `errorCode`, not `code`. */
+/**
+ * Rebuilt Prisma `PrismaClientInitializationError`: the P-code is `errorCode`, not `code`,
+ * and the vendor always also assigns `retryable` (present but `undefined` in every captured
+ * initialization error, 2026-12-15 - `capture-prisma-connection.mjs`).
+ */
 class PrismaClientInitializationError extends Error {
   readonly clientVersion: string
   readonly errorCode: string | undefined
+  readonly retryable: boolean | undefined
   constructor(message: string, clientVersion: string, errorCode: string | undefined) {
     super(message)
     this.name = "PrismaClientInitializationError"
     this.clientVersion = clientVersion
     this.errorCode = errorCode
+    this.retryable = undefined
   }
 }
 
@@ -795,18 +801,23 @@ export const pgSaslProtocolViolation = (): Error =>
     routine: "CheckSASLAuth"
   })
 
-/** Captured: Prisma 7 + adapter-pg, ECONNREFUSED on the first query. */
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, scenario `prisma7-unreachable-query`,
+ * `capture/prisma7/capture-prisma7-connection.mjs`): the first query against a port with NO
+ * listener - ECONNREFUSED -> DatabaseNotReachable -> P1001, the host and port only under
+ * `meta.driverAdapterError.cause`. The fields below are the evidence entry verbatim;
+ * `test/captured-fixtures.test.ts` holds them to the document.
+ */
 export const prisma7Unreachable = (): Error =>
   new PrismaClientKnownRequestError(
-    "\nInvalid `prisma.users.findMany()` invocation:\n\n\nCan't reach database server at 10.0.0.5:5432",
+    "\nInvalid `prisma.users.findMany()` invocation:\n\n\nCan't reach database server at 127.0.0.1:55437",
     {
       code: "P1001",
       meta: {
         modelName: "users",
         driverAdapterError: {
           name: "DriverAdapterError",
-          message: "DatabaseNotReachable",
-          cause: { kind: "DatabaseNotReachable", host: "10.0.0.5", port: 5432 }
+          cause: { kind: "DatabaseNotReachable", host: "127.0.0.1", port: 55437 }
         }
       },
       clientVersion: "7.10.1"
@@ -858,7 +869,13 @@ export const pgTimeoutExpired = (): Error => new Error("timeout expired")
 export const pgClientNotQueryable = (): Error =>
   new Error("Client has encountered a connection error and is not queryable")
 
-/** Captured (#99): Prisma 7 + adapter-pg, ECONNRESET → P1017. */
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, scenario `prisma7-connection-reset`,
+ * `capture/prisma7/capture-prisma7-connection.mjs`): a listener that accepts the TCP
+ * connection and then resets it - ECONNRESET -> ConnectionClosed -> P1017. The fields below
+ * are the evidence entry verbatim; `test/captured-fixtures.test.ts` holds them to the
+ * document.
+ */
 export const prisma7ConnectionClosed = (): Error =>
   new PrismaClientKnownRequestError(
     "\nInvalid `prisma.users.findMany()` invocation:\n\n\nServer has closed the connection.",
@@ -869,7 +886,15 @@ export const prisma7ConnectionClosed = (): Error =>
     }
   )
 
-/** Captured (#99): Prisma 7 + adapter-pg, ETIMEDOUT → P1008. */
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, scenario `prisma7-timed-out`,
+ * `capture/prisma7/capture-prisma7-connection.mjs`): the first query against 192.0.2.1
+ * (TEST-NET-1); this machine's network silently drops the SYNs, so the socket connect
+ * retransmits
+ * until Node's ETIMEDOUT (~75 s, measured on the capture machine) - SocketTimeout -> P1008.
+ * The fields below are the evidence entry verbatim; `test/captured-fixtures.test.ts` holds
+ * them to the document.
+ */
 export const prisma7TimedOut = (): Error =>
   new PrismaClientKnownRequestError("\nInvalid `prisma.users.findMany()` invocation:\n\n\nOperation has timed out", {
     code: "P1008",
@@ -877,7 +902,12 @@ export const prisma7TimedOut = (): Error =>
     clientVersion: "7.10.1"
   })
 
-/** Prisma 7's adapter error for a PG ErrorResponse: the SQLSTATE is both `originalCode` and `code`. */
+/**
+ * Prisma 7's adapter error for a PG ErrorResponse: the SQLSTATE is both `originalCode` and
+ * `code`, and adapter-pg's default mapping always sets `detail`/`column`/`hint` too (present
+ * but `undefined` when the server sent none, as captured for 57P01 - see the two fixtures
+ * below that use this helper).
+ */
 const prisma7Postgres = (code: string, message: string): Record<string, unknown> =>
   driverAdapterError({
     originalCode: code,
@@ -885,26 +915,48 @@ const prisma7Postgres = (code: string, message: string): Record<string, unknown>
     kind: "postgres",
     code,
     severity: "FATAL",
-    message
+    message,
+    detail: undefined,
+    column: undefined,
+    hint: undefined
   })
 
 const terminating = "terminating connection due to administrator command"
 
-/** Captured (#99): Prisma 6 `$queryRawUnsafe` hit by `pg_terminate_backend`. */
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, scenario `prisma6-raw-admin-shutdown`,
+ * `capture/capture-prisma-connection.mjs`): `$queryRawUnsafe('select pg_sleep(8)')` on a
+ * `connection_limit=1` pool whose single connection's backend pid is read first, then
+ * `pg_terminate_backend`'d - the raw P2010 carrying `meta.code`. The fields below are the
+ * evidence entry verbatim; `test/captured-fixtures.test.ts` holds them to the document.
+ */
 export const prisma6RawAdminShutdown = (): Error =>
   new PrismaClientKnownRequestError(
     `\nInvalid \`prisma.$queryRawUnsafe()\` invocation:\n\n\nRaw query failed. Code: \`57P01\`. Message: \`FATAL: ${terminating}\``,
     { code: "P2010", meta: { code: "57P01", message: `FATAL: ${terminating}` }, clientVersion: "6.19.3" }
   )
 
-/** Captured (#99): the same through Prisma 7 (adapter-pg). */
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, scenario `prisma7-raw-admin-shutdown`,
+ * `capture/prisma7/capture-prisma7-connection.mjs`): the same raw query through the driver
+ * adapters - P2010, kind `postgres`, and unlike Prisma 6 the wrapper's Message slot has no
+ * "FATAL:" prefix. The fields below are the evidence entry verbatim;
+ * `test/captured-fixtures.test.ts` holds them to the document.
+ */
 export const prisma7RawAdminShutdown = (): Error =>
   new PrismaClientKnownRequestError(
     `\nInvalid \`prisma.$queryRawUnsafe()\` invocation:\n\n\nRaw query failed. Code: \`57P01\`. Message: \`${terminating}\``,
     { code: "P2010", meta: { driverAdapterError: prisma7Postgres("57P01", terminating) }, clientVersion: "7.10.1" }
   )
 
-/** Captured (#99): a Prisma 7 model query (`users.findMany()`) hit by `pg_terminate_backend`. */
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, scenario `prisma7-model-admin-shutdown`,
+ * `capture/prisma7/capture-prisma7-connection.mjs`): `users.findMany()` blocked by a
+ * control-connection `lock table users in access exclusive mode` (a findMany is too fast to
+ * catch mid-flight otherwise), then the same pooled connection's backend
+ * `pg_terminate_backend`'d - P2039, kind `postgres`. The fields below are the evidence entry
+ * verbatim; `test/captured-fixtures.test.ts` holds them to the document.
+ */
 export const prisma7ModelAdminShutdown = (): Error =>
   new PrismaClientKnownRequestError(
     `\nInvalid \`prisma.users.findMany()\` invocation:\n\n\nDatabase error. Code: \`57P01\`. Message: \`${terminating}\``,
@@ -975,7 +1027,14 @@ export const prisma7RawNotNull = (): Error =>
     }
   )
 
-/** Captured (#99): Prisma 6 model query hit by 57P01: no code, the SQLSTATE only in Rust debug text. */
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, scenario `prisma6-model-admin-shutdown`,
+ * `capture/capture-prisma-connection.mjs`): `users.findMany()` blocked by a control
+ * connection's `lock table users in access exclusive mode`, then the same pooled
+ * connection's backend `pg_terminate_backend`'d - no code, the SQLSTATE only in the Rust
+ * debug text, so it stays unmapped. The fields below are the evidence entry verbatim;
+ * `test/captured-fixtures.test.ts` holds them to the document.
+ */
 export const prisma6ModelAdminShutdown = (): Error =>
   Object.assign(
     new Error(
@@ -984,18 +1043,29 @@ export const prisma6ModelAdminShutdown = (): Error =>
     { name: "PrismaClientUnknownRequestError", clientVersion: "6.19.3" }
   )
 
-/** Captured: Prisma 6 `$connect()` to an unreachable server. */
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, scenario `prisma6-unreachable-connect`,
+ * `capture/capture-prisma-connection.mjs`): `$connect()` to a port with NO listener (the
+ * probe asserts the raw connect refuses first) - the P1001 InitializationError, `errorCode`
+ * set and the vendor's `retryable` own prop left undefined. The fields below are the
+ * evidence entry verbatim; `test/captured-fixtures.test.ts` holds them to the document.
+ */
 export const prisma6UnreachableOnConnect = (): Error =>
   new PrismaClientInitializationError(
-    "Can't reach database server at `10.0.0.5:5432`\n\nPlease make sure your database server is running at `10.0.0.5:5432`.",
+    "Can't reach database server at `127.0.0.1:55437`\n\nPlease make sure your database server is running at `127.0.0.1:55437`.",
     "6.19.3",
     "P1001"
   )
 
-/** Captured: Prisma 6 lazy connect on the first query, which leaves `errorCode` undefined. */
+/**
+ * Captured (#120, 2026-12-15, PostgreSQL 16.16, scenario `prisma6-unreachable-query`,
+ * `capture/capture-prisma-connection.mjs`): the first query's lazy connect to the same
+ * refused port, which leaves `errorCode` undefined. The fields below are the evidence entry
+ * verbatim; `test/captured-fixtures.test.ts` holds them to the document.
+ */
 export const prisma6UnreachableOnQuery = (): Error =>
   new PrismaClientInitializationError(
-    "\nInvalid `prisma.users.findMany()` invocation:\n\n\nCan't reach database server at `10.0.0.5:5432`\n\nPlease make sure your database server is running at `10.0.0.5:5432`.",
+    "\nInvalid `prisma.users.findMany()` invocation:\n\n\nCan't reach database server at `127.0.0.1:55437`\n\nPlease make sure your database server is running at `127.0.0.1:55437`.",
     "6.19.3",
     undefined
   )

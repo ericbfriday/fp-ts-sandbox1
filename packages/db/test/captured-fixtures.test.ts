@@ -10,15 +10,24 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 import {
+  prisma6ModelAdminShutdown,
   prisma6NotNull,
   prisma6NotNullNoColumn,
   prisma6NotNullRequiredRefused,
+  prisma6RawAdminShutdown,
   prisma6RawNotNull,
   prisma6UniqueNullTarget,
+  prisma6UnreachableOnConnect,
+  prisma6UnreachableOnQuery,
+  prisma7ConnectionClosed,
+  prisma7ModelAdminShutdown,
   prisma7NotNull,
+  prisma7RawAdminShutdown,
   prisma7RawNotNull,
+  prisma7TimedOut,
   prisma7UniqueByFields,
-  prisma7UniqueNoConstraint
+  prisma7UniqueNoConstraint,
+  prisma7Unreachable
 } from "./_fixtures.ts"
 
 interface EntryError {
@@ -77,10 +86,19 @@ const PAIRS: ReadonlyArray<readonly [string, "prisma6" | "prisma7", () => Error]
   ["prisma6-not-null-required-refused", "prisma6", prisma6NotNullRequiredRefused],
   ["prisma6-raw-not-null", "prisma6", prisma6RawNotNull],
   ["prisma6-unique-raised-plain", "prisma6", prisma6UniqueNullTarget],
+  ["prisma6-unreachable-connect", "prisma6", prisma6UnreachableOnConnect],
+  ["prisma6-unreachable-query", "prisma6", prisma6UnreachableOnQuery],
+  ["prisma6-raw-admin-shutdown", "prisma6", prisma6RawAdminShutdown],
+  ["prisma6-model-admin-shutdown", "prisma6", prisma6ModelAdminShutdown],
   ["prisma7-not-null-column", "prisma7", prisma7NotNull],
   ["prisma7-raw-not-null", "prisma7", prisma7RawNotNull],
   ["prisma7-unique-raised-detail", "prisma7", prisma7UniqueByFields],
-  ["prisma7-unique-raised-plain", "prisma7", prisma7UniqueNoConstraint]
+  ["prisma7-unique-raised-plain", "prisma7", prisma7UniqueNoConstraint],
+  ["prisma7-unreachable-query", "prisma7", prisma7Unreachable],
+  ["prisma7-connection-reset", "prisma7", prisma7ConnectionClosed],
+  ["prisma7-timed-out", "prisma7", prisma7TimedOut],
+  ["prisma7-raw-admin-shutdown", "prisma7", prisma7RawAdminShutdown],
+  ["prisma7-model-admin-shutdown", "prisma7", prisma7ModelAdminShutdown]
 ]
 
 describe("Captured fixtures are literal dumps of the evidence document", () => {

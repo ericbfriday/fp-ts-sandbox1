@@ -1,7 +1,9 @@
 /**
  * `@friday-friday/db` runtime tests, through the package's public interface. Inputs are
  * the real error shapes thrown by pg, postgres-js, drizzle-orm and Prisma 6/7, captured
- * against a live PostgreSQL and rebuilt vendor-free in `_fixtures.ts`.
+ * against a live PostgreSQL and rebuilt vendor-free in `_fixtures.ts` (evidence:
+ * `../capture/captured-2026-12-15.json`; `captured-fixtures.test.ts` pins the Prisma
+ * connection-failure and NOT NULL/unique shapes to that document field by field).
  */
 import { Conflict, DbUnavailable, NotFound } from "@friday-friday/core"
 import { toProblem } from "@friday-friday/core/wire"
@@ -415,7 +417,8 @@ describe("connection failures -> core's DbUnavailable (#88, ADR-0005)", () => {
     // server's SASL-phase ErrorResponse): retrying won't help.
     expect(mapPgError(pgProtocolViolation())).toBe(null)
     expect(mapPgError(pgSaslProtocolViolation())).toBe(null)
-    // P2010 / P2039 map only when the wrapped SQLSTATE is a connection failure (#99).
+    // P2010 / P2039 map only when the wrapped SQLSTATE is a connection failure (#99; the
+    // 57P01 wrappers below are now harness-captured, see captured-fixtures.test.ts).
     expect(mapDbError(prisma7RawUndefinedTable())).toBe(null)
     expect(mapPrismaError({ code: "P2010", meta: { code: "08P01" } })).toBe(null)
     // Socket codes that aren't connection failures to a database.
@@ -432,11 +435,12 @@ describe("connection failures -> core's DbUnavailable (#88, ADR-0005)", () => {
       expect(mapDbError(e)).toBe(null)
       expect(mapDbError(drizzleWrapped(e, "select 1", []))).toBe(null)
     }
-    // Prisma 6 model query hit by 57P01: no code; the SQLSTATE is only inside Rust debug text.
+    // Prisma 6 model query hit by 57P01 (`prisma6-model-admin-shutdown`,
+    // capture-prisma-connection.mjs): no code; the SQLSTATE is only inside Rust debug text.
     expect(mapDbError(prisma6ModelAdminShutdown())).toBe(null)
   })
 
-  it("message text is read only on Prisma's PrismaClientInitializationError (#99)", () => {
+  it("message text is read only on Prisma's PrismaClientInitializationError (#99; the lazy-connect shape captured by capture-prisma-connection.mjs)", () => {
     const text = prisma6UnreachableOnQuery().message
     expect(mapPrismaError(new Error(text))).toBe(null)
     expect(mapPrismaError(Object.assign(new Error(text), { name: "PrismaClientKnownRequestError" }))).toBe(null)
