@@ -1,6 +1,6 @@
 {
   "harness": "packages/db/capture capture.mjs (issue #120)",
-  "capturedAt": "2026-12-16T06:50:01.651Z",
+  "capturedAt": "2026-12-16T06:52:57.764Z",
   "phase": "killed-idle",
   "phasesSoFar": [
     "queries",
@@ -14,7 +14,8 @@
     "prisma7-not-null",
     "prisma6-unique",
     "prisma7-unique",
-    "prisma6-connection"
+    "prisma6-connection",
+    "prisma7-connection"
   ],
   "postgres": {
     "version": "PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
@@ -3240,6 +3241,250 @@
       "mapPrismaError": null,
       "mapDbError": null,
       "note": "users.findMany() blocked by a control-connection `lock table users in access exclusive mode` (a findMany is too fast to catch mid-flight otherwise), then the same pooled connection's backend is pg_terminate_backend'd"
+    },
+    {
+      "id": "prisma7-unreachable-query",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nCan't reach database server at 127.0.0.1:55437",
+          "ownProps": {
+            "code": "P1001",
+            "meta": {
+              "modelName": "users",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "DatabaseNotReachable",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "kind": "DatabaseNotReachable",
+                    "host": "127.0.0.1",
+                    "port": 55437
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.findMany() against 127.0.0.1:55437, a port with NO listener (the probe asserts the raw connect is refused first) - ECONNREFUSED, DatabaseNotReachable, P1001"
+    },
+    {
+      "id": "prisma7-connection-reset",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nServer has closed the connection.",
+          "ownProps": {
+            "code": "P1017",
+            "meta": {
+              "modelName": "users",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "ConnectionClosed",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "kind": "ConnectionClosed"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.findMany() against 127.0.0.1:55439, a listener that accepts the TCP connection and then resets it - ECONNRESET, ConnectionClosed, P1017"
+    },
+    {
+      "id": "prisma7-timed-out",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nOperation has timed out",
+          "ownProps": {
+            "code": "P1008",
+            "meta": {
+              "modelName": "users",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "SocketTimeout",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "kind": "SocketTimeout"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.findMany() against 192.0.2.1:5432 (TEST-NET-1): the network drops the SYNs, the socket connect retransmits until Node's ETIMEDOUT (~75 s, measured on this machine) - SocketTimeout, P1008"
+    },
+    {
+      "id": "prisma7-raw-admin-shutdown",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.$queryRawUnsafe()` invocation:\n\n\nRaw query failed. Code: `57P01`. Message: `terminating connection due to administrator command`",
+          "ownProps": {
+            "code": "P2010",
+            "meta": {
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "terminating connection due to administrator command",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "message": "terminating connection due to administrator command",
+                  "ownProps": {
+                    "originalCode": "57P01",
+                    "originalMessage": "terminating connection due to administrator command",
+                    "kind": "postgres",
+                    "code": "57P01",
+                    "severity": "FATAL",
+                    "message": "terminating connection due to administrator command",
+                    "detail": "<undefined>",
+                    "column": "<undefined>",
+                    "hint": "<undefined>"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "$queryRawUnsafe('select pg_sleep(8)') on a max:1 adapter-pg pool; the backend pid is read on that single connection first, then pg_terminate_backend'd from a control connection"
+    },
+    {
+      "id": "prisma7-model-admin-shutdown",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nDatabase error. Code: `57P01`. Message: `terminating connection due to administrator command`",
+          "ownProps": {
+            "code": "P2039",
+            "meta": {
+              "modelName": "users",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "terminating connection due to administrator command",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "message": "terminating connection due to administrator command",
+                  "ownProps": {
+                    "originalCode": "57P01",
+                    "originalMessage": "terminating connection due to administrator command",
+                    "kind": "postgres",
+                    "code": "57P01",
+                    "severity": "FATAL",
+                    "message": "terminating connection due to administrator command",
+                    "detail": "<undefined>",
+                    "column": "<undefined>",
+                    "hint": "<undefined>"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.findMany() blocked by a control-connection `lock table users in access exclusive mode`, then the same pooled connection's backend is pg_terminate_backend'd - P2039, kind postgres"
     }
   ],
   "prisma": {
