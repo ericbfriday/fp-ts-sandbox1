@@ -175,11 +175,13 @@
  * no column, the live proof behind the Prisma-6 empty-`meta.constraint` reading below. A
  * postmaster SIGQUIT under an idle session followed by a query gives pg a bare codeless
  * client-state error while the 57P01 arrives as a WARNING notice. 16.15 -> 16.16 moved only
- * `line` numbers (ri_triggers.c 2608->2663, execMain.c 2057->2073, postgres.c 3328->3286,
- * postmaster.c 2375->2373 and 2380->2378); every other field reproduced byte for byte. One
- * driver-version drift: postgres-js 4.3.0's connection errors carry only
- * `code`/`errno`/`syscall`/`address`/`port` - the `query`/`parameters`/`args`/`types` the fixtures below
- * hold are the 4.1.1 shapes (#88/#99). The same run's Prisma probe (capture-prisma.mjs, Prisma
+ * `line` numbers in that run (ri_triggers.c 2608->2663, execMain.c 2057->2073, postgres.c
+ * 3328->3286, postmaster.c 2375->2373 and 2380->2378; the Bind 08P01 captured the day after
+ * adds postgres.c 1731->1733); every other field reproduced byte for byte. One driver-version
+ * drift: postgres-js 4.3.0's connection errors carry only `code`/`errno`/`syscall`/`address`/
+ * `port`, and its SQL errors no `query`/`parameters` either - the props the 4.1.1 session saw
+ * (#88/#99). The connection fixtures below held those 4.1.1 shapes until 2026-12-16, when they
+ * became dumps of the 4.3.0 entries (the next paragraphs). The same run's Prisma probe (capture-prisma.mjs, Prisma
  * 6.19.3): a non-routable address (10.255.255.1 - the scenario id `prisma6-syns-dropped` keeps
  * its name as an evidence key, but on this network the address answers EHOSTUNREACH, measured
  * 2026-12-16, so that entry holds Prisma 6's P1001 answer to a refused route, not a SYN drop)
@@ -205,7 +207,7 @@
 
 /** Rebuilt pg-protocol `DatabaseError`: `name` is the protocol message name ("error"). */
 class DatabaseError extends Error {
-  constructor(message: string, fields: Record<string, string>) {
+  constructor(message: string, fields: Record<string, string | number | undefined>) {
     super(message)
     this.name = "error"
     Object.assign(this, { severity: "ERROR", ...fields })
@@ -351,14 +353,27 @@ export const pgUndefinedTable = (): Error =>
  * `dataType` carries it and `schema` is public. Two field variants came out, mapper-irrelevant:
  * as a bound parameter the server adds `where` "unnamed portal parameter $1" and reports
  * domains.c 153 / domain_check_input; as an inline literal there is no `where` and it reports
- * execExprInterp.c 3816 / ExecEvalConstraintNotNull. Maps to `NotNullViolation` with no column.
+ * execExprInterp.c 3816 / ExecEvalConstraintNotNull. Literal dump of the bound-parameter
+ * entry (`notnull-23502-domain::pg`) - every own prop the capture recorded, the
+ * present-but-`undefined` ones included; the `name` own prop is the class's message-name
+ * assignment. Pinned by `captured-fixtures.test.ts`. Maps to `NotNullViolation` with no column.
  */
 export const pgNotNullDomain = (): Error =>
   new DatabaseError("domain email_domain does not allow null values", {
+    length: 161,
+    severity: "ERROR",
     code: "23502",
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
     where: "unnamed portal parameter $1",
     schema: "public",
+    table: undefined,
+    column: undefined,
     dataType: "email_domain",
+    constraint: undefined,
     file: "domains.c",
     line: "153",
     routine: "domain_check_input"
@@ -669,55 +684,105 @@ export const prisma7NotFound = (): Error =>
 const socketError = (message: string, fields: Record<string, unknown>): Error =>
   Object.assign(new Error(message), fields)
 
-/** Captured: `connect()` to a closed port (pg and drizzle throw this object unchanged). */
+/**
+ * Captured: `connect()` to a closed port (pg and drizzle throw this object unchanged).
+ * Literal dump of `connect-refused::pg` (and of the same socket node that
+ * `connect-refused::drizzle-pg`'s DrizzleQueryError carries on `cause`) - pinned by
+ * `captured-fixtures.test.ts`. The capture machine is macOS: errno -61 where the 2026-11-19
+ * Linux transcription had -111, the harness's listener-less port where it had 10.0.0.5:5432.
+ */
 export const socketRefused = (): Error =>
-  socketError("connect ECONNREFUSED 10.0.0.5:5432", {
-    errno: -111,
+  socketError("connect ECONNREFUSED 127.0.0.1:55434", {
+    errno: -61,
     code: "ECONNREFUSED",
     syscall: "connect",
-    address: "10.0.0.5",
-    port: 5432
+    address: "127.0.0.1",
+    port: 55434
   })
 
-/** Captured: DNS lookup of an unknown host. */
+/**
+ * Captured (#120, 2026-12-16): DNS lookup of an unknown host - a pg connect to the RFC 2606
+ * reserved TLD name `db.invalid`, whose non-resolution the probe (`capture-connection.mjs`,
+ * scenario `connect-dns-not-found`) asserts with a raw `dns.lookup` first. Literal dump of the
+ * entry; pinned by `captured-fixtures.test.ts`. Same shape as the 2026-11-19 transcription
+ * (errno -3008 included); only the name changed.
+ */
 export const dnsNotFound = (): Error =>
-  socketError("getaddrinfo ENOTFOUND db.internal.example", {
+  socketError("getaddrinfo ENOTFOUND db.invalid", {
     errno: -3008,
     code: "ENOTFOUND",
     syscall: "getaddrinfo",
-    hostname: "db.internal.example"
+    hostname: "db.invalid"
   })
 
-/** Captured (#99): `connect()` whose SYNs are dropped (pg and postgres-js throw it as is). */
+/**
+ * Captured (#120, 2026-12-16, #99): `connect()` whose SYNs are dropped - a pg connect to
+ * 192.0.2.1 (TEST-NET-1) with no connect timeout; the probe (`capture-connection.mjs`,
+ * scenario `connect-syns-dropped`) asserts the address stays dark for ~1.5 s first and the
+ * socket connect retransmitted ~75 s before Node raised ETIMEDOUT (measured). Literal dump of
+ * the entry; pinned by `captured-fixtures.test.ts`. The capture machine is macOS: errno -60
+ * where the 2026-11-19 Linux transcription had -110.
+ */
 export const socketTimedOut = (): Error =>
-  socketError("connect ETIMEDOUT 10.0.0.5:5432", {
-    errno: -110,
+  socketError("connect ETIMEDOUT 192.0.2.1:5432", {
+    errno: -60,
     code: "ETIMEDOUT",
     syscall: "connect",
-    address: "10.0.0.5",
+    address: "192.0.2.1",
     port: 5432
   })
 
-/** Captured: postgres-js rethrows the socket error with the pending query attached. */
+/**
+ * Captured: a refused connect through postgres-js. Literal dump of
+ * `connect-refused::postgres-js`; pinned by `captured-fixtures.test.ts`. NOT the
+ * transcription the fixture carried until 2026-12-16 (4.1.1 rethrew the socket error with the
+ * pending `query`/`parameters`/`args`/`types` attached): postgres-js 4.3.0 throws the bare
+ * socket error, byte for byte the pg shape above.
+ */
 export const postgresJsRefused = (): Error =>
-  Object.assign(socketRefused(), {
-    query: "select * from users where email = $1",
-    parameters: ["a@example.com"],
-    args: [],
-    types: []
+  socketError("connect ECONNREFUSED 127.0.0.1:55434", {
+    errno: -61,
+    code: "ECONNREFUSED",
+    syscall: "connect",
+    address: "127.0.0.1",
+    port: 55434
   })
 
-/** Captured: `pg_terminate_backend` / `pg_ctl -m fast stop` while a query runs (pg). */
+/**
+ * Captured: `pg_terminate_backend` / `pg_ctl -m fast stop` while a query runs (pg). Literal
+ * dump of `admin-shutdown-57P01::pg` - every own prop the capture recorded, the
+ * present-but-`undefined` ones included (`name` is the class's message-name assignment);
+ * pinned by `captured-fixtures.test.ts`.
+ */
 export const pgAdminShutdown = (): Error =>
   new DatabaseError("terminating connection due to administrator command", {
+    length: 116,
     severity: "FATAL",
     code: "57P01",
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
     file: "postgres.c",
     line: "3286", // Captured 3286 on 16.16 (#120, 2026-12-15); the 16.15 capture had 3328
     routine: "ProcessInterrupts"
   })
 
-/** Captured: the same 57P01 through postgres-js. */
+/**
+ * Captured: the same 57P01 through postgres-js. Literal dump of
+ * `admin-shutdown-57P01::postgres-js`, pinned by `captured-fixtures.test.ts` - and NOT the
+ * transcription the fixture carried until 2026-12-16: the 4.1.1 session's error owned the
+ * pending `query`/`parameters`, the harness's 4.3.0 (through a reserved connection's
+ * `unsafe()`) throws the bare PostgresError with the server fields only, which is what the
+ * entry records.
+ */
 export const postgresJsAdminShutdown = (): Error =>
   new PostgresError("terminating connection due to administrator command", {
     severity_local: "FATAL",
@@ -725,9 +790,7 @@ export const postgresJsAdminShutdown = (): Error =>
     code: "57P01",
     file: "postgres.c",
     line: "3286", // Captured 3286 on 16.16 (#120, 2026-12-15); the 16.15 capture had 3328
-    routine: "ProcessInterrupts",
-    query: "select pg_sleep(5)",
-    parameters: []
+    routine: "ProcessInterrupts"
   })
 
 /**
@@ -751,17 +814,37 @@ export const pgCrashShutdown = (): Error =>
     routine: "quickdie"
   })
 
-/** Captured: connecting while the server is in smart shutdown (pg). */
+/**
+ * Captured: connecting while the server is in smart shutdown (pg). Literal dump of
+ * `cannot-connect-shutdown-57P03::pg` - every own prop the capture recorded, the
+ * present-but-`undefined` ones included (`name` is the class's message-name assignment);
+ * pinned by `captured-fixtures.test.ts`.
+ */
 export const pgCannotConnectNow = (): Error =>
   new DatabaseError("the database system is shutting down", {
+    length: 106,
     severity: "FATAL",
     code: "57P03",
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
     file: "postmaster.c",
     line: "2373", // Captured 2373 on 16.16 (#120, 2026-12-15); the 16.15 capture had 2375
     routine: "ProcessStartupPacket"
   })
 
-/** Captured: connecting during crash recovery (postgres-js shape of the same 57P03). */
+/**
+ * Captured: connecting during crash recovery (postgres-js shape of the same 57P03). Literal
+ * dump of `cannot-connect-recovery-57P03::postgres-js`; pinned by `captured-fixtures.test.ts`.
+ */
 export const postgresJsCannotConnectNow = (): Error =>
   new PostgresError("the database system is in recovery mode", {
     severity_local: "FATAL",
@@ -780,12 +863,33 @@ export const postgresJsCannotConnectNow = (): Error =>
 export const pgConnectionException = (code: string): Error =>
   new DatabaseError(`connection exception ${code}`, { severity: "FATAL", code })
 
-/** Captured: 08P01 from a Bind with the wrong parameter count, a client bug (stays unmapped). */
+/**
+ * Captured (#120, 2026-12-16, PostgreSQL 16.16, scenario `bind-parameter-count-08P01`,
+ * `capture/capture-connection.mjs`): 08P01 from a Bind with the wrong parameter count, a
+ * client bug (stays unmapped). Literal dump of the entry - every own prop the capture
+ * recorded, the present-but-`undefined` ones included (`name` is the class's message-name
+ * assignment); pinned by `captured-fixtures.test.ts`. The provocation: `client.query({
+ * text: "select $1::int as x", values: [1, 2] })` - pg parses the unnamed statement and binds
+ * both values, and the server counts one. 16.15's 1731 moved to 1733 on 16.16.
+ */
 export const pgProtocolViolation = (): Error =>
   new DatabaseError("bind message supplies 2 parameters, but prepared statement \"\" requires 1", {
+    length: 137,
+    severity: "ERROR",
     code: "08P01",
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
     file: "postgres.c",
-    line: "1731",
+    line: "1733",
     routine: "exec_bind_message"
   })
 
@@ -793,13 +897,28 @@ export const pgProtocolViolation = (): Error =>
  * Captured (#120, 2026-12-15, PostgreSQL 16.16, `packages/db/capture`): a server-sent 08001 -
  * `dblink_connect` to a server that is not there (dead port inside the container). The ERROR
  * is raised by the LOCAL server; a remote FATAL (a nonexistent database, a failed password) is
- * wrapped the same way, with the remote text on `detail`. Maps to DbUnavailable.
+ * wrapped the same way, with the remote text on `detail`. Literal dump of
+ * `dblink-connect-dead-port::pg` - every own prop the capture recorded, the
+ * present-but-`undefined` ones included (`name` is the class's message-name assignment);
+ * pinned by `captured-fixtures.test.ts`. Maps to DbUnavailable.
  */
 export const pgDblinkConnectFailure = (): Error =>
   new DatabaseError("could not establish connection", {
+    length: 235,
+    severity: "ERROR",
     code: "08001",
     detail:
       "connection to server at \"127.0.0.1\", port 55434 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?",
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
     file: "dblink.c",
     line: "384",
     routine: "dblink_connect"
@@ -808,12 +927,27 @@ export const pgDblinkConnectFailure = (): Error =>
 /**
  * Captured (#120, 2026-12-15, PostgreSQL 16.16, `packages/db/capture`): a server-sent 08003 -
  * `dblink_disconnect` of a never-registered connection (every other dblink function falls back
- * to parsing the name as a connstr and answers 08001 instead, also captured). Maps to
- * DbUnavailable.
+ * to parsing the name as a connstr and answers 08001 instead, also captured). Literal dump of
+ * `dblink-disconnect-never-registered::pg` - every own prop the capture recorded, the
+ * present-but-`undefined` ones included (`name` is the class's message-name assignment);
+ * pinned by `captured-fixtures.test.ts`. Maps to DbUnavailable.
  */
 export const pgDblinkConnectionNotAvailable = (): Error =>
   new DatabaseError("connection \"never_registered_conn\" not available", {
+    length: 114,
+    severity: "ERROR",
     code: "08003",
+    detail: undefined,
+    hint: undefined,
+    position: undefined,
+    internalPosition: undefined,
+    internalQuery: undefined,
+    where: undefined,
+    schema: undefined,
+    table: undefined,
+    column: undefined,
+    dataType: undefined,
+    constraint: undefined,
     file: "dblink.c",
     line: "198",
     routine: "dblink_conn_not_avail"
@@ -825,9 +959,12 @@ export const pgDblinkConnectionNotAvailable = (): Error =>
  * The drivers never send one, so a driver never DELIVERS this: what reaches a caller for the
  * client's own protocol bug is the closed socket (the Bind-mismatch shape above is the pg
  * driver's own delivery of a server ErrorResponse). Also captured, for the record: an
- * unsupported protocol MAJOR answers 0A000 feature_not_supported (NOT class 08), an unknown
- * MINOR is negotiated via NegotiateProtocolVersion and a bogus startup packet length closes
- * the socket with no response at all. Stays unmapped like every 08P01 (a client bug).
+ * unsupported protocol MAJOR answers 0A000 feature_not_supported (NOT class 08), an
+ * unknown MINOR is negotiated via NegotiateProtocolVersion and a bogus startup packet length closes
+ * the socket with no response at all. Stays unmapped like every 08P01 (a client bug). The pin
+ * (`captured-fixtures.test.ts`) holds each field of this dump to the raw-tcp entry's parsed
+ * ErrorResponse (`protocol-invalid-message-type-after-startup`: S/V/C/M/F/L/R) - that entry
+ * holds the wire response, not a driver error object, so the comparison is field by field.
  */
 export const pgSaslProtocolViolation = (): Error =>
   new DatabaseError("expected SASL response, got message type 126", {
@@ -861,38 +998,59 @@ export const prisma7Unreachable = (): Error =>
     }
   )
 
-/** Captured (#99): a server that accepts then resets (pg; postgres-js adds its query props). */
+/**
+ * Captured (#120, 2026-12-16, #99): ECONNRESET at connect - a pg connect to a listener that
+ * never accepts once its accept queue is saturated; the probe (`capture-connection.mjs`,
+ * scenario `connect-backlog-reset`) holds a forked, event-loop-blocked listener (backlog 5)
+ * and keeps its handshaked connects open until the kernel resets the overflow, then connects.
+ * The kernel is not uniform: in 4 of 12 measured attempts it let that connect through and pg
+ * failed on its first write instead (`write EPIPE` - not a captured entry, not a mapped code),
+ * so the probe repeats the provocation until pg's connect is the one reset (within 0-1 ms of
+ * the saturation). Literal dump of the entry; pinned by
+ * `captured-fixtures.test.ts`. The capture machine is macOS: errno -54 where the 2026-11-19
+ * Linux transcription had -104, the harness's listener port where it had 10.0.0.5:5432.
+ */
 export const socketReset = (): Error =>
-  socketError("connect ECONNRESET 10.0.0.5:5432", {
-    errno: -104,
+  socketError("connect ECONNRESET 127.0.0.1:55440", {
+    errno: -54,
     code: "ECONNRESET",
     syscall: "connect",
-    address: "10.0.0.5",
-    port: 5432
+    address: "127.0.0.1",
+    port: 55440
   })
 
-/** postgres-js's own connection errors carry a string `errno` equal to `code`. */
-const postgresJsConnectionError = (code: string, message: string): Error =>
-  socketError(message, {
-    code,
-    errno: code,
-    address: "10.0.0.5",
-    port: 5432,
-    query: "select * from users where email = $1",
-    parameters: ["a@example.com"],
-    args: [],
-    types: []
-  })
+/**
+ * postgres-js's own connection errors carry a string `errno` equal to `code` - and nothing
+ * else: the 4.3.0 the harness runs (`connect-timeout::postgres-js`,
+ * `crash-57P02::postgres-js`) owns no `syscall` and none of the 4.1.1
+ * `query`/`parameters`/`args`/`types` the transcription had added.
+ */
+const postgresJsConnectionError = (code: string, message: string, address: string, port: number): Error =>
+  socketError(message, { code, errno: code, address, port })
 
-/** Captured (#99): `connect_timeout` against a server that accepts and never answers. */
+/**
+ * Captured (#99): `connect_timeout` against a server that accepts and never answers. Literal
+ * dump of `connect-timeout::postgres-js` (the silent listener is capture.mjs's 55433); pinned
+ * by `captured-fixtures.test.ts`.
+ */
 export const postgresJsConnectTimeout = (): Error =>
-  postgresJsConnectionError("CONNECT_TIMEOUT", "write CONNECT_TIMEOUT 10.0.0.5:5432")
+  postgresJsConnectionError("CONNECT_TIMEOUT", "write CONNECT_TIMEOUT 127.0.0.1:55433", "127.0.0.1", 55433)
 
-/** Captured (#99): the session dropped mid-query (here: another backend crashed). */
+/**
+ * Captured (#99): the session dropped mid-query (here: another backend crashed). Literal dump
+ * of `crash-57P02::postgres-js` (the harness's own 55432); pinned by
+ * `captured-fixtures.test.ts`.
+ */
 export const postgresJsConnectionClosed = (): Error =>
-  postgresJsConnectionError("CONNECTION_CLOSED", "write CONNECTION_CLOSED 10.0.0.5:5432")
+  postgresJsConnectionError("CONNECTION_CLOSED", "write CONNECTION_CLOSED 127.0.0.1:55432", "127.0.0.1", 55432)
 
-/** Captured (#99): pg's codeless errors are bare `Error`s, nothing but the message to read. */
+/**
+ * Captured (#99): pg's codeless errors are bare `Error`s, nothing but the message to read.
+ * `pgTerminatedUnexpectedly` is a literal dump of `crash-57P02::pg` (a sibling backend SEGV'd
+ * while the session slept - PG sent the 57P01 as a WARNING notice and dropped the socket) and
+ * `pgTimeoutExpired` of `connect-timeout::pg` (a listener that accepts and stays silent); the
+ * pin covers both (`captured-fixtures.test.ts`).
+ */
 export const pgTerminatedUnexpectedly = (): Error => new Error("Connection terminated unexpectedly")
 export const pgTimeoutExpired = (): Error => new Error("timeout expired")
 
@@ -900,8 +1058,10 @@ export const pgTimeoutExpired = (): Error => new Error("timeout expired")
  * Captured (#120, 2026-12-15, PostgreSQL 16.16, `packages/db/capture`): the postmaster SIGQUIT
  * under an IDLE session, then a query. pg answers with this bare codeless client-state error -
  * the 57P01 arrives only as a WARNING NoticeResponse ("terminating connection due to immediate
- * shutdown command", postgres.c 2976 quickdie). Stays unmapped like every codeless pg
- * error; postgres-js gave CONNECTION_CLOSED for the same provocation (captured above).
+ * shutdown command", postgres.c 2976 quickdie). Literal dump of
+ * `server-killed-idle-then-query::pg`, pinned by `captured-fixtures.test.ts`. Stays unmapped
+ * like every codeless pg error; postgres-js gave CONNECTION_CLOSED for the same provocation
+ * (captured above).
  */
 export const pgClientNotQueryable = (): Error =>
   new Error("Client has encountered a connection error and is not queryable")
@@ -1145,9 +1305,12 @@ export const neonAdminShutdown = (): Error =>
   })
 
 /**
- * Captured on Node 24.18.0 against a refused loopback port (2026-12-14): `fetch` throws a
- * `TypeError("fetch failed")` whose `cause` is the socket error — the same own props as the
- * captured {@link socketRefused} (host and ephemeral port differ only).
+ * Captured: `fetch` throws a `TypeError("fetch failed")` whose `cause` is the socket error -
+ * the same own props as the captured {@link socketRefused} (measured on Node 24.18.0 against
+ * a refused loopback port, 2026-12-14; re-provoked 2026-12-16 by capture-connection.mjs's
+ * `fetch-refused` scenario, whose entry this fixture now literally dumps - the cause IS
+ * `socketRefused()`, byte for byte the entry's chain node, port 55434 included). Pinned by
+ * `captured-fixtures.test.ts`, which reaches the chain the way the document serializes it.
  */
 export const fetchFailedTypeError = (): TypeError => new TypeError("fetch failed", { cause: socketRefused() })
 

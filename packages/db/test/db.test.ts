@@ -2,8 +2,8 @@
  * `@friday-friday/db` runtime tests, through the package's public interface. Inputs are
  * the real error shapes thrown by pg, postgres-js, drizzle-orm and Prisma 6/7, captured
  * against a live PostgreSQL and rebuilt vendor-free in `_fixtures.ts` (evidence:
- * `../capture/captured-2026-12-15.json`; `captured-fixtures.test.ts` pins the Prisma
- * connection-failure and NOT NULL/unique shapes to that document field by field).
+ * `../capture/captured-2026-12-15.json`; `captured-fixtures.test.ts` pins every Captured
+ * fixture — Prisma, pg, postgres-js, drizzle and node — to that document field by field).
  */
 import { Conflict, DbUnavailable, NotFound } from "@friday-friday/core"
 import { toProblem } from "@friday-friday/core/wire"
