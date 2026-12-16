@@ -1,6 +1,6 @@
 {
   "harness": "packages/db/capture capture.mjs (issue #120)",
-  "capturedAt": "2026-12-16T06:52:57.764Z",
+  "capturedAt": "2026-12-16T07:38:38.453Z",
   "phase": "killed-idle",
   "phasesSoFar": [
     "queries",
@@ -15,7 +15,8 @@
     "prisma6-unique",
     "prisma7-unique",
     "prisma6-connection",
-    "prisma7-connection"
+    "prisma7-connection",
+    "connection-shapes"
   ],
   "postgres": {
     "version": "PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
@@ -3485,6 +3486,166 @@
         "causeIsOriginal": true
       },
       "note": "users.findMany() blocked by a control-connection `lock table users in access exclusive mode`, then the same pooled connection's backend is pg_terminate_backend'd - P2039, kind postgres"
+    },
+    {
+      "id": "connect-dns-not-found",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "getaddrinfo ENOTFOUND db.invalid",
+          "ownProps": {
+            "errno": -3008,
+            "code": "ENOTFOUND",
+            "syscall": "getaddrinfo",
+            "hostname": "db.invalid"
+          }
+        }
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "a pg connect to db.invalid (RFC 2606 reserved TLD), asserted NOT to resolve by a raw dns.lookup first - pg hands Node's getaddrinfo socket error through unchanged"
+    },
+    {
+      "id": "connect-backlog-reset",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "connect ECONNRESET 127.0.0.1:55440",
+          "ownProps": {
+            "errno": -54,
+            "code": "ECONNRESET",
+            "syscall": "connect",
+            "address": "127.0.0.1",
+            "port": 55440
+          }
+        }
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "a pg connect to 127.0.0.1:55440, a listener whose event loop never accepts (a forked child busy-loops) once its backlog 5 accept queue is saturated - the probe holds the handshaked connects open until resets stream, then connects; the kernel resets the overflow and pg throws the socket error unchanged"
+    },
+    {
+      "id": "fetch-refused",
+      "driver": "node",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "TypeError",
+          "name": "TypeError",
+          "message": "fetch failed",
+          "ownProps": {},
+          "chain": {
+            "constructorName": "Error",
+            "name": "Error",
+            "message": "connect ECONNREFUSED 127.0.0.1:55434",
+            "ownProps": {
+              "errno": -61,
+              "code": "ECONNREFUSED",
+              "syscall": "connect",
+              "address": "127.0.0.1",
+              "port": 55434
+            }
+          }
+        }
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "fetch(\"http://127.0.0.1:55434/\"), a port the probe asserts refuses a raw connect first - Node throws TypeError(\"fetch failed\") with the socket error on cause"
+    },
+    {
+      "id": "bind-parameter-count-08P01",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "bind message supplies 2 parameters, but prepared statement \"\" requires 1",
+          "ownProps": {
+            "length": 137,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08P01",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "postgres.c",
+            "line": "1733",
+            "routine": "exec_bind_message"
+          }
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null,
+      "note": "a pg query whose Bind carries MORE parameters than the statement declares (text names $1, values [1, 2]) - pg parses the unnamed statement and binds both, and PostgreSQL answers 08P01 protocol_violation; a client bug, deliberately unmapped"
+    },
+    {
+      "id": "connect-syns-dropped",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "connect ETIMEDOUT 192.0.2.1:5432",
+          "ownProps": {
+            "errno": -60,
+            "code": "ETIMEDOUT",
+            "syscall": "connect",
+            "address": "192.0.2.1",
+            "port": 5432
+          }
+        }
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "a pg connect to 192.0.2.1:5432 (TEST-NET-1) with no connect timeout; the probe asserts the address is dark (a raw connect still pending after 1.5s) first - the SYNs are silently dropped on this machine's network, the socket connect retransmits, and Node raises ETIMEDOUT after ~75s (measured); pg throws the socket error unchanged"
     }
   ],
   "prisma": {
