@@ -59,16 +59,16 @@ Its knowledge of driver shapes is captured live in `test/_fixtures.ts`: pg 8.23.
 1.16.1), postgres-js (postgres) 4.1.1 and 4.3.0, drizzle-orm 0.45.4, Prisma 6.19.3 (Rust engine)
 and Prisma 7.10.1 + `@prisma/adapter-pg` 7.10.1, provoked against PostgreSQL 16 on Node 24. Where
 the evidence comes from: every fixture whose comment says Captured is a literal dump of its
-entry in `capture/captured-2026-12-15.json` (96 entries, keyed `<id>::<driver>`), and
+entry in `capture/captured-2026-12-15.json` (97 entries, keyed `<id>::<driver>`), and
 `test/captured-fixtures.test.ts` holds each one to that document with `toStrictEqual` — the pg
 integrity shapes of 2026-11-17 keep their trimmed session form (their comments carry no
 Captured label; no mapper reads the fields a dump would add), the Prisma shapes were
-provisioned by the capture directory's own probes (2026-12-15/16), and the nineteen other
+provisioned by the capture directory's own probes (2026-12-15/16), and the twenty other
 fixtures that say Captured — pg, postgres-js, drizzle and node: the connection failures, the
 dblink class-08 errors and a domain's NOT NULL — pin to harness entries: fourteen that
-`capture.mjs`'s phases recorded on 2026-12-15, and five that `capture/capture-connection.mjs`
-added on 2026-12-16 (the DNS lookup, dropped SYNs, the backlog reset, the Bind mismatch and
-the refused `fetch`). They carry the harness's loopback
+`capture.mjs`'s phases recorded on 2026-12-15, and six that `capture/capture-connection.mjs`
+added on 2026-12-16 (the DNS lookup, dropped SYNs, the backlog reset and the `write EPIPE`
+of a connect the kernel lets through, the Bind mismatch and the refused `fetch`). They carry the harness's loopback
 values and macOS socket errnos (-61/-60/-54) where the 2026-11-17/19 Linux sessions had
 10.0.0.5:5432 and -111/-110/-104, and the postgres-js connection errors carry no
 `query`/`parameters` props, which postgres-js 4.3.0 no longer adds (the 4.1.1 session had
@@ -118,7 +118,9 @@ them). Honesty about the shapes:
   once the `end({ timeout })` timer has fired, and queries on a connection closed while closing;
   a user abort/cancel is SQLSTATE `57014`, not either code — `U`, read from postgres-js 4.1.1's
   pool.js/connection.js/query.js, not provoked at runtime); socket codes other than
-  `ECONNREFUSED` / `ECONNRESET` / `ENOTFOUND` / `ETIMEDOUT` (e.g. `EPIPE`); a Prisma 6
+  `ECONNREFUSED` / `ECONNRESET` / `ENOTFOUND` / `ETIMEDOUT` (e.g. `EPIPE` — captured
+  2026-12-16 as the backlog overflow's let-through outcome, `socketWriteEpipe`; whether it
+  should count as a connection failure is an open call); a Prisma 6
   `PrismaClientInitializationError` whose text is not "Can't reach database server" (e.g. bad
   credentials).
 - Prisma's not-null violation — mapped since 2026-12-15
