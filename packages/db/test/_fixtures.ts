@@ -205,10 +205,10 @@
  * comments; the `capture/prisma7/` probe generated the second client).
  *
  * Since 2026-12-16 the Captured label is literal: EVERY fixture whose comment says Captured is
- * a dump of its entry in `capture/captured-2026-12-15.json` (96 entries) field for field —
+ * a dump of its entry in `capture/captured-2026-12-15.json` (97 entries) field for field —
  * `message`, `name`, and every own prop the capture recorded, the present-`undefined` ones and
  * pg's wire `length` included — and `test/captured-fixtures.test.ts` holds each one to the
- * document with `toStrictEqual` (37 pairs, plus the fetch failure compared through its
+ * document with `toStrictEqual` (38 pairs, plus the fetch failure compared through its
  * serialized `cause` chain). The one pin that is not an own-props dump:
  * {@link pgSaslProtocolViolation} is held field by field to the raw-tcp entry's parsed
  * ErrorResponse (S/V/C/M/F/L/R) because that entry records the wire response, not a driver
@@ -1023,10 +1023,11 @@ export const prisma7Unreachable = (): Error =>
  * never accepts once its accept queue is saturated; the probe (`capture-connection.mjs`,
  * scenario `connect-backlog-reset`) holds a forked, event-loop-blocked listener (backlog 5)
  * and keeps its handshaked connects open until the kernel resets the overflow, then connects.
- * The kernel is not uniform: in 4 of 12 measured attempts it let that connect through and pg
- * failed on its first write instead (`write EPIPE` - not a captured entry, not a mapped code),
- * so the probe repeats the provocation until pg's connect is the one reset (within 0-1 ms of
- * the saturation). Literal dump of the entry; pinned by
+ * The kernel is not uniform: it also lets that connect through at times (4 of 12 measured
+ * attempts; which way a round goes varies between runs), and pg then fails on its first write
+ * instead (`write EPIPE` - captured as {@link socketWriteEpipe}, not a mapped code), so the
+ * probe repeats the provocation until pg's connect is the one reset (within 0-1 ms of the
+ * saturation). Literal dump of the entry; pinned by
  * `captured-fixtures.test.ts`. The capture machine is macOS: errno -54 where the 2026-11-19
  * Linux transcription had -104, the harness's listener port where it had 10.0.0.5:5432.
  */
@@ -1037,6 +1038,22 @@ export const socketReset = (): Error =>
     syscall: "connect",
     address: "127.0.0.1",
     port: 55440
+  })
+
+/**
+ * Captured (#120, 2026-12-16): `write EPIPE` out of pg's `connect()` - the let-through
+ * outcome of the same saturated never-accepting listener as {@link socketReset}
+ * (`capture-connection.mjs`, scenario `connect-backlog-epipe`): after the resets had begun
+ * the kernel completed this connect's handshake, and pg's first write answered EPIPE. No
+ * `address`/`port` own props on this one. A socket code no mapper reads - unmapped, and
+ * whether it should count as a connection failure is the maintainer's call. Literal dump of
+ * the entry; pinned by `captured-fixtures.test.ts`.
+ */
+export const socketWriteEpipe = (): Error =>
+  socketError("write EPIPE", {
+    errno: -32,
+    code: "EPIPE",
+    syscall: "write"
   })
 
 /**

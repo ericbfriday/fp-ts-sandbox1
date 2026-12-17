@@ -46,7 +46,8 @@ import {
   prisma7Unreachable,
   socketRefused,
   socketReset,
-  socketTimedOut
+  socketTimedOut,
+  socketWriteEpipe
 } from "./_fixtures.ts"
 
 interface EntryError {
@@ -166,6 +167,7 @@ const PAIRS: ReadonlyArray<Pair> = [
   ["connect-dns-not-found", "pg", dnsNotFound, "error"],
   ["connect-syns-dropped", "pg", socketTimedOut, "error"],
   ["connect-backlog-reset", "pg", socketReset, "error"],
+  ["connect-backlog-epipe", "pg", socketWriteEpipe, "error"],
   ["crash-57P02", "pg", pgTerminatedUnexpectedly, "error"],
   ["connect-timeout", "pg", pgTimeoutExpired, "error"],
   ["server-killed-idle-then-query", "pg", pgClientNotQueryable, "error"]

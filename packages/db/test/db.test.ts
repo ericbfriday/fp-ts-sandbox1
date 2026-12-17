@@ -72,7 +72,8 @@ import {
   prisma7Unreachable,
   socketRefused,
   socketReset,
-  socketTimedOut
+  socketTimedOut,
+  socketWriteEpipe
 } from "./_fixtures.ts"
 
 /**
@@ -421,8 +422,11 @@ describe("connection failures -> core's DbUnavailable (#88, ADR-0005)", () => {
     // 57P01 wrappers below are now harness-captured, see captured-fixtures.test.ts).
     expect(mapDbError(prisma7RawUndefinedTable())).toBe(null)
     expect(mapPrismaError({ code: "P2010", meta: { code: "08P01" } })).toBe(null)
-    // Socket codes that aren't connection failures to a database.
-    expect(mapPgError(Object.assign(new Error("write EPIPE"), { code: "EPIPE", syscall: "write" }))).toBe(null)
+    // A socket code outside the four the mappers read: `write EPIPE`, captured - the backlog
+    // overflow's let-through outcome (socketWriteEpipe). Unmapped today; whether it should count
+    // as a connection failure is the maintainer's call.
+    expect(mapPgError(socketWriteEpipe())).toBe(null)
+    expect(mapDbError(socketWriteEpipe())).toBe(null)
     // P-codes are read from `errorCode` only by mapPrismaError; SQLSTATEs never from `errorCode`.
     expect(mapPgError({ errorCode: "57P01" })).toBe(null)
   })
