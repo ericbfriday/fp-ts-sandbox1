@@ -1,0 +1,33 @@
+// Throwaway schema for the Prisma probes: the `users` model mirrors the harness's users
+// table plus the NOT NULL probe's drift columns (`name`, `dom` - NOT NULL in the DATABASE,
+// optional here; added by capture-prisma-not-null.mjs's ALTER TABLE). A second model,
+// `users_required`, carries the SAME column REQUIRED, to show what the client itself
+// refuses before any query. Prisma 6.19.3 rejects two models @@map'd to ONE table
+// ("The model with database name "users" could not be defined because another model or
+// view with this name exists", measured 2026-12-15), so the required model maps to its
+// own identical-shaped table, which the probe creates.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("CAPTURE_DATABASE_URL")
+}
+
+model users {
+  id    Int     @id @default(autoincrement())
+  email String  @unique
+  name  String?
+  dom   String?
+
+  @@map("users")
+}
+
+model users_required {
+  id    Int    @id @default(autoincrement())
+  email String @unique
+  name  String
+
+  @@map("users_required")
+}

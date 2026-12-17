@@ -6,33 +6,17 @@
  * redirect() after a successful save. The redirect sentinel is thrown INSIDE the handler;
  * action()'s triage must rethrow it (control flow wins over form state) - that is the
  * exit criterion under test.
+ *
+ * Only the action is exported: this is a `"use server"` file, which may export async functions
+ * only, so the schema and the `Forbidden` tag live in `action-contract.ts`.
  */
-import { type AsyncResult, err, type ErrorFactory, taggedError } from "@friday-friday/core"
+import { type AsyncResult, err } from "@friday-friday/core"
 import { andThenAsync, mapAsync, orElseAsync } from "@friday-friday/core/async"
 import { action, type ActionFn } from "@friday-friday/next"
 import { redirect } from "next/navigation"
-import { z } from "zod"
 import { type Profile, type ProfileError, saveProfile } from "../../lib/profiles"
 import { requireSession } from "../../lib/session"
-
-/** Extension of core's `Forbidden` (ADR-0005): keeps core's `required?` and adds only an OPTIONAL
- * `action?`, so core's (or better-auth's) `Forbidden.is` still narrows it soundly. */
-export const Forbidden: ErrorFactory<"Forbidden", { readonly required?: string; readonly action?: string }> =
-  taggedError("Forbidden")<{ readonly required?: string; readonly action?: string }>()
-export type Forbidden = ReturnType<typeof Forbidden>
-
-export interface ProfileInputValues {
-  readonly displayName: string
-  readonly bio: string
-}
-
-export const ProfileInput: z.ZodObject<{
-  displayName: z.ZodString
-  bio: z.ZodString
-}> = z.object({
-  displayName: z.string().min(2, "Display name needs at least 2 characters"),
-  bio: z.string().max(280, "Bio must be 280 characters or fewer")
-})
+import { Forbidden, ProfileInput, type ProfileInputValues } from "./action-contract"
 
 export const updateProfile: ActionFn<Profile, Forbidden | ProfileError> = action(
   ProfileInput,

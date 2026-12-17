@@ -147,7 +147,11 @@ describe("resultQueryOptions + real query-core run", () => {
         queryKey: ["retried"] as QueryKey,
         // A queryFn must THROW on Err - toQueryFn is exactly that bridge:
         queryFn: toQueryFn(fetcher),
-        retry: retryUnless<string>(() => false, 2)
+        retry: retryUnless<string>(() => false, 2),
+        // Not what this test is about: on query-core's default retryDelay (1 s, then 2 s) it
+        // slept three real seconds, 2 s under the default test timeout, and timed out once under
+        // load (2026-12-12). What it is about is the retry count and the surfaced error.
+        retryDelay: 0
       })
     ).rejects.toEqual("fail-3") // 1 initial + 2 retries
     expect(calls).toBe(3)

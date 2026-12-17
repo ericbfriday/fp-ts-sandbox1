@@ -238,6 +238,124 @@ describe("sanitize (core wire projection)", () => {
   })
 })
 
+describe("safeProps allowlist on errorFormatter (#122, RFC-0001 §6)", () => {
+  const t = initTRPC.create({ isDev: false, errorFormatter: errorFormatter({ safeProps: ["id"] }) })
+  // DbUnavailable must be MAPPED: an unmapped tag is a defect (InternalDefect envelope) before
+  // sanitize ever runs, so the tagged-cause branch — where the allowlist applies — needs a code.
+  const domain = t.procedure.use(resultMiddleware({ NotFound: "NOT_FOUND", DbUnavailable: "SERVICE_UNAVAILABLE" }))
+  const router = t.router({
+    user: domain.input(z.object({ id: z.string() })).query(({ input }) =>
+      input.id === "missing" ? err(NotFound({ id: input.id, message: "no such user" })) : ok({ id: input.id })
+    ),
+    db: domain.query(() => err(DbUnavailable({ host: "db.internal:5432", message: SECRET })))
+  })
+  const { client, wire } = connect(router)
+
+  it("a domain-tag cause keeps the named props; message still crosses (non-infrastructure tag)", async () => {
+    const data = dataOf(await rejection(client.user.query({ id: "missing" })))
+    expect(data?.code).toBe("NOT_FOUND")
+    expect(data?.friday_friday).toEqual({ _tag: "NotFound", message: "no such user", id: "missing" })
+  })
+
+  it("an infrastructure-tag cause keeps only the tag on data.friday_friday: no host prop, no message", async () => {
+    const data = dataOf(await rejection(client.db.query()))
+    // The allowlist sanitizes the friday_friday member AND shape.message (the 2026-12-12 closure):
+    // tRPC derives shape.message from the cause, so it carries the stand-in, not the raw message.
+    expect(data?.friday_friday).toEqual({ _tag: "DbUnavailable" })
+    expect(data?.code).toBe("SERVICE_UNAVAILABLE")
+    expect(wire()).not.toContain("db.internal")
+    expect(wire()).not.toContain("hunter2")
+  })
+
+  it("the allowlisted friday_friday output round-trips JSON and structuredClone (RFC-0001 §5.2 contract)", async () => {
+    const nfMember = dataOf(await rejection(client.user.query({ id: "missing" })))?.friday_friday
+    const dbMember = dataOf(await rejection(client.db.query()))?.friday_friday
+    for (const member of [nfMember, dbMember]) {
+      expect(JSON.parse(JSON.stringify(member))).toEqual(member)
+      expect(structuredClone(member)).toEqual(member)
+    }
+  })
+})
+
+describe("shape.message is the same wire channel as friday_friday (RFC-0001 §6, 2026-12-12 closure)", () => {
+  // A secret placed in EVERY plausible spot on a MAPPED infrastructure tag: message,
+  // cause.message, a nested prop, a stack-like prop, plus a driver host. None may reach the body.
+  const LeakyDb = taggedError("DbUnavailable")<{
+    readonly host?: string
+    readonly detail?: { readonly dsn?: string }
+    readonly stack?: string
+  }>()
+  const leakyDb = () =>
+    err(
+      LeakyDb({
+        host: "db.internal:5432",
+        message: SECRET,
+        cause: new Error(SECRET),
+        detail: { dsn: SECRET },
+        stack: SECRET
+      })
+    )
+  const build = (safeProps?: ReadonlyArray<string>) => {
+    const t = initTRPC.create({ isDev: false, errorFormatter: errorFormatter(safeProps && { safeProps }) })
+    const domain = t.procedure.use(
+      resultMiddleware({ DbUnavailable: "SERVICE_UNAVAILABLE", NotFound: "NOT_FOUND" })
+    )
+    return t.router({
+      db: domain.query(leakyDb),
+      noMessage: domain.query(() => err(LeakyDb({ host: "db.internal:5432" }))),
+      user: domain.query(() => err(NotFound({ id: "u1", message: "no such user" })))
+    })
+  }
+
+  it("a secret in message, cause.message, a nested prop and a stack-like prop appears NOWHERE in the serialized body", async () => {
+    const app = connect(build())
+    const e = await rejection(app.client.db.query())
+    // the client-facing message is the same non-sensitive text the problem channel would carry
+    expect((e as Error).message).toBe("Db Unavailable")
+    expect(dataOf(e)?.friday_friday).toEqual({ _tag: "DbUnavailable" })
+    // scan the WHOLE raw HTTP body (the real fetch-adapter response) and its JSON round-trip
+    const body = JSON.parse(JSON.stringify(JSON.parse(app.wire()))) as [{ error: Record<string, unknown> }]
+    expect(JSON.stringify(body)).not.toContain("hunter2")
+    expect(JSON.stringify(body)).not.toContain("db.internal")
+    // no cause or stack channel: the error member carries only message, code and data
+    expect(Object.keys(body[0].error).toSorted()).toEqual(["code", "data", "message"])
+    expect(body[0].error["message"] as string).toBe("Db Unavailable")
+  })
+
+  it("an infrastructure tag with NO message gets the stand-in, not the empty string tRPC derived before", async () => {
+    const app = connect(build())
+    const e = await rejection(app.client.noMessage.query())
+    expect((e as Error).message).toBe("Db Unavailable")
+    expect(dataOf(e)?.friday_friday).toEqual({ _tag: "DbUnavailable" })
+    expect(app.wire()).not.toContain("db.internal")
+  })
+
+  it("a domain tag keeps its message on BOTH channels (pinned: the closure does not touch it)", async () => {
+    const app = connect(build())
+    const e = await rejection(app.client.user.query())
+    expect((e as Error).message).toBe("no such user")
+    expect(dataOf(e)?.friday_friday).toEqual({ _tag: "NotFound", id: "u1", message: "no such user" })
+  })
+
+  it("fromTRPC rebuilds the tagged error from the body, including after a JSON round-trip", async () => {
+    const app = connect(build())
+    const r = await fromTRPC<never, { _tag: "DbUnavailable" }>(app.client.db.query())
+    expect(r).toEqual(err({ _tag: "DbUnavailable" }))
+    // a real client receives JSON text; parse it back and round-trip it again before rebuilding
+    const body = JSON.parse(JSON.stringify(JSON.parse(app.wire()))) as [
+      { error?: { data?: { friday_friday?: unknown } } }
+    ]
+    expect(body[0].error?.data?.friday_friday).toEqual({ _tag: "DbUnavailable" })
+  })
+
+  it("safeProps: ['message'] opts the raw message into BOTH channels at once", async () => {
+    const app = connect(build(["message"]))
+    const e = await rejection(app.client.db.query())
+    expect((e as Error).message).toBe(SECRET) // opted in
+    expect(dataOf(e)?.friday_friday).toEqual({ _tag: "DbUnavailable", message: SECRET }) // props stay dropped
+  })
+})
+
 describe("resultMiddleware", () => {
   it("an inherited key such as `constructor` is not a mapped code (unmapped -> defect)", async () => {
     const t = initTRPC.create({ isDev: false, errorFormatter: errorFormatter() })

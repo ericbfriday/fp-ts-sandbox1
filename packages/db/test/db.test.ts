@@ -1,7 +1,9 @@
 /**
  * `@friday-friday/db` runtime tests, through the package's public interface. Inputs are
  * the real error shapes thrown by pg, postgres-js, drizzle-orm and Prisma 6/7, captured
- * against a live PostgreSQL and rebuilt vendor-free in `_fixtures.ts`.
+ * against a live PostgreSQL and rebuilt vendor-free in `_fixtures.ts` (evidence:
+ * `../capture/captured-2026-12-15.json`; `captured-fixtures.test.ts` pins every Captured
+ * fixture — Prisma, pg, postgres-js, drizzle and node — to that document field by field).
  */
 import { Conflict, DbUnavailable, NotFound } from "@friday-friday/core"
 import { toProblem } from "@friday-friday/core/wire"
@@ -12,13 +14,23 @@ import { describe, expect, it } from "vitest"
 import {
   dnsNotFound,
   drizzleWrapped,
+  fetchFailedTypeError,
+  neonAdminShutdown,
+  neonFetchFailure,
+  neonServerFailure,
+  neonUnique,
   pgAdminShutdown,
   pgCannotConnectNow,
+  pgClientNotQueryable,
   pgConnectionException,
   pgCrashShutdown,
+  pgDblinkConnectFailure,
+  pgDblinkConnectionNotAvailable,
   pgForeignKey,
   pgNotNull,
+  pgNotNullDomain,
   pgProtocolViolation,
+  pgSaslProtocolViolation,
   pgTerminatedUnexpectedly,
   pgTimeoutExpired,
   pgUndefinedTable,
@@ -34,24 +46,34 @@ import {
   prisma6ForeignKey,
   prisma6ModelAdminShutdown,
   prisma6NotFound,
+  prisma6NotNull,
+  prisma6NotNullNoColumn,
+  prisma6NotNullRequiredRefused,
   prisma6RawAdminShutdown,
+  prisma6RawNotNull,
   prisma6ReachedButTimedOut,
   prisma6Unique,
+  prisma6UniqueNullTarget,
+  prisma6UniqueStringTarget,
   prisma6UnreachableOnConnect,
   prisma6UnreachableOnQuery,
   prisma7ConnectionClosed,
   prisma7ForeignKey,
   prisma7ModelAdminShutdown,
   prisma7NotFound,
+  prisma7NotNull,
   prisma7RawAdminShutdown,
+  prisma7RawNotNull,
   prisma7RawUndefinedTable,
   prisma7TimedOut,
   prisma7Unique,
   prisma7UniqueByFields,
+  prisma7UniqueNoConstraint,
   prisma7Unreachable,
   socketRefused,
   socketReset,
-  socketTimedOut
+  socketTimedOut,
+  socketWriteEpipe
 } from "./_fixtures.ts"
 
 /**
@@ -79,6 +101,9 @@ describe("driver detail and row values stay server-side", () => {
     ["prisma 7 P2025", prisma7NotFound],
     ["ECONNREFUSED", socketRefused],
     ["postgres-js ECONNREFUSED", postgresJsRefused],
+    ["neon 23505 (HTTP 400 body copy)", neonUnique],
+    ["neon 57P01 (HTTP 400 body copy)", neonAdminShutdown],
+    ["neon fetch failure (sourceError)", neonFetchFailure],
     ["pg 57P01", pgAdminShutdown],
     ["prisma 7 P1001", prisma7Unreachable],
     ["prisma 6 P1001", prisma6UnreachableOnConnect],
@@ -138,6 +163,15 @@ describe("mapPgError (SQLSTATE)", () => {
     expect(mapPgError(pgJs)).toEqual(NotNullViolation({ column: "title", cause: pgJs }))
   })
 
+  it("23502 of a DOMAIN's constraint (captured #120): PG names no column -> NotNullViolation with none", () => {
+    const e = pgNotNullDomain()
+    expect(e).toHaveProperty("code", "23502")
+    const mapped = mapPgError(e)
+    expect(mapped).toEqual(NotNullViolation({ cause: e }))
+    expect(mapped).not.toHaveProperty("column")
+    expect(mapDbError(e)).toEqual(NotNullViolation({ cause: e }))
+  })
+
   it("other codes / non-errors -> null (caller rethrows as defect)", () => {
     expect(mapPgError(pgUndefinedTable())).toBe(null)
     expect(mapPgError(new Error("boom"))).toBe(null)
@@ -171,6 +205,39 @@ describe("cause chain (drizzle-orm wraps the driver error in DrizzleQueryError)"
   })
 })
 
+// The walk reads `sourceError` where a node has no `cause` — Neon's HTTP transport hangs a thrown
+// `fetch`'s original there (docs/decisions/2026-12-14-db-neon-sourceerror.md, decided 2026-12-15).
+describe("the cause walk also reads sourceError", () => {
+  it("a coded cause wins over a sourceError on the same node", () => {
+    // `cause` is entered first (`??`), so a `sourceError` holding a different code cannot
+    // hijack the mapping.
+    const node = Object.assign(new Error("wrapped"), { cause: pgUnique(), sourceError: pgAdminShutdown() })
+    expect(mapPgError(node)).toEqual(Conflict({ constraint: "users_email_key", cause: node }))
+  })
+
+  it("the walk continues through sourceError and then cause", () => {
+    const coded = pgForeignKey()
+    const middle = new Error("middle")
+    Object.assign(middle, { cause: coded })
+    const outer = Object.assign(new Error("outer"), { sourceError: middle })
+    expect(mapPgError(outer)).toEqual(ForeignKeyViolation({ constraint: "posts_user_id_fkey", cause: outer }))
+  })
+
+  it("is depth-limited down sourceError too: a code 5 hops down maps, 6 does not", () => {
+    const wrap = (inner: unknown, times: number): unknown =>
+      times === 0 ? inner : wrap(Object.assign(new Error("wrapped"), { sourceError: inner }), times - 1)
+    const five = wrap(pgUnique(), 5)
+    expect(mapPgError(five)).toEqual(Conflict({ constraint: "users_email_key", cause: five }))
+    expect(mapPgError(wrap(pgUnique(), 6))).toBe(null)
+  })
+
+  it("a sourceError with no recognizable code -> null (caller rethrows as defect)", () => {
+    expect(mapPgError(Object.assign(new Error("wrapped"), { sourceError: new Error("boom") }))).toBe(null)
+    // 42P01 is not in PG_CODE, so a recognizable-but-unmapped code under sourceError stays null.
+    expect(mapDbError({ sourceError: pgUndefinedTable() })).toBe(null)
+  })
+})
+
 describe("mapPrismaError (P-codes)", () => {
   it("Prisma 6 P2002 -> Conflict with the field from meta.target", () => {
     const e = prisma6Unique()
@@ -180,8 +247,24 @@ describe("mapPrismaError (P-codes)", () => {
   it("Prisma 7 (driver adapter) P2002 -> Conflict from meta.driverAdapterError.cause.constraint", () => {
     const byIndex = prisma7Unique()
     expect(mapPrismaError(byIndex)).toEqual(Conflict({ constraint: "users_email_key", cause: byIndex }))
+    // { fields } is captured since 2026-12-15 (a trigger-raised 23505 with a parseable detail
+    // and no constraint name, `prisma7-unique-raised-detail`).
     const byFields = prisma7UniqueByFields()
+    expect(byFields).toHaveProperty("code", "P2002")
     expect(mapPrismaError(byFields)).toEqual(Conflict({ field: "email", cause: byFields }))
+  })
+
+  it("P2002 with nothing to name (captured #120, 2026-12-15: a trigger-raised 23505 with no detail, both generations) -> Conflict with neither field nor constraint", () => {
+    // Prisma 6: meta.target null. Prisma 7: the adapter cause's constraint an own prop
+    // holding undefined. Either way the engine renders "(not available)".
+    for (const e of [prisma6UniqueNullTarget(), prisma7UniqueNoConstraint()]) {
+      expect(e).toHaveProperty("code", "P2002")
+      const mapped = mapPrismaError(e)
+      expect(mapped).toEqual(Conflict({ cause: e }))
+      expect(mapped).not.toHaveProperty("field")
+      expect(mapped).not.toHaveProperty("constraint")
+      expect(mapDbError(e)).toEqual(Conflict({ cause: e }))
+    }
   })
 
   it("P2003 (Prisma 6 meta.constraint / Prisma 7 adapter index) -> ForeignKeyViolation", () => {
@@ -200,6 +283,37 @@ describe("mapPrismaError (P-codes)", () => {
   it("unknown P-codes and SQLSTATEs -> null", () => {
     expect(mapPrismaError({ code: "P9999" })).toBe(null)
     expect(mapPrismaError(pgUnique())).toBe(null)
+  })
+
+  // Each test below asserts the fixture's code first, so a flipped expectation cannot pass on a
+  // mistyped fixture. P2011 maps since 2026-12-15
+  // (docs/decisions/2026-12-15-db-prisma-not-null.md); a raw query's integrity violation
+  // deliberately does not (that note's decision).
+  it("P2011, a database NOT NULL violation on a model query (captured #120, 2026-12-15) -> NotNullViolation, through both mappers", () => {
+    const withColumn = prisma6NotNull() // Prisma 6 carries the column in meta.constraint
+    expect(withColumn).toHaveProperty("code", "P2011")
+    expect(mapPrismaError(withColumn)).toEqual(NotNullViolation({ column: "name", cause: withColumn }))
+    expect(mapDbError(withColumn)).toEqual(NotNullViolation({ column: "name", cause: withColumn }))
+    for (const e of [prisma6NotNullNoColumn(), prisma7NotNull()]) {
+      expect(e).toHaveProperty("code", "P2011")
+      expect(mapPrismaError(e)).toEqual(NotNullViolation({ cause: e }))
+      expect(mapDbError(e)).toEqual(NotNullViolation({ cause: e }))
+    }
+  })
+
+  it("Prisma 6's generated client refuses a null handed to a REQUIRED field before any query (captured #120, 2026-12-15): PrismaClientValidationError -> null", () => {
+    const e = prisma6NotNullRequiredRefused()
+    expect(e).toHaveProperty("name", "PrismaClientValidationError")
+    expect(mapPrismaError(e)).toBe(null)
+    expect(mapDbError(e)).toBe(null)
+  })
+
+  it("P2010 wrapping 23502, a raw query's NOT NULL violation (captured #120, 2026-12-15, both generations) -> null: raw queries' integrity violations stay defects (decided 2026-12-15)", () => {
+    for (const e of [prisma6RawNotNull(), prisma7RawNotNull()]) {
+      expect(e).toHaveProperty("code", "P2010")
+      expect(mapPrismaError(e)).toBe(null)
+      expect(mapDbError(e)).toBe(null)
+    }
   })
 })
 
@@ -229,10 +343,12 @@ describe("connection failures -> core's DbUnavailable (#88, ADR-0005)", () => {
     ["pg 57P01 admin_shutdown", pgAdminShutdown],
     ["postgres-js 57P01 admin_shutdown", postgresJsAdminShutdown],
     ["drizzle(pg 57P01)", () => drizzleWrapped(pgAdminShutdown(), "select pg_sleep(5)", [])],
-    ["pg 57P02 crash_shutdown (U)", pgCrashShutdown],
+    ["pg 57P02 crash_shutdown (U: PG sends a WARNING notice instead, captured #120)", pgCrashShutdown],
     ["pg 57P03 cannot_connect_now", pgCannotConnectNow],
     ["postgres-js 57P03 cannot_connect_now", postgresJsCannotConnectNow],
-    ...["08000", "08003", "08006", "08001", "08004", "08007"].map(
+    ["pg dblink_connect to a dead port, 08001 (captured #120)", pgDblinkConnectFailure],
+    ["pg dblink_disconnect of an unknown connection, 08003 (captured #120)", pgDblinkConnectionNotAvailable],
+    ...["08000", "08004", "08006", "08007"].map(
       (code) => [`SQLSTATE ${code} (U)`, () => pgConnectionException(code)] as const
     )
   ]
@@ -298,13 +414,19 @@ describe("connection failures -> core's DbUnavailable (#88, ADR-0005)", () => {
   })
 
   it("leaves non-connection look-alikes unmapped (null -> the caller's defect lane)", () => {
-    // 08P01 is class 08 but, as captured, a client bug (wrong Bind parameter count): retrying won't help.
+    // 08P01 is class 08 but, as captured, a client bug (wrong Bind parameter count; #120 added the
+    // server's SASL-phase ErrorResponse): retrying won't help.
     expect(mapPgError(pgProtocolViolation())).toBe(null)
-    // P2010 / P2039 map only when the wrapped SQLSTATE is a connection failure (#99).
+    expect(mapPgError(pgSaslProtocolViolation())).toBe(null)
+    // P2010 / P2039 map only when the wrapped SQLSTATE is a connection failure (#99; the
+    // 57P01 wrappers below are now harness-captured, see captured-fixtures.test.ts).
     expect(mapDbError(prisma7RawUndefinedTable())).toBe(null)
     expect(mapPrismaError({ code: "P2010", meta: { code: "08P01" } })).toBe(null)
-    // Socket codes that aren't connection failures to a database.
-    expect(mapPgError(Object.assign(new Error("write EPIPE"), { code: "EPIPE", syscall: "write" }))).toBe(null)
+    // A socket code outside the four the mappers read: `write EPIPE`, captured - the backlog
+    // overflow's let-through outcome (socketWriteEpipe). Unmapped today; whether it should count
+    // as a connection failure is the maintainer's call.
+    expect(mapPgError(socketWriteEpipe())).toBe(null)
+    expect(mapDbError(socketWriteEpipe())).toBe(null)
     // P-codes are read from `errorCode` only by mapPrismaError; SQLSTATEs never from `errorCode`.
     expect(mapPgError({ errorCode: "57P01" })).toBe(null)
   })
@@ -312,15 +434,17 @@ describe("connection failures -> core's DbUnavailable (#88, ADR-0005)", () => {
   it("deliberate non-mappings (#99): shapes with nothing but message text outside a named class", () => {
     // pg throws these as bare `Error`s (no class, no own props): an app's `new Error(...)` with the
     // same text is the same object, so reading the message would map app errors too.
-    for (const e of [pgTerminatedUnexpectedly(), pgTimeoutExpired()]) {
+    // pgClientNotQueryable is the #120 capture of the same shape (idle session, postmaster SIGQUIT).
+    for (const e of [pgTerminatedUnexpectedly(), pgTimeoutExpired(), pgClientNotQueryable()]) {
       expect(mapDbError(e)).toBe(null)
       expect(mapDbError(drizzleWrapped(e, "select 1", []))).toBe(null)
     }
-    // Prisma 6 model query hit by 57P01: no code; the SQLSTATE is only inside Rust debug text.
+    // Prisma 6 model query hit by 57P01 (`prisma6-model-admin-shutdown`,
+    // capture-prisma-connection.mjs): no code; the SQLSTATE is only inside Rust debug text.
     expect(mapDbError(prisma6ModelAdminShutdown())).toBe(null)
   })
 
-  it("message text is read only on Prisma's PrismaClientInitializationError (#99)", () => {
+  it("message text is read only on Prisma's PrismaClientInitializationError (#99; the lazy-connect shape captured by capture-prisma-connection.mjs)", () => {
     const text = prisma6UnreachableOnQuery().message
     expect(mapPrismaError(new Error(text))).toBe(null)
     expect(mapPrismaError(Object.assign(new Error(text), { name: "PrismaClientKnownRequestError" }))).toBe(null)
@@ -350,6 +474,52 @@ describe("connection failures -> core's DbUnavailable (#88, ADR-0005)", () => {
         expect(JSON.stringify(body)).not.toContain(leak)
       }
     }
+  })
+})
+
+describe("shapes read from vendor source, not provoked (#120)", () => {
+  // Neon's WebSocket transport parses the server's ErrorResponse into the bundled pg's
+  // DatabaseError (index.js 953–956) — the shape the existing pg fixtures already stand for;
+  // these tests cover its own NeonDbError on the HTTP transport (see _fixtures.ts, 2026-12-14).
+  it("Neon HTTP 400 unique violation (23505) -> Conflict with the constraint; driver detail stays on cause only", () => {
+    const e = neonUnique()
+    const mapped = mapDbError(e)
+    expect(mapped).toEqual(Conflict({ constraint: "users_email_key", cause: e }))
+    expect(mapped).not.toHaveProperty("detail")
+    for (const leak of ["a@b.c", "Key (", "already exists"]) {
+      expect(wireJson(mapped)).not.toContain(leak)
+    }
+  })
+
+  it("Neon HTTP 400 57P01 -> DbUnavailable, like pg's", () => {
+    const e = neonAdminShutdown()
+    expect(mapPgError(e)).toEqual(DbUnavailable({ cause: e }))
+    expect(mapDbError(e)).toEqual(DbUnavailable({ cause: e }))
+  })
+
+  it("Neon non-400 HTTP failure (message only, code undefined) -> null (the caller's defect lane)", () => {
+    expect(mapDbError(neonServerFailure())).toBe(null)
+  })
+
+  it("Prisma 6 P2002 with meta.target as a plain string (MySQL's shape) -> Conflict with the constraint", () => {
+    const e = prisma6UniqueStringTarget()
+    expect(mapPrismaError(e)).toEqual(Conflict({ constraint: "users_email_key", cause: e }))
+  })
+
+  it("Neon's fetch failure puts the original on sourceError, which the walk also reads -> DbUnavailable, like the identical chain on cause (decided 2026-12-15)", () => {
+    const fetchFailure = neonFetchFailure()
+    // The original sits on `sourceError` (index.js 1311–1317); `cause` is unset and the wrapper
+    // carries no code, so the walk descends into `sourceError` and finds the socket error's
+    // ECONNREFUSED (docs/decisions/2026-12-14-db-neon-sourceerror.md, option 1).
+    expect(mapPgError(fetchFailure)).toEqual(DbUnavailable({ cause: fetchFailure }))
+    expect(mapDbError(fetchFailure)).toEqual(DbUnavailable({ cause: fetchFailure }))
+    // Control: the identical TypeError -> socket-error chain reached through `cause` (what every
+    // other driver does) maps the same way. The mapper is structural, so the wrapper's class does
+    // not matter.
+    const onCause = new Error("Error connecting to database: TypeError: fetch failed", {
+      cause: fetchFailedTypeError()
+    })
+    expect(mapDbError(onCause)).toEqual(DbUnavailable({ cause: onCause }))
   })
 })
 

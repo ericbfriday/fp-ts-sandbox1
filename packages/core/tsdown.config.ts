@@ -1,4 +1,5 @@
 import { defineConfig, type UserConfig } from "tsdown"
+import { strictAnnotations } from "../../tooling/gates/src/strict-annotations.ts"
 
 // ADR-0002: ESM-only, .d.ts via isolatedDeclarations (oxc transformer, no TS compiler API).
 const config: UserConfig = defineConfig({
@@ -9,7 +10,9 @@ const config: UserConfig = defineConfig({
   dts: true,
   fixedExtension: false,
   clean: true,
-  treeshake: true
+  treeshake: true,
+  // A pure annotation Rolldown cannot use fails the build instead of warning.
+  plugins: [strictAnnotations]
 })
 
 export default config

@@ -1,0 +1,26 @@
+# Throwaway PostgreSQL 16 for the driver-shape capture (`node capture.mjs`, #120).
+#
+# The password below is NOT a secret: the port binds 127.0.0.1 only, the data directory
+# is a tmpfs (nothing survives `down -v`), and this whole stack is disposable. The image
+# digest pins the multi-arch index of the `postgres:16` tag as of 2026-12-15 (its arm64
+# manifest is sha256:d0205a117858d3e6cb6b6a47fa4803c92cf14c393efd26dffb5d4f989ddd968c,
+# "PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1)"); `podman pull` by this digest succeeds.
+name: fp-db-capture
+
+services:
+  postgres:
+    image: docker.io/library/postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+    container_name: fp-db-capture-postgres
+    ports:
+      - "127.0.0.1:55432:5432"
+    environment:
+      POSTGRES_PASSWORD: fp-db-capture-throwaway-not-a-secret
+      POSTGRES_DB: capture
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d capture"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+      start_period: 3s

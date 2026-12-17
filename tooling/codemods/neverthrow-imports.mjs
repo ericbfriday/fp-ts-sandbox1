@@ -224,6 +224,6 @@ function main(argv) {
   return 0
 }
 
-if (import.meta.main === true || process.argv[1]?.endsWith("neverthrow-imports.mjs")) {
+if (import.meta.main || process.argv[1]?.endsWith("neverthrow-imports.mjs")) {
   process.exitCode = main(process.argv.slice(2))
 }

@@ -19,7 +19,8 @@ export default [
     rules: {
       "@friday-friday/must-use-result": "error",
       "@friday-friday/no-try-around-redirect": "error",
-      "@friday-friday/no-instanceof-tagged-error": "error"
+      "@friday-friday/no-instanceof-tagged-error": "error",
+      "@friday-friday/no-inferred-required-error-props": "error"
     }
   }
 ]

@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.trpc.json",
+  "files": ["trpc-baseline.ts"]
+}

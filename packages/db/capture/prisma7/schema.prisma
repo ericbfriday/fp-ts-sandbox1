@@ -1,0 +1,31 @@
+// Throwaway schema for the Prisma 7 NOT NULL probe (capture-prisma7-not-null.mjs): the same
+// models as ../schema.prisma over the same tables - `users` with the drift columns optional
+// (`name`, `dom`: NOT NULL in the database via the probe's ALTER, optional here) and
+// `users_required` over its twin table with the column REQUIRED. Prisma 7's `prisma-client`
+// generator needs an explicit output: ./generated (git-ignored - nothing generated commits).
+generator client {
+  provider = "prisma-client"
+  output   = "./generated/client"
+  runtime  = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model users {
+  id    Int     @id @default(autoincrement())
+  email String  @unique
+  name  String?
+  dom   String?
+
+  @@map("users")
+}
+
+model users_required {
+  id    Int    @id @default(autoincrement())
+  email String @unique
+  name  String
+
+  @@map("users_required")
+}

@@ -1,7 +1,8 @@
 /**
  * Issue #9 exit criteria, proven on the wire:
- * - invalid FormData -> ValidationFailure FIELD errors as data (form state survives)
+ * - invalid FormData -> ValidationFailure FIELD errors as data (returned, not thrown)
  * - missing session -> Err in the action state (Forbidden)
+ * - duplicate display name -> Err in the action state (Conflict{field: "displayName"})
  * - valid save -> `redirect()` sentinel THROWN out of action() (survives the try/catch)
  * - route handler -> 200 json on Ok, 404 problem+json on Err (toResponse)
  *
@@ -24,10 +25,12 @@ import { describe, expect, it } from "vitest"
 /* oxlint-disable no-unsafe-type-assertion -- wire probes: Next error shapes are structurally accessed in tests */
 
 import { GET } from "../src/app/api/profile/route"
-import { Forbidden, updateProfile } from "../src/app/profile/actions"
+import { Forbidden, type ProfileInputValues } from "../src/app/profile/action-contract"
+import { updateProfile } from "../src/app/profile/actions"
 import { formErrorsOf } from "../src/app/profile/form-errors"
-import { getProfile } from "../src/lib/profiles"
-import { Unauthenticated } from "../src/lib/session"
+import { remembering, submittedValuesOf } from "../src/app/profile/form-values"
+import { getProfile, saveProfile } from "../src/lib/profiles"
+import { signIn, signOut, Unauthenticated } from "../src/lib/session"
 
 const formData = (overrides: Record<string, string> = {}): FormData => {
   const fd = new FormData()
@@ -45,6 +48,7 @@ const redirectOf = (e: unknown): string | null => {
 describe("action: ValidationFailure field errors as data", () => {
   it("too-short displayName -> ok:false with issues (state survives)", async () => {
     const state = await updateProfile({ ok: null }, formData({ displayName: "G" }))
+    expect(state.ok).toBe(false) // never vacuous: the assertions below only run on an Err
     if (state.ok === false) {
       const issues = (state.error as { issues?: ReadonlyArray<{ message?: string; path?: ReadonlyArray<unknown> }> })
         .issues
@@ -55,9 +59,39 @@ describe("action: ValidationFailure field errors as data", () => {
 
   it("too-long bio -> field error on bio", async () => {
     const state = await updateProfile({ ok: null }, formData({ bio: "x".repeat(281) }))
+    expect(state.ok).toBe(false) // never vacuous: the assertions below only run on an Err
     if (state.ok === false) {
       const issues = (state.error as { issues?: ReadonlyArray<{ path?: ReadonlyArray<unknown> }> }).issues
       expect(issues?.[0]?.path?.[0]).toBe("bio")
+    }
+  })
+})
+
+describe("action: session guard (exit criterion)", () => {
+  it("missing session -> Err(Forbidden) in the action state, never a throw", async () => {
+    signOut("u_1")
+    try {
+      const state = await updateProfile({ ok: null }, formData())
+      expect(state.ok).toBe(false)
+      if (state.ok === false) expect(Forbidden.is(state.error)).toBe(true)
+    } finally {
+      // Later tests (the redirect proof, the route handler) need the one live session back.
+      signIn("u_1")
+    }
+  })
+})
+
+describe("action: store Conflict (exit criterion)", () => {
+  it("duplicate display name -> Err(Conflict{field}) in the state, never a throw", async () => {
+    // u_2's display name, upper-cased: saveProfile compares lower-cased names of OTHER profiles,
+    // so this is the failing call, not the handling of a hand-built Conflict.
+    const state = await updateProfile({ ok: null }, formData({ displayName: "CHARLES BABBAGE" }))
+    expect(state.ok).toBe(false) // never vacuous: the assertions below only run on an Err
+    if (state.ok === false) {
+      expect(Conflict.is(state.error)).toBe(true) // structural guard, never instanceof
+      if (Conflict.is(state.error)) expect(state.error.field).toBe("displayName")
+      // The state the UI reads: form-errors.ts's form-level sentence for Conflict.
+      expect(formErrorsOf(state).form).toBe("That display name is already taken.")
     }
   })
 })
@@ -77,6 +111,28 @@ describe("action: redirect after save (exit criterion)", () => {
       caught = e
     }
     expect(redirectOf(caught)).toBe("/profile/saved?id=u_1")
+  })
+})
+
+describe("action: a profile may keep its own name", () => {
+  it("saving your own current display name is a save, not a Conflict", async () => {
+    // The store's rule skips the profile being saved (`p.id !== id`), so a name is compared with
+    // the OTHER profiles only. Without that clause a save that changes nothing would be a
+    // Conflict: the name matches the profile's own, verbatim or in another letter case.
+    const current = await getProfile("u_1")
+    expect(current.ok).toBe(true)
+    if (!current.ok) return
+    const name = current.value.displayName
+    // Another spelling of it, whichever way the stored one is written.
+    const recased = name === name.toUpperCase() ? name.toLowerCase() : name.toUpperCase()
+    for (const displayName of [name, recased]) {
+      await expect(updateProfile({ ok: null }, formData({ displayName }))).rejects.toSatisfy((e) =>
+        redirectOf(e) === "/profile/saved?id=u_1"
+      )
+    }
+    expect(await getProfile("u_1")).toEqual(ok({ ...current.value, displayName: recased, bio: "Compiler pioneer." }))
+    // Later tests read u_1: put its name back.
+    expect((await saveProfile("u_1", current.value)).ok).toBe(true)
   })
 })
 
@@ -154,6 +210,43 @@ describe("form errors (what profile-form renders)", () => {
       expect(form).toMatch(/^[A-Z][^{}]+\.$/)
       expect(form).not.toContain("[object")
     }
+  })
+})
+
+describe("form values (what the form hands back after a submit)", () => {
+  it("reads the two fields the form sends", () => {
+    expect(submittedValuesOf(formData({ displayName: "G", bio: "Pioneer." }))).toEqual({
+      displayName: "G",
+      bio: "Pioneer."
+    })
+  })
+
+  it("a missing field, or a file, reads as empty", () => {
+    const missing = new FormData()
+    expect(submittedValuesOf(missing)).toEqual({ displayName: "", bio: "" })
+    const file = formData()
+    file.set("bio", new File(["x"], "notes.txt", { type: "text/plain" }))
+    expect(submittedValuesOf(file).bio).toBe("")
+  })
+
+  it("the form's action records what was submitted and returns the server action's state unchanged", async () => {
+    const recorded: Array<ProfileInputValues> = []
+    const state = await remembering((values) => recorded.push(values), updateProfile)(
+      { ok: null },
+      formData({ displayName: "G" })
+    )
+    expect(recorded).toEqual([{ displayName: "G", bio: "Compiler pioneer." }])
+    // The real action's answer to the same submit: a returned ValidationFailure, not a throw.
+    expect(state).toEqual(await updateProfile({ ok: null }, formData({ displayName: "G" })))
+    expect(state.ok).toBe(false)
+  })
+
+  it("a valid submit is thrown out of the wrapper as the redirect sentinel, recorded first", async () => {
+    const recorded: Array<ProfileInputValues> = []
+    await expect(
+      remembering((values) => recorded.push(values), updateProfile)({ ok: null }, formData())
+    ).rejects.toSatisfy((e) => redirectOf(e) === "/profile/saved?id=u_1")
+    expect(recorded).toEqual([{ displayName: "Grace Hopper", bio: "Compiler pioneer." }])
   })
 })
 

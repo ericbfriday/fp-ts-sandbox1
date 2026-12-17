@@ -1,0 +1,3682 @@
+{
+  "harness": "packages/db/capture capture.mjs (issue #120)",
+  "capturedAt": "2026-12-17T02:27:51.815Z",
+  "phase": "killed-idle",
+  "phasesSoFar": [
+    "queries",
+    "raw-protocol",
+    "admin-57p01",
+    "crash-57p02",
+    "shutdown-57p03",
+    "killed-idle",
+    "prisma6-p1002",
+    "prisma6-not-null",
+    "prisma7-not-null",
+    "prisma6-unique",
+    "prisma7-unique",
+    "prisma6-connection",
+    "prisma7-connection",
+    "connection-shapes"
+  ],
+  "postgres": {
+    "version": "PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "image": "docker.io/library/postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a",
+    "arm64Manifest": "sha256:d0205a117858d3e6cb6b6a47fa4803c92cf14c393efd26dffb5d4f989ddd968c",
+    "host": "127.0.0.1",
+    "port": 55432
+  },
+  "node": "v24.18.0",
+  "mappers": "mapPgError/mapDbError imported live from ../src/index.ts (node --conditions=@friday-friday/source, plain Node 24 type stripping)",
+  "drivers": {
+    "pg": "8.23.1",
+    "postgres": "4.3.0",
+    "drizzle-orm": "0.45.4",
+    "pg-protocol": "1.16.1"
+  },
+  "scenarios": [
+    {
+      "id": "unique-23505",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "duplicate key value violates unique constraint \"users_email_key\"",
+          "ownProps": {
+            "length": 205,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "23505",
+            "detail": "Key (email)=(a@example.com) already exists.",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "public",
+            "table": "users",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "users_email_key",
+            "file": "nbtinsert.c",
+            "line": "666",
+            "routine": "_bt_check_unique"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "unique-23505",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "duplicate key value violates unique constraint \"users_email_key\"",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "23505",
+            "detail": "Key (email)=(a@example.com) already exists.",
+            "schema_name": "public",
+            "table_name": "users",
+            "constraint_name": "users_email_key",
+            "file": "nbtinsert.c",
+            "line": "666",
+            "routine": "_bt_check_unique"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "unique-23505",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into users (email) values ('a@example.com')\nparams: ",
+          "ownProps": {
+            "query": "insert into users (email) values ('a@example.com')",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "DatabaseError",
+            "name": "error",
+            "message": "duplicate key value violates unique constraint \"users_email_key\"",
+            "ownProps": {
+              "length": 205,
+              "name": "error",
+              "severity": "ERROR",
+              "code": "23505",
+              "detail": "Key (email)=(a@example.com) already exists.",
+              "hint": "<undefined>",
+              "position": "<undefined>",
+              "internalPosition": "<undefined>",
+              "internalQuery": "<undefined>",
+              "where": "<undefined>",
+              "schema": "public",
+              "table": "users",
+              "column": "<undefined>",
+              "dataType": "<undefined>",
+              "constraint": "users_email_key",
+              "file": "nbtinsert.c",
+              "line": "666",
+              "routine": "_bt_check_unique"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "unique-23505",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into users (email) values ('a@example.com')\nparams: ",
+          "ownProps": {
+            "query": "insert into users (email) values ('a@example.com')",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "PostgresError",
+            "name": "PostgresError",
+            "message": "duplicate key value violates unique constraint \"users_email_key\"",
+            "ownProps": {
+              "name": "PostgresError",
+              "severity_local": "ERROR",
+              "severity": "ERROR",
+              "code": "23505",
+              "detail": "Key (email)=(a@example.com) already exists.",
+              "schema_name": "public",
+              "table_name": "users",
+              "constraint_name": "users_email_key",
+              "file": "nbtinsert.c",
+              "line": "666",
+              "routine": "_bt_check_unique"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "fk-23503",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "insert or update on table \"posts\" violates foreign key constraint \"posts_user_id_fkey\"",
+          "ownProps": {
+            "length": 243,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "23503",
+            "detail": "Key (user_id)=(42) is not present in table \"users\".",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "public",
+            "table": "posts",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "posts_user_id_fkey",
+            "file": "ri_triggers.c",
+            "line": "2663",
+            "routine": "ri_ReportViolation"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "fk-23503",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "insert or update on table \"posts\" violates foreign key constraint \"posts_user_id_fkey\"",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "23503",
+            "detail": "Key (user_id)=(42) is not present in table \"users\".",
+            "schema_name": "public",
+            "table_name": "posts",
+            "constraint_name": "posts_user_id_fkey",
+            "file": "ri_triggers.c",
+            "line": "2663",
+            "routine": "ri_ReportViolation"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "fk-23503",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into posts (user_id, title) values (42, 'capture-fk-probe')\nparams: ",
+          "ownProps": {
+            "query": "insert into posts (user_id, title) values (42, 'capture-fk-probe')",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "DatabaseError",
+            "name": "error",
+            "message": "insert or update on table \"posts\" violates foreign key constraint \"posts_user_id_fkey\"",
+            "ownProps": {
+              "length": 243,
+              "name": "error",
+              "severity": "ERROR",
+              "code": "23503",
+              "detail": "Key (user_id)=(42) is not present in table \"users\".",
+              "hint": "<undefined>",
+              "position": "<undefined>",
+              "internalPosition": "<undefined>",
+              "internalQuery": "<undefined>",
+              "where": "<undefined>",
+              "schema": "public",
+              "table": "posts",
+              "column": "<undefined>",
+              "dataType": "<undefined>",
+              "constraint": "posts_user_id_fkey",
+              "file": "ri_triggers.c",
+              "line": "2663",
+              "routine": "ri_ReportViolation"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "fk-23503",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into posts (user_id, title) values (42, 'capture-fk-probe')\nparams: ",
+          "ownProps": {
+            "query": "insert into posts (user_id, title) values (42, 'capture-fk-probe')",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "PostgresError",
+            "name": "PostgresError",
+            "message": "insert or update on table \"posts\" violates foreign key constraint \"posts_user_id_fkey\"",
+            "ownProps": {
+              "name": "PostgresError",
+              "severity_local": "ERROR",
+              "severity": "ERROR",
+              "code": "23503",
+              "detail": "Key (user_id)=(42) is not present in table \"users\".",
+              "schema_name": "public",
+              "table_name": "posts",
+              "constraint_name": "posts_user_id_fkey",
+              "file": "ri_triggers.c",
+              "line": "2663",
+              "routine": "ri_ReportViolation"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "ForeignKeyViolation",
+        "props": {
+          "constraint": "posts_user_id_fkey"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-column",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "null value in column \"title\" of relation \"posts\" violates not-null constraint",
+          "ownProps": {
+            "length": 199,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "23502",
+            "detail": "Failing row contains (83, 1, null).",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "public",
+            "table": "posts",
+            "column": "title",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "execMain.c",
+            "line": "2073",
+            "routine": "ExecConstraints"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-column",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "null value in column \"title\" of relation \"posts\" violates not-null constraint",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "23502",
+            "detail": "Failing row contains (84, 1, null).",
+            "schema_name": "public",
+            "table_name": "posts",
+            "column_name": "title",
+            "file": "execMain.c",
+            "line": "2073",
+            "routine": "ExecConstraints"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-column",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into posts (user_id) values (1)\nparams: ",
+          "ownProps": {
+            "query": "insert into posts (user_id) values (1)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "DatabaseError",
+            "name": "error",
+            "message": "null value in column \"title\" of relation \"posts\" violates not-null constraint",
+            "ownProps": {
+              "length": 199,
+              "name": "error",
+              "severity": "ERROR",
+              "code": "23502",
+              "detail": "Failing row contains (85, 1, null).",
+              "hint": "<undefined>",
+              "position": "<undefined>",
+              "internalPosition": "<undefined>",
+              "internalQuery": "<undefined>",
+              "where": "<undefined>",
+              "schema": "public",
+              "table": "posts",
+              "column": "title",
+              "dataType": "<undefined>",
+              "constraint": "<undefined>",
+              "file": "execMain.c",
+              "line": "2073",
+              "routine": "ExecConstraints"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-column",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into posts (user_id) values (1)\nparams: ",
+          "ownProps": {
+            "query": "insert into posts (user_id) values (1)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "PostgresError",
+            "name": "PostgresError",
+            "message": "null value in column \"title\" of relation \"posts\" violates not-null constraint",
+            "ownProps": {
+              "name": "PostgresError",
+              "severity_local": "ERROR",
+              "severity": "ERROR",
+              "code": "23502",
+              "detail": "Failing row contains (86, 1, null).",
+              "schema_name": "public",
+              "table_name": "posts",
+              "column_name": "title",
+              "file": "execMain.c",
+              "line": "2073",
+              "routine": "ExecConstraints"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "title"
+        },
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-domain",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "domain email_domain does not allow null values",
+          "ownProps": {
+            "length": 161,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "23502",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "unnamed portal parameter $1",
+            "schema": "public",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "email_domain",
+            "constraint": "<undefined>",
+            "file": "domains.c",
+            "line": "153",
+            "routine": "domain_check_input"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-domain",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "domain email_domain does not allow null values",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "23502",
+            "where": "unnamed portal parameter $1",
+            "schema_name": "public",
+            "data_type_name": "email_domain",
+            "file": "domains.c",
+            "line": "153",
+            "routine": "domain_check_input"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-domain",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into domain_table (email) values (null)\nparams: ",
+          "ownProps": {
+            "query": "insert into domain_table (email) values (null)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "DatabaseError",
+            "name": "error",
+            "message": "domain email_domain does not allow null values",
+            "ownProps": {
+              "length": 147,
+              "name": "error",
+              "severity": "ERROR",
+              "code": "23502",
+              "detail": "<undefined>",
+              "hint": "<undefined>",
+              "position": "<undefined>",
+              "internalPosition": "<undefined>",
+              "internalQuery": "<undefined>",
+              "where": "<undefined>",
+              "schema": "public",
+              "table": "<undefined>",
+              "column": "<undefined>",
+              "dataType": "email_domain",
+              "constraint": "<undefined>",
+              "file": "execExprInterp.c",
+              "line": "3816",
+              "routine": "ExecEvalConstraintNotNull"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "notnull-23502-domain",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: insert into domain_table (email) values (null)\nparams: ",
+          "ownProps": {
+            "query": "insert into domain_table (email) values (null)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "PostgresError",
+            "name": "PostgresError",
+            "message": "domain email_domain does not allow null values",
+            "ownProps": {
+              "name": "PostgresError",
+              "severity_local": "ERROR",
+              "severity": "ERROR",
+              "code": "23502",
+              "schema_name": "public",
+              "data_type_name": "email_domain",
+              "file": "execExprInterp.c",
+              "line": "3816",
+              "routine": "ExecEvalConstraintNotNull"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "undefined-table-42P01",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "relation \"nope\" does not exist",
+          "ownProps": {
+            "length": 103,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "42P01",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "15",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "parse_relation.c",
+            "line": "1449",
+            "routine": "parserOpenTable"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "undefined-table-42P01",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "relation \"nope\" does not exist",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "42P01",
+            "position": "15",
+            "file": "parse_relation.c",
+            "line": "1449",
+            "routine": "parserOpenTable"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "undefined-table-42P01",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select * from nope\nparams: ",
+          "ownProps": {
+            "query": "select * from nope",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "DatabaseError",
+            "name": "error",
+            "message": "relation \"nope\" does not exist",
+            "ownProps": {
+              "length": 103,
+              "name": "error",
+              "severity": "ERROR",
+              "code": "42P01",
+              "detail": "<undefined>",
+              "hint": "<undefined>",
+              "position": "15",
+              "internalPosition": "<undefined>",
+              "internalQuery": "<undefined>",
+              "where": "<undefined>",
+              "schema": "<undefined>",
+              "table": "<undefined>",
+              "column": "<undefined>",
+              "dataType": "<undefined>",
+              "constraint": "<undefined>",
+              "file": "parse_relation.c",
+              "line": "1449",
+              "routine": "parserOpenTable"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "undefined-table-42P01",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select * from nope\nparams: ",
+          "ownProps": {
+            "query": "select * from nope",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "PostgresError",
+            "name": "PostgresError",
+            "message": "relation \"nope\" does not exist",
+            "ownProps": {
+              "name": "PostgresError",
+              "severity_local": "ERROR",
+              "severity": "ERROR",
+              "code": "42P01",
+              "position": "15",
+              "file": "parse_relation.c",
+              "line": "1449",
+              "routine": "parserOpenTable"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "dblink-connect-dead-port",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "could not establish connection",
+          "ownProps": {
+            "length": 235,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "connection to server at \"127.0.0.1\", port 55434 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "dblink.c",
+            "line": "384",
+            "routine": "dblink_connect"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-connstr-not-a-connection-name",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "could not establish connection",
+          "ownProps": {
+            "length": 174,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "missing \"=\" after \"nope_conn\" in connection info string",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "libpq-be-fe-helpers.h",
+            "line": "105",
+            "routine": "libpqsrv_check_proxy_conninfo"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-undefined-named-connection",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "could not establish connection",
+          "ownProps": {
+            "length": 175,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "missing \"=\" after \"probe_conn\" in connection info string",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "libpq-be-fe-helpers.h",
+            "line": "105",
+            "routine": "libpqsrv_check_proxy_conninfo"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-disconnect-never-registered",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "connection \"never_registered_conn\" not available",
+          "ownProps": {
+            "length": 114,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08003",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "dblink.c",
+            "line": "198",
+            "routine": "dblink_conn_not_avail"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-connect-no-such-database",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "could not establish connection",
+          "ownProps": {
+            "length": 204,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "connection to server on socket \"/var/run/postgresql/.s.PGSQL.5432\" failed: FATAL:  database \"nope\" does not exist",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "dblink.c",
+            "line": "384",
+            "routine": "dblink_connect"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-connect-bad-password",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "could not establish connection",
+          "ownProps": {
+            "length": 204,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "connection to server at \"10.89.0.2\", port 5432 failed: FATAL:  password authentication failed for user \"postgres\"",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "dblink.c",
+            "line": "384",
+            "routine": "dblink_connect"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-exec-dead-port",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "could not establish connection",
+          "ownProps": {
+            "length": 236,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "connection to server at \"127.0.0.1\", port 55434 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "dblink.c",
+            "line": "268",
+            "routine": "dblink_get_conn"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-connect-dead-port",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "could not establish connection",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "connection to server at \"127.0.0.1\", port 55434 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?",
+            "file": "dblink.c",
+            "line": "384",
+            "routine": "dblink_connect"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "dblink-undefined-named-connection",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "could not establish connection",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "ERROR",
+            "severity": "ERROR",
+            "code": "08001",
+            "detail": "missing \"=\" after \"probe_conn\" in connection info string",
+            "file": "libpq-be-fe-helpers.h",
+            "line": "105",
+            "routine": "libpqsrv_check_proxy_conninfo"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "connect-refused",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "connect ECONNREFUSED 127.0.0.1:55434",
+          "ownProps": {
+            "errno": -61,
+            "code": "ECONNREFUSED",
+            "syscall": "connect",
+            "address": "127.0.0.1",
+            "port": 55434
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "connect-refused",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "connect ECONNREFUSED 127.0.0.1:55434",
+          "ownProps": {
+            "errno": -61,
+            "code": "ECONNREFUSED",
+            "syscall": "connect",
+            "address": "127.0.0.1",
+            "port": 55434
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "connect-refused",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select 1\nparams: ",
+          "ownProps": {
+            "query": "select 1",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "Error",
+            "name": "Error",
+            "message": "connect ECONNREFUSED 127.0.0.1:55434",
+            "ownProps": {
+              "errno": -61,
+              "code": "ECONNREFUSED",
+              "syscall": "connect",
+              "address": "127.0.0.1",
+              "port": 55434
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "connect-refused",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select 1\nparams: ",
+          "ownProps": {
+            "query": "select 1",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "Error",
+            "name": "Error",
+            "message": "connect ECONNREFUSED 127.0.0.1:55434",
+            "ownProps": {
+              "errno": -61,
+              "code": "ECONNREFUSED",
+              "syscall": "connect",
+              "address": "127.0.0.1",
+              "port": 55434
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "connect-timeout",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "timeout expired",
+          "ownProps": {}
+        },
+        "notices": []
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "connect-timeout",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "write CONNECT_TIMEOUT 127.0.0.1:55433",
+          "ownProps": {
+            "code": "CONNECT_TIMEOUT",
+            "errno": "CONNECT_TIMEOUT",
+            "address": "127.0.0.1",
+            "port": 55433
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "connect-timeout",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select 1\nparams: ",
+          "ownProps": {
+            "query": "select 1",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "Error",
+            "name": "Error",
+            "message": "Connection terminated due to connection timeout",
+            "ownProps": {},
+            "chain": {
+              "constructorName": "Error",
+              "name": "Error",
+              "message": "Connection terminated unexpectedly",
+              "ownProps": {}
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "protocol-08P01-startup-bad-length",
+      "driver": "raw-tcp",
+      "arrived": {
+        "kind": "raw-close",
+        "response": {
+          "responded": false,
+          "closedByServer": true,
+          "messages": [],
+          "raw": ""
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "protocol-08P01-startup-huge-length",
+      "driver": "raw-tcp",
+      "arrived": {
+        "kind": "raw-close",
+        "response": {
+          "responded": false,
+          "closedByServer": true,
+          "messages": [],
+          "raw": ""
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "protocol-08P01-startup-unsupported-protocol",
+      "driver": "raw-tcp",
+      "arrived": {
+        "kind": "raw-server-response",
+        "response": {
+          "responded": true,
+          "closedByServer": false,
+          "messages": [
+            {
+              "type": "E",
+              "fields": {
+                "S": "FATAL",
+                "V": "FATAL",
+                "C": "0A000",
+                "M": "unsupported frontend protocol 4.0: server supports 3.0 to 3.0",
+                "F": "postmaster.c",
+                "L": "2167",
+                "R": "ProcessStartupPacket"
+              },
+              "raw": "SFATAL.VFATAL.C0A000.Munsupported frontend protocol 4.0: server supports 3.0 to 3.0.Fpostmaster.c.L2167.RProcessStartupPacket.."
+            }
+          ],
+          "raw": "E....SFATAL.VFATAL.C0A000.Munsupported frontend protocol 4.0: server supports 3.0 to 3.0.Fpostmaster.c.L2167.RProcessStartupPacket.."
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null,
+      "note": "mappers ran on a DatabaseError-like object rebuilt from the parsed ErrorResponse; a driver never delivers this shape to a caller - it is the broken client's socket that gets closed"
+    },
+    {
+      "id": "protocol-startup-unknown-minor-negotiated",
+      "driver": "raw-tcp",
+      "arrived": {
+        "kind": "raw-server-response",
+        "response": {
+          "responded": true,
+          "timedOut": true,
+          "messages": [
+            {
+              "type": "v",
+              "raw": "........"
+            },
+            {
+              "type": "R",
+              "raw": "....SCRAM-SHA-256.."
+            }
+          ],
+          "raw": "v............R........SCRAM-SHA-256.."
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "protocol-invalid-message-type-after-startup",
+      "driver": "raw-tcp",
+      "arrived": {
+        "kind": "raw-server-response",
+        "response": {
+          "responded": true,
+          "closedByServer": false,
+          "messages": [
+            {
+              "type": "R",
+              "raw": "....SCRAM-SHA-256.."
+            },
+            {
+              "type": "E",
+              "fields": {
+                "S": "FATAL",
+                "V": "FATAL",
+                "C": "08P01",
+                "M": "expected SASL response, got message type 126",
+                "F": "auth-sasl.c",
+                "L": "95",
+                "R": "CheckSASLAuth"
+              },
+              "raw": "SFATAL.VFATAL.C08P01.Mexpected SASL response, got message type 126.Fauth-sasl.c.L95.RCheckSASLAuth.."
+            }
+          ],
+          "raw": "R........SCRAM-SHA-256..E...hSFATAL.VFATAL.C08P01.Mexpected SASL response, got message type 126.Fauth-sasl.c.L95.RCheckSASLAuth.."
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null,
+      "note": "mappers ran on a DatabaseError-like object rebuilt from the parsed ErrorResponse; a driver never delivers this shape to a caller - it is the broken client's socket that gets closed"
+    },
+    {
+      "id": "admin-shutdown-57P01",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "terminating connection due to administrator command",
+          "ownProps": {
+            "length": 116,
+            "name": "error",
+            "severity": "FATAL",
+            "code": "57P01",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "postgres.c",
+            "line": "3286",
+            "routine": "ProcessInterrupts"
+          }
+        },
+        "notices": [
+          {
+            "event": "error"
+          }
+        ]
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "admin-shutdown-57P01",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "terminating connection due to administrator command",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "FATAL",
+            "severity": "FATAL",
+            "code": "57P01",
+            "file": "postgres.c",
+            "line": "3286",
+            "routine": "ProcessInterrupts"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "admin-shutdown-57P01",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select pg_sleep(6)\nparams: ",
+          "ownProps": {
+            "query": "select pg_sleep(6)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "DatabaseError",
+            "name": "error",
+            "message": "terminating connection due to administrator command",
+            "ownProps": {
+              "length": 116,
+              "name": "error",
+              "severity": "FATAL",
+              "code": "57P01",
+              "detail": "<undefined>",
+              "hint": "<undefined>",
+              "position": "<undefined>",
+              "internalPosition": "<undefined>",
+              "internalQuery": "<undefined>",
+              "where": "<undefined>",
+              "schema": "<undefined>",
+              "table": "<undefined>",
+              "column": "<undefined>",
+              "dataType": "<undefined>",
+              "constraint": "<undefined>",
+              "file": "postgres.c",
+              "line": "3286",
+              "routine": "ProcessInterrupts"
+            }
+          }
+        },
+        "notices": [
+          {
+            "event": "error"
+          }
+        ]
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "admin-shutdown-57P01",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select pg_sleep(6)\nparams: ",
+          "ownProps": {
+            "query": "select pg_sleep(6)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "PostgresError",
+            "name": "PostgresError",
+            "message": "terminating connection due to administrator command",
+            "ownProps": {
+              "name": "PostgresError",
+              "severity_local": "FATAL",
+              "severity": "FATAL",
+              "code": "57P01",
+              "file": "postgres.c",
+              "line": "3286",
+              "routine": "ProcessInterrupts"
+            }
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "cannot-connect-recovery-57P03",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "the database system is in recovery mode",
+          "ownProps": {
+            "length": 109,
+            "name": "error",
+            "severity": "FATAL",
+            "code": "57P03",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "postmaster.c",
+            "line": "2378",
+            "routine": "ProcessStartupPacket"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "cannot-connect-recovery-57P03",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "the database system is in recovery mode",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "FATAL",
+            "severity": "FATAL",
+            "code": "57P03",
+            "file": "postmaster.c",
+            "line": "2378",
+            "routine": "ProcessStartupPacket"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "crash-57P02",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "Connection terminated unexpectedly",
+          "ownProps": {}
+        },
+        "notices": [
+          {
+            "length": 395,
+            "message": "terminating connection because of crash of another server process",
+            "name": "notice",
+            "severity": "WARNING",
+            "code": "57P02",
+            "detail": "The postmaster has commanded this server process to roll back the current transaction and exit, because another server process exited abnormally and possibly corrupted shared memory.",
+            "hint": "In a moment you should be able to reconnect to the database and repeat your command.",
+            "file": "postgres.c",
+            "line": "2964",
+            "routine": "quickdie"
+          },
+          {
+            "event": "error"
+          }
+        ]
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "crash-57P02",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "write CONNECTION_CLOSED 127.0.0.1:55432",
+          "ownProps": {
+            "code": "CONNECTION_CLOSED",
+            "errno": "CONNECTION_CLOSED",
+            "address": "127.0.0.1",
+            "port": 55432
+          }
+        },
+        "notices": [
+          {
+            "severity_local": "WARNING",
+            "severity": "WARNING",
+            "code": "57P02",
+            "message": "terminating connection because of crash of another server process",
+            "detail": "The postmaster has commanded this server process to roll back the current transaction and exit, because another server process exited abnormally and possibly corrupted shared memory.",
+            "hint": "In a moment you should be able to reconnect to the database and repeat your command.",
+            "file": "postgres.c",
+            "line": "2964",
+            "routine": "quickdie"
+          }
+        ]
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "crash-57P02",
+      "driver": "drizzle-pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select pg_sleep(15)\nparams: ",
+          "ownProps": {
+            "query": "select pg_sleep(15)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "Error",
+            "name": "Error",
+            "message": "Connection terminated unexpectedly",
+            "ownProps": {}
+          }
+        },
+        "notices": [
+          {
+            "length": 395,
+            "message": "terminating connection because of crash of another server process",
+            "name": "notice",
+            "severity": "WARNING",
+            "code": "57P02",
+            "detail": "The postmaster has commanded this server process to roll back the current transaction and exit, because another server process exited abnormally and possibly corrupted shared memory.",
+            "hint": "In a moment you should be able to reconnect to the database and repeat your command.",
+            "file": "postgres.c",
+            "line": "2964",
+            "routine": "quickdie"
+          },
+          {
+            "event": "error"
+          }
+        ]
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "crash-57P02",
+      "driver": "drizzle-postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DrizzleQueryError",
+          "name": "Error",
+          "message": "Failed query: select pg_sleep(15)\nparams: ",
+          "ownProps": {
+            "query": "select pg_sleep(15)",
+            "params": []
+          },
+          "chain": {
+            "constructorName": "Error",
+            "name": "Error",
+            "message": "write CONNECTION_CLOSED 127.0.0.1:55432",
+            "ownProps": {
+              "code": "CONNECTION_CLOSED",
+              "errno": "CONNECTION_CLOSED",
+              "address": "127.0.0.1",
+              "port": 55432
+            }
+          }
+        },
+        "notices": [
+          {
+            "severity_local": "WARNING",
+            "severity": "WARNING",
+            "code": "57P02",
+            "message": "terminating connection because of crash of another server process",
+            "detail": "The postmaster has commanded this server process to roll back the current transaction and exit, because another server process exited abnormally and possibly corrupted shared memory.",
+            "hint": "In a moment you should be able to reconnect to the database and repeat your command.",
+            "file": "postgres.c",
+            "line": "2964",
+            "routine": "quickdie"
+          }
+        ]
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "cannot-connect-shutdown-57P03",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "the database system is shutting down",
+          "ownProps": {
+            "length": 106,
+            "name": "error",
+            "severity": "FATAL",
+            "code": "57P03",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "postmaster.c",
+            "line": "2373",
+            "routine": "ProcessStartupPacket"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "cannot-connect-shutdown-57P03",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PostgresError",
+          "name": "PostgresError",
+          "message": "the database system is shutting down",
+          "ownProps": {
+            "name": "PostgresError",
+            "severity_local": "FATAL",
+            "severity": "FATAL",
+            "code": "57P03",
+            "file": "postmaster.c",
+            "line": "2373",
+            "routine": "ProcessStartupPacket"
+          }
+        },
+        "notices": []
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "server-killed-idle-then-query",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "Client has encountered a connection error and is not queryable",
+          "ownProps": {}
+        },
+        "notices": [
+          {
+            "length": 116,
+            "message": "terminating connection due to immediate shutdown command",
+            "name": "notice",
+            "severity": "WARNING",
+            "code": "57P01",
+            "file": "postgres.c",
+            "line": "2976",
+            "routine": "quickdie"
+          },
+          {
+            "event": "error"
+          }
+        ]
+      },
+      "mapPgError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "server-killed-idle-then-query",
+      "driver": "postgres-js",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "write CONNECTION_CLOSED 127.0.0.1:55432",
+          "ownProps": {
+            "code": "CONNECTION_CLOSED",
+            "errno": "CONNECTION_CLOSED",
+            "address": "127.0.0.1",
+            "port": 55432
+          }
+        },
+        "notices": [
+          {
+            "severity_local": "WARNING",
+            "severity": "WARNING",
+            "code": "57P01",
+            "message": "terminating connection due to immediate shutdown command",
+            "file": "postgres.c",
+            "line": "2976",
+            "routine": "quickdie"
+          }
+        ]
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "prisma6-live-query",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "no-error",
+        "note": "control: the engine connects and queries fine"
+      },
+      "mapPrismaError": null,
+      "mapDbError": null
+    },
+    {
+      "id": "prisma6-reached-silent-query",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "\nInvalid `prisma.users.findFirst()` invocation:\n\n\nCan't reach database server at `127.0.0.1:55435`\n\nPlease make sure your database server is running at `127.0.0.1:55435`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "<undefined>",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "prisma6-reached-silent-connect",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "Can't reach database server at `127.0.0.1:55435`\n\nPlease make sure your database server is running at `127.0.0.1:55435`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "P1001",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "prisma6-syns-dropped",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "\nInvalid `prisma.users.findFirst()` invocation:\n\n\nCan't reach database server at `10.255.255.1:5432`\n\nPlease make sure your database server is running at `10.255.255.1:5432`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "<undefined>",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "prisma6-accept-then-reset",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "\nInvalid `prisma.users.findFirst()` invocation:\n\n\nCan't reach database server at `127.0.0.1:55436`\n\nPlease make sure your database server is running at `127.0.0.1:55436`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "<undefined>",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      }
+    },
+    {
+      "id": "prisma6-not-null-column",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nNull constraint violation on the fields: (`name`)",
+          "ownProps": {
+            "code": "P2011",
+            "meta": {
+              "modelName": "users",
+              "constraint": [
+                "name"
+              ]
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "name"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "name"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "users.name is text NOT NULL in the database (added by this probe's ALTER) and String? in schema.prisma; the create hands an explicit null"
+    },
+    {
+      "id": "prisma6-not-null-domain",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nNull constraint violation on the fields: ()",
+          "ownProps": {
+            "code": "P2011",
+            "meta": {
+              "modelName": "users",
+              "constraint": []
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.dom is of type email_domain (a text domain with NOT NULL, created by the queries phase); PostgreSQL names no column for a domain's violation"
+    },
+    {
+      "id": "prisma6-not-null-required-refused",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientValidationError",
+          "name": "PrismaClientValidationError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n{\n  data: {\n    email: \"not-null-required-probe@capture.invalid\",\n+   name: String\n  }\n}\n\nArgument `name` must not be null.",
+          "ownProps": {
+            "name": "PrismaClientValidationError",
+            "clientVersion": "6.19.3"
+          }
+        },
+        "queryEvents": 0,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": null,
+      "mapDbError": null,
+      "note": "users_required.name is String in schema.prisma and its twin table has name text NOT NULL; a PrismaClientValidationError with queryEvents 0 means the client refused before any query, a P2011 means the null reached PostgreSQL"
+    },
+    {
+      "id": "prisma6-not-null-control",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "no-error",
+        "row": {
+          "id": 999998,
+          "email": "not-null-control-probe@capture.invalid",
+          "name": "capture-ok",
+          "dom": "not-null-control-probe@capture.invalid"
+        },
+        "queryEvents": 3,
+        "dbRowsAfter": 1
+      },
+      "mapPrismaError": null,
+      "mapDbError": null,
+      "note": "the same insert with name: \"capture-ok\" and a non-null dom succeeds; row is the client's read-back by email, dbRowsAfter the pg row count afterwards, queryEvents the Prisma query log events the action emitted"
+    },
+    {
+      "id": "prisma6-raw-not-null",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.$executeRawUnsafe()` invocation:\n\n\nRaw query failed. Code: `23502`. Message: `Failing row contains (999999, raw-not-null-probe@capture.invalid, null, capture-domain-default).`",
+          "ownProps": {
+            "code": "P2010",
+            "meta": {
+              "code": "23502",
+              "message": "Failing row contains (999999, raw-not-null-probe@capture.invalid, null, capture-domain-default)."
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": null,
+      "mapDbError": null,
+      "note": "$executeRawUnsafe of an INSERT that puts NULL into users.name (text NOT NULL)"
+    },
+    {
+      "id": "prisma6-not-null-trigger",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n\nNull constraint violation on the fields: (`name`)",
+          "ownProps": {
+            "code": "P2011",
+            "meta": {
+              "modelName": "users_required",
+              "constraint": [
+                "name"
+              ]
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "queryEvents": 1,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "name"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {
+          "column": "name"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "schema and database agree on users_required.name; a BEFORE INSERT trigger sets NEW.name := null server-side and the create hands a valid name - a P2011 here is server-side logic, not drift"
+    },
+    {
+      "id": "prisma7-not-null-column",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nNull constraint violation on the (not available)",
+          "ownProps": {
+            "code": "P2011",
+            "meta": {
+              "modelName": "users",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "NullConstraintViolation",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "originalCode": "23502",
+                    "originalMessage": "null value in column \"name\" of relation \"users\" violates not-null constraint",
+                    "kind": "NullConstraintViolation",
+                    "constraint": "<undefined>"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.name is text NOT NULL in the database (the probe's ALTER) and String? in schema.prisma; the create hands an explicit null"
+    },
+    {
+      "id": "prisma7-not-null-domain",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nNull constraint violation on the (not available)",
+          "ownProps": {
+            "code": "P2011",
+            "meta": {
+              "modelName": "users",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "NullConstraintViolation",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "originalCode": "23502",
+                    "originalMessage": "domain email_domain does not allow null values",
+                    "kind": "NullConstraintViolation",
+                    "constraint": "<undefined>"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.dom is of type email_domain (a text domain with NOT NULL, created by the queries phase); PostgreSQL names no column for a domain's violation"
+    },
+    {
+      "id": "prisma7-not-null-required-refused",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientValidationError",
+          "name": "PrismaClientValidationError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n{\n  data: {\n    email: \"prisma7-not-null-required-probe@capture.invalid\",\n+   name: String\n  }\n}\n\nArgument `name` must not be null.",
+          "ownProps": {
+            "name": "PrismaClientValidationError",
+            "clientVersion": "7.10.1"
+          }
+        },
+        "queryEvents": 0,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": null,
+      "mapDbError": null,
+      "note": "users_required.name is String in schema.prisma and its twin table has name text NOT NULL; a validation error with queryEvents 0 means the client refused before any query, a P2011 means the null reached PostgreSQL"
+    },
+    {
+      "id": "prisma7-not-null-control",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "no-error",
+        "row": {
+          "id": 999997,
+          "email": "prisma7-not-null-control-probe@capture.invalid",
+          "name": "capture-ok",
+          "dom": "prisma7-not-null-control-probe@capture.invalid"
+        },
+        "queryEvents": 3,
+        "dbRowsAfter": 1
+      },
+      "mapPrismaError": null,
+      "mapDbError": null,
+      "note": "the same insert with name: \"capture-ok\" and a non-null dom succeeds; row is the client's read-back by email, dbRowsAfter the pg row count afterwards, queryEvents the Prisma query log events the action emitted"
+    },
+    {
+      "id": "prisma7-raw-not-null",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.$executeRawUnsafe()` invocation:\n\n\nRaw query failed. Code: `23502`. Message: `null value in column \"name\" of relation \"users\" violates not-null constraint`",
+          "ownProps": {
+            "code": "P2010",
+            "meta": {
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "NullConstraintViolation",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "originalCode": "23502",
+                    "originalMessage": "null value in column \"name\" of relation \"users\" violates not-null constraint",
+                    "kind": "NullConstraintViolation",
+                    "constraint": "<undefined>"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": null,
+      "mapDbError": null,
+      "note": "$executeRawUnsafe of an INSERT that puts NULL into users.name (text NOT NULL)"
+    },
+    {
+      "id": "prisma7-not-null-trigger",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n\nNull constraint violation on the (not available)",
+          "ownProps": {
+            "code": "P2011",
+            "meta": {
+              "modelName": "users_required",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "NullConstraintViolation",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "originalCode": "23502",
+                    "originalMessage": "null value in column \"name\" of relation \"users_required\" violates not-null constraint",
+                    "kind": "NullConstraintViolation",
+                    "constraint": "<undefined>"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "queryEvents": 0,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "NotNullViolation",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "schema and database agree on users_required.name; a BEFORE INSERT trigger sets NEW.name := null server-side and the create hands a valid name - a P2011 here is server-side logic, not drift"
+    },
+    {
+      "id": "prisma6-unique-expression",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nUnique constraint failed on the fields: (`lower(email)`)",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "modelName": "users",
+              "target": [
+                "lower(email)"
+              ]
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "lower(email)"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "lower(email)"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "users has a unique index on lower(email) (this probe's DDL) and a base row unique-base@capture.invalid; the create hands the same address in another letter case, so PG's detail is \"Key (lower(email))=(unique-base@capture.invalid) already exists.\" - a function call where the engine's detail parser expects a plain field list"
+    },
+    {
+      "id": "prisma6-unique-raised-detail",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n\nUnique constraint failed on the fields: (`email`)",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "modelName": "users_required",
+              "target": [
+                "email"
+              ]
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "queryEvents": 1,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "email"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "email"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "a BEFORE INSERT trigger on users_required executes raise unique_violation using detail = 'Key (email)=(…) already exists.' - a 23505 with a parseable detail and NO constraint name; the trigger drops itself after recording"
+    },
+    {
+      "id": "prisma6-unique-raised-plain",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n\nUnique constraint failed on the (not available)",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "modelName": "users_required",
+              "target": null
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "queryEvents": 1,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "the same trigger shape raising unique_violation with a message and NO detail - a 23505 with neither constraint nor detail for the engine's parser; the trigger drops itself after recording"
+    },
+    {
+      "id": "prisma6-unique-control",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nUnique constraint failed on the fields: (`email`)",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "modelName": "users",
+              "target": [
+                "email"
+              ]
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 1
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "email"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "email"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "the ordinary duplicate insert against users.email unique (the row the queries phase seeds) - expected the 2026-11-17 shape (meta.target [\"email\"]); dbRowsAfter is the seeded row still alone"
+    },
+    {
+      "id": "prisma7-unique-expression",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nUnique constraint failed on the constraint: `users_email_lower_key`",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "UniqueConstraintViolation",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "originalCode": "23505",
+                    "originalMessage": "duplicate key value violates unique constraint \"users_email_lower_key\"",
+                    "kind": "UniqueConstraintViolation",
+                    "constraint": {
+                      "index": "users_email_lower_key"
+                    },
+                    "table": "users"
+                  }
+                }
+              },
+              "modelName": "users"
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_lower_key"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_lower_key"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "users has a unique index on lower(email) (this probe's DDL) and a base row unique-base@capture.invalid; the create hands the same address in another letter case, so PG's detail is \"Key (lower(email))=(unique-base@capture.invalid) already exists.\" and PG names the index users_email_lower_key"
+    },
+    {
+      "id": "prisma7-unique-raised-detail",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n\nUnique constraint failed on the fields: (`email`)",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "modelName": "users_required",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "UniqueConstraintViolation",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "originalCode": "23505",
+                    "originalMessage": "unique_violation",
+                    "kind": "UniqueConstraintViolation",
+                    "constraint": {
+                      "fields": [
+                        "email"
+                      ]
+                    },
+                    "table": "<undefined>"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "queryEvents": 0,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "email"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "field": "email"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "a BEFORE INSERT trigger on users_required executes raise unique_violation using detail = 'Key (email)=(…) already exists.' - a 23505 with a parseable detail and NO constraint name; the trigger drops itself after recording"
+    },
+    {
+      "id": "prisma7-unique-raised-plain",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users_required.create()` invocation:\n\n\nUnique constraint failed on the (not available)",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "modelName": "users_required",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "UniqueConstraintViolation",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "originalCode": "23505",
+                    "originalMessage": "email already registered (capture-unique-plain)",
+                    "kind": "UniqueConstraintViolation",
+                    "constraint": "<undefined>",
+                    "table": "<undefined>"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "queryEvents": 0,
+        "dbRowsAfter": 0
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "the same trigger shape raising unique_violation with a message and NO detail - a 23505 with neither constraint nor detail; the trigger drops itself after recording"
+    },
+    {
+      "id": "prisma7-unique-control",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.create()` invocation:\n\n\nUnique constraint failed on the constraint: `users_email_key`",
+          "ownProps": {
+            "code": "P2002",
+            "meta": {
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "UniqueConstraintViolation",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "originalCode": "23505",
+                    "originalMessage": "duplicate key value violates unique constraint \"users_email_key\"",
+                    "kind": "UniqueConstraintViolation",
+                    "constraint": {
+                      "index": "users_email_key"
+                    },
+                    "table": "users"
+                  }
+                }
+              },
+              "modelName": "users"
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        },
+        "dbRowsAfter": 1
+      },
+      "mapPrismaError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "Conflict",
+        "props": {
+          "constraint": "users_email_key"
+        },
+        "causeIsOriginal": true
+      },
+      "note": "the ordinary duplicate insert against users.email unique (the row the queries phase seeds) - expected the 2026-11-17 shape (constraint { index: \"users_email_key\" }); dbRowsAfter is the seeded row still alone"
+    },
+    {
+      "id": "prisma6-unreachable-connect",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "Can't reach database server at `127.0.0.1:55437`\n\nPlease make sure your database server is running at `127.0.0.1:55437`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "P1001",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "$connect() to 127.0.0.1:55437, a port with NO listener (the probe asserts the raw connect is refused first) - PrismaClientInitializationError with errorCode P1001"
+    },
+    {
+      "id": "prisma6-unreachable-query",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nCan't reach database server at `127.0.0.1:55437`\n\nPlease make sure your database server is running at `127.0.0.1:55437`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "<undefined>",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.findMany() on a fresh client over the same refused URL - the lazy connect gives the same InitializationError but leaves errorCode undefined"
+    },
+    {
+      "id": "prisma6-timed-out-connect",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "Can't reach database server at `192.0.2.1:5432`\n\nPlease make sure your database server is running at `192.0.2.1:5432`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "P1001",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "$connect() against 192.0.2.1:5432 (TEST-NET-1) with no connect timeout in the URL; the probe asserts the address is dark (a raw connect still pending after 1.5s) first - the SYNs are silently dropped on this machine's network, and the engine gave up on its own after ~5s, answering P1001 while a raw socket on this path still waits ~75s for the OS ETIMEDOUT (measured 2026-12-16)"
+    },
+    {
+      "id": "prisma6-timed-out-query",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientInitializationError",
+          "name": "PrismaClientInitializationError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nCan't reach database server at `192.0.2.1:5432`\n\nPlease make sure your database server is running at `192.0.2.1:5432`.",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "errorCode": "<undefined>",
+            "retryable": "<undefined>",
+            "name": "PrismaClientInitializationError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.findMany() on a fresh client over the same dark TEST-NET-1 address with no connect timeout - the lazy connect against dropped SYNs answered the same codeless way after ~5s of the engine's own (a raw socket on this path waits ~75s for the OS ETIMEDOUT, measured 2026-12-16)"
+    },
+    {
+      "id": "prisma6-raw-admin-shutdown",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.$queryRawUnsafe()` invocation:\n\n\nRaw query failed. Code: `57P01`. Message: `FATAL: terminating connection due to administrator command`",
+          "ownProps": {
+            "code": "P2010",
+            "meta": {
+              "code": "57P01",
+              "message": "FATAL: terminating connection due to administrator command"
+            },
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "$queryRawUnsafe('select pg_sleep(8)') on a connection_limit=1 pool; the backend pid is read on that single connection first, then pg_terminate_backend'd from a control connection"
+    },
+    {
+      "id": "prisma6-model-admin-shutdown",
+      "driver": "prisma6",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientUnknownRequestError",
+          "name": "PrismaClientUnknownRequestError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nError occurred during query execution:\nConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: \"57P01\", message: \"terminating connection due to administrator command\", severity: \"FATAL\", detail: None, column: None, hint: None }), transient: false })",
+          "ownProps": {
+            "clientVersion": "6.19.3",
+            "name": "PrismaClientUnknownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": null,
+      "mapDbError": null,
+      "note": "users.findMany() blocked by a control-connection `lock table users in access exclusive mode` (a findMany is too fast to catch mid-flight otherwise), then the same pooled connection's backend is pg_terminate_backend'd"
+    },
+    {
+      "id": "prisma7-unreachable-query",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nCan't reach database server at 127.0.0.1:55437",
+          "ownProps": {
+            "code": "P1001",
+            "meta": {
+              "modelName": "users",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "DatabaseNotReachable",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "kind": "DatabaseNotReachable",
+                    "host": "127.0.0.1",
+                    "port": 55437
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.findMany() against 127.0.0.1:55437, a port with NO listener (the probe asserts the raw connect is refused first) - ECONNREFUSED, DatabaseNotReachable, P1001"
+    },
+    {
+      "id": "prisma7-connection-reset",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nServer has closed the connection.",
+          "ownProps": {
+            "code": "P1017",
+            "meta": {
+              "modelName": "users",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "ConnectionClosed",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "kind": "ConnectionClosed"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.findMany() against 127.0.0.1:55439, a listener that accepts the TCP connection and then resets it - ECONNRESET, ConnectionClosed, P1017"
+    },
+    {
+      "id": "prisma7-timed-out",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nOperation has timed out",
+          "ownProps": {
+            "code": "P1008",
+            "meta": {
+              "modelName": "users",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "SocketTimeout",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "ownProps": {
+                    "kind": "SocketTimeout"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.findMany() against 192.0.2.1:5432 (TEST-NET-1): the network drops the SYNs, the socket connect retransmits until Node's ETIMEDOUT (~75 s, measured on this machine) - SocketTimeout, P1008"
+    },
+    {
+      "id": "prisma7-raw-admin-shutdown",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.$queryRawUnsafe()` invocation:\n\n\nRaw query failed. Code: `57P01`. Message: `terminating connection due to administrator command`",
+          "ownProps": {
+            "code": "P2010",
+            "meta": {
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "terminating connection due to administrator command",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "message": "terminating connection due to administrator command",
+                  "ownProps": {
+                    "originalCode": "57P01",
+                    "originalMessage": "terminating connection due to administrator command",
+                    "kind": "postgres",
+                    "code": "57P01",
+                    "severity": "FATAL",
+                    "message": "terminating connection due to administrator command",
+                    "detail": "<undefined>",
+                    "column": "<undefined>",
+                    "hint": "<undefined>"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "$queryRawUnsafe('select pg_sleep(8)') on a max:1 adapter-pg pool; the backend pid is read on that single connection first, then pg_terminate_backend'd from a control connection"
+    },
+    {
+      "id": "prisma7-model-admin-shutdown",
+      "driver": "prisma7",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "PrismaClientKnownRequestError",
+          "name": "PrismaClientKnownRequestError",
+          "message": "\nInvalid `prisma.users.findMany()` invocation:\n\n\nDatabase error. Code: `57P01`. Message: `terminating connection due to administrator command`",
+          "ownProps": {
+            "code": "P2039",
+            "meta": {
+              "modelName": "users",
+              "driverAdapterError": {
+                "constructorName": "DriverAdapterError",
+                "name": "DriverAdapterError",
+                "message": "terminating connection due to administrator command",
+                "ownProps": {
+                  "name": "DriverAdapterError"
+                },
+                "chain": {
+                  "constructorName": "Object",
+                  "message": "terminating connection due to administrator command",
+                  "ownProps": {
+                    "originalCode": "57P01",
+                    "originalMessage": "terminating connection due to administrator command",
+                    "kind": "postgres",
+                    "code": "57P01",
+                    "severity": "FATAL",
+                    "message": "terminating connection due to administrator command",
+                    "detail": "<undefined>",
+                    "column": "<undefined>",
+                    "hint": "<undefined>"
+                  }
+                }
+              }
+            },
+            "clientVersion": "7.10.1",
+            "name": "PrismaClientKnownRequestError"
+          }
+        }
+      },
+      "mapPrismaError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "users.findMany() blocked by a control-connection `lock table users in access exclusive mode`, then the same pooled connection's backend is pg_terminate_backend'd - P2039, kind postgres"
+    },
+    {
+      "id": "connect-dns-not-found",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "getaddrinfo ENOTFOUND db.invalid",
+          "ownProps": {
+            "errno": -3008,
+            "code": "ENOTFOUND",
+            "syscall": "getaddrinfo",
+            "hostname": "db.invalid"
+          }
+        }
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "a pg connect to db.invalid (RFC 2606 reserved TLD), asserted NOT to resolve by a raw dns.lookup first - pg hands Node's getaddrinfo socket error through unchanged"
+    },
+    {
+      "id": "connect-backlog-reset",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "connect ECONNRESET 127.0.0.1:55440",
+          "ownProps": {
+            "errno": -54,
+            "code": "ECONNRESET",
+            "syscall": "connect",
+            "address": "127.0.0.1",
+            "port": 55440
+          }
+        }
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "a pg connect to 127.0.0.1:55440, a listener whose event loop never accepts (a forked child busy-loops) once its backlog 5 accept queue is saturated - the probe holds the handshaked connects open until resets stream, then connects; the kernel resets the overflow and pg throws the socket error unchanged"
+    },
+    {
+      "id": "fetch-refused",
+      "driver": "node",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "TypeError",
+          "name": "TypeError",
+          "message": "fetch failed",
+          "ownProps": {},
+          "chain": {
+            "constructorName": "Error",
+            "name": "Error",
+            "message": "connect ECONNREFUSED 127.0.0.1:55434",
+            "ownProps": {
+              "errno": -61,
+              "code": "ECONNREFUSED",
+              "syscall": "connect",
+              "address": "127.0.0.1",
+              "port": 55434
+            }
+          }
+        }
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "fetch(\"http://127.0.0.1:55434/\"), a port the probe asserts refuses a raw connect first - Node throws TypeError(\"fetch failed\") with the socket error on cause"
+    },
+    {
+      "id": "bind-parameter-count-08P01",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "DatabaseError",
+          "name": "error",
+          "message": "bind message supplies 2 parameters, but prepared statement \"\" requires 1",
+          "ownProps": {
+            "length": 137,
+            "name": "error",
+            "severity": "ERROR",
+            "code": "08P01",
+            "detail": "<undefined>",
+            "hint": "<undefined>",
+            "position": "<undefined>",
+            "internalPosition": "<undefined>",
+            "internalQuery": "<undefined>",
+            "where": "<undefined>",
+            "schema": "<undefined>",
+            "table": "<undefined>",
+            "column": "<undefined>",
+            "dataType": "<undefined>",
+            "constraint": "<undefined>",
+            "file": "postgres.c",
+            "line": "1733",
+            "routine": "exec_bind_message"
+          }
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null,
+      "note": "a pg query whose Bind carries MORE parameters than the statement declares (text names $1, values [1, 2]) - pg parses the unnamed statement and binds both, and PostgreSQL answers 08P01 protocol_violation; a client bug, deliberately unmapped"
+    },
+    {
+      "id": "connect-syns-dropped",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "connect ETIMEDOUT 192.0.2.1:5432",
+          "ownProps": {
+            "errno": -60,
+            "code": "ETIMEDOUT",
+            "syscall": "connect",
+            "address": "192.0.2.1",
+            "port": 5432
+          }
+        }
+      },
+      "mapPgError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "mapDbError": {
+        "tag": "DbUnavailable",
+        "props": {},
+        "causeIsOriginal": true
+      },
+      "note": "a pg connect to 192.0.2.1:5432 (TEST-NET-1) with no connect timeout; the probe asserts the address is dark (a raw connect still pending after 1.5s) first - the SYNs are silently dropped on this machine's network, the socket connect retransmits, and Node raises ETIMEDOUT after ~75s (measured); pg throws the socket error unchanged"
+    },
+    {
+      "id": "connect-backlog-epipe",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "write EPIPE",
+          "ownProps": {
+            "errno": -32,
+            "code": "EPIPE",
+            "syscall": "write"
+          }
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null,
+      "note": "a pg connect to 127.0.0.1:55440, the same saturated never-accepting listener as connect-backlog-reset, in a round where the kernel LET the connect through after the resets: the handshake completes and pg fails on its first write - write EPIPE, a socket code no mapper reads (mapPgError and mapDbError answer null); the let-through outcome of the same provocation, 4 of 12 attempts on 2026-12-16"
+    }
+  ],
+  "prisma": {
+    "prisma": "6.19.3",
+    "@prisma/client": "6.19.3",
+    "engine": "c2990dca591cba766e3b7ef5d9e8a84796e47ab7"
+  },
+  "prisma7": {
+    "prisma": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "pg": "8.23.1"
+  }
+}

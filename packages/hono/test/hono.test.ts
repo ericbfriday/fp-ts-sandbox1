@@ -12,9 +12,9 @@
  * so each concern runs on its own minimal sub-app, sv's validator is built before any
  * respond() appears in the file, and its explicit type args are kept.
  */
-import { err, Forbidden, NotFound, ok, Panic, taggedError } from "@friday-friday/core"
+import { err, Forbidden, NotFound, ok, Panic, taggedError, Timeout } from "@friday-friday/core"
 import { goldenProblems } from "@friday-friday/core/test/wire-golden"
-import { fromWire, PROBLEM_CONTENT_TYPE } from "@friday-friday/core/wire"
+import { fromWire, PROBLEM_CONTENT_TYPE, toProblem } from "@friday-friday/core/wire"
 import { onErrorHandler, problem, respond, sv } from "@friday-friday/hono"
 import type { StandardSchemaV1 } from "@friday-friday/schema"
 import { Hono } from "hono"
@@ -83,6 +83,10 @@ respondApp.get("/users/:id", (c) => {
   return respond(c, r, { NotFound: 404, Forbidden: 403 } as const)
 })
 respondApp.get("/teapot", (c) => respond(c, err(Teapot({})), { NotFound: 404, Forbidden: 403, Teapot: 418 } as const))
+// A void route: Ok(undefined) means "200, empty body" — hono 5 made c.json(undefined) throw
+// (TypeError), so respond must send the measured hono-4 response explicitly on BOTH majors.
+const voidApp = new Hono()
+voidApp.get("/done", (c) => respond(c, ok(undefined), {}))
 // A widened E at runtime (cast, or an Err from code the map never saw): the tag isn't in the map.
 respondApp.get("/unmapped", (c) =>
   // oxlint-disable-next-line no-unsafe-type-assertion -- deliberately lies about E: the runtime safety net is under test
@@ -138,6 +142,17 @@ describe("respond", () => {
     expect(res.status).toBe(200)
     expect(res.headers.get("content-type")).toMatch(/^application\/json/)
     expect(await res.json()).toEqual({ id: "1", name: "ada" })
+  })
+
+  // hono 5's c.json(undefined) throws TypeError (migration guide: hono.dev/docs/guides/migrating-to-v5;
+  // report §5.2 trap 4) — the success must stay "200, empty body" on BOTH majors, byte-identical to
+  // hono 4's c.json(undefined, 200) (measured 2026-12-12: status 200, content-type application/json,
+  // 0-byte body, no other headers).
+  it("Ok(undefined) -> 200 with an empty application/json body on both hono majors (#118)", async () => {
+    const res = await voidApp.request("/done")
+    expect(res.status).toBe(200)
+    expect(res.headers.get("content-type")).toBe("application/json")
+    expect(await res.text()).toBe("")
   })
 
   it("Err -> literal status from the StatusMap, application/problem+json, core's problem body", async () => {
@@ -218,6 +233,26 @@ describe("problem()", () => {
       status: 404,
       tag: "NotFound",
       id: "z"
+    })
+  })
+
+  // `respond` keeps the status map only (#122): the safeProps allowlist is a core `toProblem`
+  // option, so a caller who needs it builds the body with core and sends it with plain `c.json`.
+  it("the safeProps allowlist is reachable by building the body with core toProblem and sending it with c.json", async () => {
+    const allowApp = new Hono()
+    allowApp.get("/timeout", (c) => {
+      const body = toProblem(Timeout({ ms: 500, message: "upstream hung up" }), 504, { safeProps: ["ms"] })
+      return c.json(body, 504, { "Content-Type": PROBLEM_CONTENT_TYPE })
+    })
+    const res = await allowApp.request("/timeout")
+    expect(res.status).toBe(504)
+    expect(res.headers.get("content-type")).toBe(PROBLEM_CONTENT_TYPE)
+    expect(await res.json()).toEqual({
+      type: "https://friday-friday.dev/errors/timeout",
+      title: "Timeout",
+      status: 504,
+      tag: "Timeout",
+      ms: 500
     })
   })
 })

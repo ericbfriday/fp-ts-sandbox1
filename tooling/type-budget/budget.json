@@ -1,8 +1,34 @@
 {
-  "$comment": "Type-instantiation budget (IDEA §8, ADR-0004, #61). `measured` = instantiations of fixture/core-stress.ts minus fixture/core-baseline.ts under `tsc --extendedDiagnostics`, per TypeScript major.minor. `ceiling` = measured + at most 20%. Raising either needs a justification in the PR body.",
+  "$comment": "Type-instantiation budget (IDEA §8, ADR-0004, #61, #117). Per named fixture in `fixtures`: `measured` = instantiations of fixture/<name>-stress.ts minus fixture/<name>-baseline.ts under `tsc --extendedDiagnostics`, per TypeScript major.minor. `ceiling` = measured + at most 20%. Only the ceiling is enforced: 6.0.3 and 7.0.2 count deterministically, while 7.1.0-beta's counts move by under 1% between runs (trpc 20969-21126, hono 165318-165373, observed 2026-12-12), so a 7.1 `measured` is one run's value. Raising either needs a justification in the PR body.",
+  "fixtures": {
+    "core": { "stress": "tsconfig.core.json", "baseline": "tsconfig.baseline.json" },
+    "hono": { "stress": "tsconfig.hono.json", "baseline": "tsconfig.hono-baseline.json" },
+    "trpc": { "stress": "tsconfig.trpc.json", "baseline": "tsconfig.trpc-baseline.json" }
+  },
   "versions": {
-    "6.0": { "tsc": "6.0.3", "measured": 3694, "ceiling": 4432 },
-    "7.0": { "tsc": "7.0.2", "measured": 3877, "ceiling": 4652 },
-    "7.1": { "tsc": "7.1.0-beta", "measured": 3877, "ceiling": 4652 }
+    "6.0": {
+      "tsc": "6.0.3",
+      "fixtures": {
+        "core": { "measured": 3695, "ceiling": 4434 },
+        "hono": { "measured": 165191, "ceiling": 198229 },
+        "trpc": { "measured": 21108, "ceiling": 25329 }
+      }
+    },
+    "7.0": {
+      "tsc": "7.0.2",
+      "fixtures": {
+        "core": { "measured": 3878, "ceiling": 4653 },
+        "hono": { "measured": 165246, "ceiling": 198295 },
+        "trpc": { "measured": 20853, "ceiling": 25023 }
+      }
+    },
+    "7.1": {
+      "tsc": "7.1.0-beta",
+      "fixtures": {
+        "core": { "measured": 3878, "ceiling": 4653 },
+        "hono": { "measured": 165372, "ceiling": 198446 },
+        "trpc": { "measured": 20979, "ceiling": 25174 }
+      }
+    }
   }
 }

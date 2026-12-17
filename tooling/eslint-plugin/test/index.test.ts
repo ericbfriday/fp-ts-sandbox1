@@ -6,6 +6,7 @@ describe("@friday-friday/eslint-plugin skeleton", () => {
     expect(plugin.meta?.name).toBe("@friday-friday/eslint-plugin")
     expect(Object.keys(plugin.rules ?? {}).sort()).toEqual([
       "must-use-result",
+      "no-inferred-required-error-props",
       "no-instanceof-tagged-error",
       "no-try-around-redirect"
     ])
