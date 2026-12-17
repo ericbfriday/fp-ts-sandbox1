@@ -1,6 +1,6 @@
 {
   "harness": "packages/db/capture capture.mjs (issue #120)",
-  "capturedAt": "2026-12-16T07:38:38.453Z",
+  "capturedAt": "2026-12-17T02:27:51.815Z",
   "phase": "killed-idle",
   "phasesSoFar": [
     "queries",
@@ -3646,6 +3646,26 @@
         "causeIsOriginal": true
       },
       "note": "a pg connect to 192.0.2.1:5432 (TEST-NET-1) with no connect timeout; the probe asserts the address is dark (a raw connect still pending after 1.5s) first - the SYNs are silently dropped on this machine's network, the socket connect retransmits, and Node raises ETIMEDOUT after ~75s (measured); pg throws the socket error unchanged"
+    },
+    {
+      "id": "connect-backlog-epipe",
+      "driver": "pg",
+      "arrived": {
+        "kind": "throw",
+        "error": {
+          "constructorName": "Error",
+          "name": "Error",
+          "message": "write EPIPE",
+          "ownProps": {
+            "errno": -32,
+            "code": "EPIPE",
+            "syscall": "write"
+          }
+        }
+      },
+      "mapPgError": null,
+      "mapDbError": null,
+      "note": "a pg connect to 127.0.0.1:55440, the same saturated never-accepting listener as connect-backlog-reset, in a round where the kernel LET the connect through after the resets: the handshake completes and pg fails on its first write - write EPIPE, a socket code no mapper reads (mapPgError and mapDbError answer null); the let-through outcome of the same provocation, 4 of 12 attempts on 2026-12-16"
     }
   ],
   "prisma": {

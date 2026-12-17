@@ -2,7 +2,7 @@
 // connection-failure fixtures (#88/#99, captured 2026-11-17/19 on a Linux host - the entries
 // carried errno -111/-104/-110 and the address 10.0.0.5:5432) their harness entries in the
 // SAME evidence document, and the one server-sent 08P01 a DRIVER delivers (the Bind
-// parameter-count mismatch, a client bug). Five scenarios, ids `connect-*`/`bind-*`/
+// parameter-count mismatch, a client bug). Six scenarios, ids `connect-*`/`bind-*`/
 // `fetch-refused`:
 // - `connect-dns-not-found` (pg): a pg connect to `db.invalid` (RFC 2606 reserved TLD), which
 //   must NOT resolve - the probe first asserts a raw `dns.lookup` answers ENOTFOUND, since a
@@ -17,11 +17,13 @@
 //   queue slots), requires resets to be streaming right before the pg connect, and records
 //   what a pg caller catches - an ECONNRESET at connect, the shape the `socketReset`
 //   transcription stood for. The kernel is not uniform about it: at backlog 5 it completed 5
-//   to 18 handshakes before the resets began, and in 4 of 12 attempts it let pg's own connect
-//   through after the resets, so pg failed on its first write (`write EPIPE`) instead - a
-//   socket code no mapper reads, observed and NOT this scenario's shape. The probe repeats the
-//   provocation, a fresh listener each time, until pg's connect is the one reset, and refuses
-//   to record when none of its attempts is.
+//   to 18 handshakes before the resets began, and then answered pg's own connect two ways.
+// - `connect-backlog-epipe` (pg): the same provocation in a round where the kernel LET pg's
+//   connect through after the resets - the handshake completes and pg fails on its first
+//   write (`write EPIPE`, syscall write), a socket code no mapper reads. Each scenario repeats
+//   the provocation, a fresh listener each time, until pg's connect fails ITS way (the reset
+//   in 8 of 12 measured attempts, the let-through in the other 4), and refuses to record when
+//   none of its rounds does.
 // - `fetch-refused` (node): `fetch("http://127.0.0.1:55434/")` - Node 24 throws
 //   `TypeError("fetch failed")` whose `cause` is the socket error; the probe asserts the port
 //   refuses a raw connect first (a foreign listener would turn it into a request).
@@ -35,11 +37,11 @@
 //   retransmits, and Node raises ETIMEDOUT after ~75 s (measured; the probe first asserts the
 //   address is still DARK, a raw `net.connect` neither answers nor errors for ~1.5 s, exactly
 //   like capture-prisma-connection.mjs). This scenario runs LAST: it dominates the probe's
-//   wall-clock. A 150 s guard turns a hang into a recorded harness-timeout, and a machine that
-//   SLEEPS inside those 75 s produces exactly that: measured 2026-12-16, three runs on a
-//   lid-closed laptop that fell asleep every few minutes recorded harness-timeout, and the
-//   same machine awake for the whole run raised ETIMEDOUT after 75 s. Run it on a machine
-//   that stays awake.
+//   wall-clock. A guard that fires refuses to record (see the end of main), and a machine that
+//   SLEEPS inside those 75 s makes this one fire: on wake the overdue timer runs before the
+//   pending socket error. Measured 2026-12-16: three runs on a lid-closed laptop that fell
+//   asleep every few minutes hit the guard, and the same machine awake for the whole run
+//   raised ETIMEDOUT after 75 s. Run it on a machine that stays awake.
 // Sibling of capture-prisma-connection.mjs (same record/arrival conventions, same evidence
 // document, entries keyed `<id>::<driver>`); its own script so the phase name says what it
 // provoked (`connection-shapes` in `phasesSoFar`). Every address/port/hostname is fixed, so
@@ -99,7 +101,7 @@ async function main() {
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-  /** Run one probe; a hang becomes a recorded harness-timeout. Wall-clock duration to stderr. */
+  /** Run one probe. A hang becomes a harness-timeout, which the document step refuses to write. */
   const HARNESS_TIMEOUT = Symbol("harness-timeout")
   const guarded = async (label, timeoutMs, run) => {
     const start = Date.now()
@@ -203,102 +205,131 @@ async function main() {
     })
   }
 
-  // --- 2. connect-backlog-reset (pg) -------------------------------------------------------
+  // --- 2. connect-backlog-reset (pg), 2b. connect-backlog-epipe (pg) ----------------------
 
-  {
-    /**
-     * One never-accepting listener and one pg connect against its saturated queue. A fresh
-     * child each time: a handshaked connect holds its accept-queue slot until the child exits,
-     * so one listener cannot be re-saturated. Resolves `{ saturated: false }` when the queue
-     * never reached the reset regime (reported on stderr), else `{ error }` - what pg threw,
-     * or null when pg connected.
-     */
-    const saturateAndConnect = async () => {
-      const child = fork(new URL(import.meta.url), ["backlog-child", String(BACKLOG_PORT), String(BACKLOG)])
-      const held = []
-      let handshakes = 0
-      let resetStreak = 0
-      try {
-        await new Promise((resolve, reject) => {
-          child.once("message", resolve)
-          child.once("error", reject)
-          setTimeout(() => reject(new Error(`child never listened on ${BACKLOG_PORT}`)), 5_000).unref()
+  // One never-accepting listener whose accept queue the probe saturates, then one pg connect
+  // against it. The kernel is not uniform about the overflow (measured 2026-12-16, backlog 5):
+  // it completed 5 to 18 handshakes before the resets began, and then answered pg's own connect
+  // two ways - the connect RESET (`ECONNRESET`, syscall connect; 8 of 12 attempts) or let
+  // THROUGH, the handshake completing and pg failing on its first write (`write EPIPE`,
+  // syscall write; the other 4). Each scenario below repeats the provocation until pg's
+  // connect fails ITS way.
+
+  /**
+   * One saturated listener and one pg connect against it. A fresh child each time: a
+   * handshaked connect holds its accept-queue slot until the child exits, so one listener
+   * cannot be re-saturated. Resolves `{ saturated: false }` when the queue never reached the
+   * reset regime (reported on stderr), else `{ error }` - what pg threw, or null when pg
+   * connected.
+   */
+  const saturateAndConnect = async () => {
+    const child = fork(new URL(import.meta.url), ["backlog-child", String(BACKLOG_PORT), String(BACKLOG)])
+    const held = []
+    let handshakes = 0
+    let resetStreak = 0
+    try {
+      await new Promise((resolve, reject) => {
+        child.once("message", resolve)
+        child.once("error", reject)
+        setTimeout(() => reject(new Error(`child never listened on ${BACKLOG_PORT}`)), 5_000).unref()
+      })
+      // Saturate the never-accepting queue: handshaked connects are held OPEN (they hold the
+      // queue slots), resets counted. Both must be seen, and a reset must be the LAST
+      // outcome, so the reset regime is demonstrably active right before pg's connect.
+      for (let attempt = 0; attempt < 80 && !(handshakes >= 5 && resetStreak >= 3); attempt++) {
+        const outcome = await new Promise((resolve) => {
+          const socket = net.connect(BACKLOG_PORT, "127.0.0.1")
+          const done = (what) => resolve({ what, socket })
+          socket.once("error", (e) => done(`reset-${e.code}`))
+          socket.once("connect", () => done("handshake"))
+          setTimeout(() => done("pending"), 1_500).unref()
         })
-        // Saturate the never-accepting queue: handshaked connects are held OPEN (they hold the
-        // queue slots), resets counted. Both must be seen, and a reset must be the LAST
-        // outcome, so the reset regime is demonstrably active right before pg's connect.
-        for (let attempt = 0; attempt < 80 && !(handshakes >= 5 && resetStreak >= 3); attempt++) {
-          const outcome = await new Promise((resolve) => {
-            const socket = net.connect(BACKLOG_PORT, "127.0.0.1")
-            const done = (what) => resolve({ what, socket })
-            socket.once("error", (e) => done(`reset-${e.code}`))
-            socket.once("connect", () => done("handshake"))
-            setTimeout(() => done("pending"), 1_500).unref()
-          })
-          if (outcome.what === "handshake") {
-            handshakes += 1
-            resetStreak = 0
-            held.push(outcome.socket)
-          } else if (outcome.what === "reset-ECONNRESET") {
-            resetStreak += 1
-            outcome.socket.destroy()
-          } else {
-            outcome.socket.destroy()
-            console.error(`[precondition] a saturation connect neither handshaked nor reset (${outcome.what})`)
-            return { saturated: false }
-          }
-        }
-        if (!(handshakes >= 5 && resetStreak >= 3)) {
-          console.error(`[precondition] backlog ${BACKLOG} never reached the reset regime (handshakes ${handshakes}, reset streak ${resetStreak})`)
+        if (outcome.what === "handshake") {
+          handshakes += 1
+          resetStreak = 0
+          held.push(outcome.socket)
+        } else if (outcome.what === "reset-ECONNRESET") {
+          resetStreak += 1
+          outcome.socket.destroy()
+        } else {
+          outcome.socket.destroy()
+          console.error(`[precondition] a saturation connect neither handshaked nor reset (${outcome.what})`)
           return { saturated: false }
         }
-        const client = new PgClient({ ...pgOptions, port: BACKLOG_PORT, connectionTimeoutMillis: 6_000 })
-        client.on("error", () => {})
-        try {
-          await client.connect()
-          return { error: null }
-        } catch (error) {
-          return { error }
-        } finally {
-          await client.end().catch(() => {})
-        }
+      }
+      if (!(handshakes >= 5 && resetStreak >= 3)) {
+        console.error(`[precondition] backlog ${BACKLOG} never reached the reset regime (handshakes ${handshakes}, reset streak ${resetStreak})`)
+        return { saturated: false }
+      }
+      const client = new PgClient({ ...pgOptions, port: BACKLOG_PORT, connectionTimeoutMillis: 6_000 })
+      client.on("error", () => {})
+      try {
+        await client.connect()
+        return { error: null }
+      } catch (error) {
+        return { error }
       } finally {
-        for (const socket of held) socket.destroy()
-        // The listener must be GONE before the next round's child binds the same port.
-        const exited = new Promise((resolve) => child.once("exit", resolve))
-        child.kill()
-        if (child.exitCode === null && child.signalCode === null) await exited
+        await client.end().catch(() => {})
       }
+    } finally {
+      for (const socket of held) socket.destroy()
+      // The listener must be GONE before the next round's child binds the same port.
+      const exited = new Promise((resolve) => child.once("exit", resolve))
+      child.kill()
+      if (child.exitCode === null && child.signalCode === null) await exited
     }
-    const BACKLOG_ROUNDS = 8
-    const caught = await guarded("connect-backlog-reset/pg", 30_000, async () => {
-      // Right after a run of resets the kernel still lets a handshake through at times, and
-      // pg then fails on its FIRST WRITE (`write EPIPE`, syscall write - 4 of 12 attempts on
-      // 2026-12-16). That is not this scenario's shape, so repeat the whole provocation until
-      // pg's own connect is the one the kernel reset.
-      const others = []
-      for (let round = 1; round <= BACKLOG_ROUNDS; round++) {
-        const result = await saturateAndConnect()
-        if (result.saturated === false) return result
-        if (result.error?.code === "ECONNRESET" && result.error.syscall === "connect") {
-          console.error(`[timing] connect-backlog-reset/pg: pg's connect was reset on round ${round}`)
-          return { error: result.error }
-        }
-        others.push(result.error === null ? "connected" : `${result.error.syscall ?? "?"} ${result.error.code ?? "?"}`)
+  }
+
+  /** Repeat `saturateAndConnect` until pg's connect fails the way `isTheShape` says. */
+  const untilPgFailsLike = async (label, rounds, isTheShape) => {
+    const others = []
+    for (let round = 1; round <= rounds; round++) {
+      const result = await saturateAndConnect()
+      if (result.saturated === false) return result
+      if (isTheShape(result.error)) {
+        console.error(`[timing] ${label}: pg's connect failed that way on round ${round}`)
+        return { error: result.error }
       }
-      console.error(
-        `[precondition] the backlog listener did not reset pg's connect in ${BACKLOG_ROUNDS} rounds (${others.join(", ")}) - refusing to record`
-      )
-      return { neverReset: true }
-    })
-    if (caught !== undefined && caught !== null && !("error" in caught)) {
-      console.error("[precondition] the backlog listener never reset an overflowing connect - refusing to record")
+      others.push(result.error === null ? "connected" : `${result.error.syscall ?? "?"} ${result.error.code ?? "?"}`)
+    }
+    console.error(
+      `[precondition] ${label}: pg's connect did not fail that way in ${rounds} rounds (${others.join(", ")}) - refusing to record`
+    )
+    return { never: true }
+  }
+
+  /** A round that did not produce pg's error is a precondition failure: nothing is recorded. */
+  const refuseUnlessError = (caught, why) => {
+    if (caught === undefined || caught === null || !("error" in caught)) {
+      console.error(`[precondition] ${why} - refusing to record`)
       process.exit(1)
     }
-    const liveError = caught?.error ?? null
+    return caught.error
+  }
+
+  {
+    const caught = await guarded("connect-backlog-reset/pg", 30_000, () =>
+      untilPgFailsLike("connect-backlog-reset/pg", 8, (error) => error?.code === "ECONNRESET" && error.syscall === "connect")
+    )
+    const error = refuseUnlessError(caught, "the backlog listener never reset an overflowing connect")
     entries.push({
-      ...record("connect-backlog-reset", "pg", arrival(caught === undefined ? undefined : caught.error), liveError),
+      ...record("connect-backlog-reset", "pg", arrival(error), error),
       note: `a pg connect to 127.0.0.1:${BACKLOG_PORT}, a listener whose event loop never accepts (a forked child busy-loops) once its backlog ${BACKLOG} accept queue is saturated - the probe holds the handshaked connects open until resets stream, then connects; the kernel resets the overflow and pg throws the socket error unchanged`
+    })
+  }
+
+  // --- 2b. connect-backlog-epipe (pg) -----------------------------------------------------
+
+  {
+    // Twice the rounds of the reset scenario: which way a round goes varies between runs (4 of
+    // 12 let-throughs in one measured batch; rounds 1, 4 and 1 in three whole-probe runs).
+    const caught = await guarded("connect-backlog-epipe/pg", 60_000, () =>
+      untilPgFailsLike("connect-backlog-epipe/pg", 16, (error) => error?.code === "EPIPE" && error.syscall === "write")
+    )
+    const error = refuseUnlessError(caught, "the backlog listener never let pg's connect through to fail on its write")
+    entries.push({
+      ...record("connect-backlog-epipe", "pg", arrival(error), error),
+      note: `a pg connect to 127.0.0.1:${BACKLOG_PORT}, the same saturated never-accepting listener as connect-backlog-reset, in a round where the kernel LET the connect through after the resets: the handshake completes and pg fails on its first write - write EPIPE, a socket code no mapper reads (mapPgError and mapDbError answer null); the let-through outcome of the same provocation, 4 of 12 attempts on 2026-12-16`
     })
   }
 
@@ -358,7 +389,7 @@ async function main() {
 
   {
     // The 150 s guard is twice what the kernel needs; a machine that SLEEPS inside the connect
-    // runs this timer first on wake and records a harness-timeout (see the header).
+    // runs this timer first on wake, and the guard then refuses to record (see the header).
     const caught = await guarded("connect-syns-dropped/pg", 150_000, async () => {
       const client = new PgClient({ ...pgOptions, host: DARK_ADDRESS, port: DARK_PORT })
       // NO connectionTimeoutMillis: the point is Node's own ETIMEDOUT, not pg's codeless
@@ -381,6 +412,18 @@ async function main() {
   }
 
   // --- document ----------------------------------------------------------------------------
+
+  // No harness-timeout is ever written. Every scenario here has a bounded expected duration,
+  // so a guard that fired means the machine slept or the network changed (the dropped-SYN
+  // scenario's 150 s guard fires first on a machine that sleeps inside the connect - measured
+  // 2026-12-16). Committed evidence is only ever replaced by a real capture.
+  const guardedOut = entries.filter((entry) => entry.arrived.kind === "harness-timeout")
+  if (guardedOut.length > 0) {
+    console.error(
+      `[precondition] a scenario hit its guard (${guardedOut.map((entry) => `${entry.id}::${entry.driver}`).join(", ")}) - the machine may have slept inside it; refusing to record`
+    )
+    process.exit(1)
+  }
 
   const previous = existsSync(outPath) ? JSON.parse(readFileSync(outPath, "utf8")) : null
   const doc = {
