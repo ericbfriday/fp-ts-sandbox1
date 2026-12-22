@@ -78,6 +78,20 @@ Status was probed on 7.0.2, 7.1.0-beta and 7.1.1-rc. What to do today, per quirk
 - Vendor devDependencies: pin to an exact version, and one at least 24 h old. The window is a gate since 2026-12-15: `pnpm-workspace.yaml` sets `minimumReleaseAge: 1440`, so pnpm refuses to resolve a younger version. Measured on pnpm 12.21.0: `CI=true pnpm add -D -w typescript@7.2.0-dev.20261215.1`, published 7.5 h earlier, exits 1 ("within the minimumReleaseAge cutoff") and writes nothing; with no setting configured, the same add passed and appended eight `minimumReleaseAgeExclude` entries. The gate holds where a version enters the lockfile (`pnpm add`, an update). A version already in the lockfile is not re-checked at install — `pnpm install --frozen-lockfile` passes with one younger than the window inside — so a re-pin on a package's publication day waits a day, or names the package in `minimumReleaseAgeExclude` with a dated reason. A range does not fail under the gate: pnpm resolves the newest version at least 24 h old, and so moves to a newer one the day it passes the window. Measured the same day with vite, 8.4.4 published 4.8 h earlier: `vite@~8.4.3` resolved 8.4.3; the same range under a 60-minute window resolved 8.4.4; `vite@~8.4.4`, whose only match was too young, exited 1. The typecheck matrix's specs are exact versions for that reason: each run re-resolves them, and an exact version stays where it was pinned until someone moves it.
 - Peers that a package imports at runtime (better-auth, @opentelemetry/api, hono) must appear in that package's `.size-limit.json` entry as `ignore` — the report's adapter budget is "≤ 2 kB excluding peers".
 
+### Tooling updates (#149)
+
+Every Monday, a maintainer checks the root and workspace manifests with `pnpm outdated` and `pnpm -r outdated`, then compares the root `packageManager` pin with the latest stable pnpm release. Keep Dependabot security updates enabled and triage advisories immediately. Leave weekly Dependabot version PRs off. Most of these upgrades need individual compatibility checks, and a frozen install alone cannot verify release age.
+
+Group patch-only updates to `@arethetypeswrong/cli`, `es-module-lexer`, `fast-check` and `arktype` in one weekly PR if they require no code changes. Keep exact pins exact and update both ArkType fixtures together. Split out any patch that changes behavior. Review minors and majors one tool per PR, including 0.x minor releases. Give dprint and pnpm their own PRs even for patches.
+
+- **dprint** — Run `pnpm exec dprint check` first. Review plugin changes and isolate any mechanical reformat in a separate commit.
+- **es-module-lexer and @arethetypeswrong/cli** — Run `pnpm run build` then `pnpm run pack:check`. Investigate new findings against the packed files before changing the gate.
+- **fast-check** — Run the law tests with `pnpm test`. Preserve the properties and record the seed and path for any counterexample.
+- **arktype** — Run `pnpm test packages/schema packages/env` and `pnpm run check` to verify Standard Schema behavior and inference in both fixtures.
+- **pnpm** — Update the exact `packageManager` pin, inspect lockfile changes and repeat the release-age probes above in a disposable checkout. Record the tested version and results here.
+
+For every update, check release dates against the 24-hour rule above, review the manifest and lockfile diff, then run `pnpm install --frozen-lockfile` and `pnpm run ci`. Require green blocking CI and human review before merging. If an upgrade stalls, record the blocker and a retry condition in a tracking issue.
+
 ## Report-vs-reality errata (verified against vendored sources)
 
 - No hono version ships `sValidator` (checked 4.13.18/4.13.19 + 5.0.0-rc.1 exports maps) — `sv` in `@friday-friday/hono` builds on hono `validator` + Standard Schema directly.
