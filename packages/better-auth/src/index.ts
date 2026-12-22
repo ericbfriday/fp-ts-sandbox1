@@ -49,6 +49,14 @@ export const Forbidden: ErrorFactory<"Forbidden", { readonly required?: string; 
   /*#__PURE__*/ taggedError(CoreForbidden.tag)<{ readonly required?: string; readonly code?: string }>()
 export type Forbidden = ReturnType<typeof Forbidden>
 
+/**
+ * The adapter tag for a Better Auth failure that is not 401/403: `{ _tag, status, code? }`.
+ * `status` is the HTTP status better-call answered with; `code` is Better Auth's machine-readable
+ * code (Design Report §5.6), which this adapter's normalization keeps on all three `AuthError`
+ * members (see the module header). Produced by `authCall`/`fromAuthTuple` through the shared
+ * 401/403/other mapping; check with `AuthApiError.is` — never `instanceof`, which fails across
+ * duplicate `better-call` copies.
+ */
 export interface AuthApiError extends TaggedError<"AuthApiError"> {
   readonly status: number
   readonly code?: string
@@ -56,8 +64,14 @@ export interface AuthApiError extends TaggedError<"AuthApiError"> {
 export const AuthApiError: ErrorFactory<"AuthApiError", { status: number; code?: string }> = taggedError(
   "AuthApiError"
 )<{ status: number; code?: string }>()
+/** The instance shape the `AuthApiError` factory builds — the member `AuthError` names (value/type twin convention, RFC-0001 §2). */
 export type AuthApiErrorInstance = ReturnType<typeof AuthApiError>
 
+/**
+ * The one `Err` vocabulary for both lanes (server `authCall`, client `fromAuthTuple`): core's
+ * `Unauthenticated`/`Forbidden` extended with an optional `code`, plus the adapter tag
+ * `AuthApiError` (Design Report §5.6).
+ */
 export type AuthError = Unauthenticated | Forbidden | AuthApiErrorInstance
 
 /**
@@ -108,6 +122,12 @@ export function authCall<T>(f: () => Promise<T>): AsyncResult<T, AuthError> {
   return tryAsync(f, { catch: triageAuthError })
 }
 
+/**
+ * Better Auth's client-lane error, as the `{ data, error }` tuple carries it: an HTTP `status`,
+ * the vendor `message` and the machine-readable `code` (Design Report §5.6 item 2). Hand the
+ * tuple to `fromAuthTuple`; only `status` and `code` survive the mapping — the vendor `message`
+ * is not forwarded onto the tagged error.
+ */
 export interface ClientAuthError {
   readonly status: number
   readonly message?: string
@@ -140,7 +160,21 @@ export interface SessionLike {
   readonly user: { readonly id: string; readonly role?: string | ReadonlyArray<string> }
 }
 
-/** Require a live session: missing session → `Err(Unauthenticated)`; APIError → `Err` via the 401/403 mapping; defects rethrow as `Panic`. */
+/** Require a live session: missing session → `Err(Unauthenticated)`; APIError → `Err` via the 401/403 mapping; defects rethrow as `Panic`.
+ *
+ * @example
+ * ```ts
+ * import { requireSession, type AuthLike } from "@friday-friday/better-auth"
+ *
+ * const auth: AuthLike = {
+ *   api: { getSession: () => Promise.resolve({ session: {}, user: { id: "u1", role: "admin" } }) }
+ * }
+ *
+ * const r = await requireSession(auth, new Headers())
+ * if (r.ok) r.value.user.id // => "u1"
+ * else r.error._tag // => "Unauthenticated" | "Forbidden" | "AuthApiError" (401 / 403 / other)
+ * ```
+ */
 export function requireSession(
   auth: AuthLike,
   headers: Headers
@@ -180,8 +214,9 @@ export function requireRole(required: string): (session: SessionLike) => Result<
  *
  * `throwOnReject` (Design Report §5.6 item 4): `Err` throws a real Better Auth `APIError`
  * (`BAD_REQUEST`, `body.code` = the error's `_tag`, `body.message` = its `message` when present).
- * It must be an `APIError`: on sign-up (better-auth 1.7.25 `api/routes/sign-up.mjs`, run in the
- * tests) any other throw collapses into a generic 422 `FAILED_TO_CREATE_USER` and the tag is
+ * It must be an `APIError`: on sign-up (better-auth 1.7.25 `dist/api/routes/sign-up.mjs` —
+ * read from source, not run: U) any other throw collapses into a generic 422
+ * `FAILED_TO_CREATE_USER` and the tag is
  * lost; where no route-level catch exists, better-call 1.4.5's router (`dist/router.mjs`)
  * answers a non-`APIError` throw with a bare 500 (U: read from source, not run). The status is
  * a fixed 400 rather than a tag-derived one because sign-up rewrites a 403 `APIError` into its

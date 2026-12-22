@@ -21,6 +21,12 @@ import * as Async from "@friday-friday/core/async"
 import { timeout, type TimeoutFn } from "@friday-friday/core/async"
 import { describe, expectTypeOf, test } from "vitest"
 
+/** The union-typed tag for the #123 hole: a fixed tag with required props next to one without. */
+declare const which: "ValidationFailure" | "Unauthenticated"
+/** A non-literal tag for the generic pass-through shapes (#123). */
+declare const anyTag: string
+declare const anyDbTag: `db/${string}`
+
 describe("fixed-vocabulary factories: exactly the ADR-0005 props, every one optional", () => {
   test("NotFound { resource?, id? }", () => {
     expectTypeOf(NotFound({})).branded.toEqualTypeOf<
@@ -117,6 +123,66 @@ describe("taggedError enforces ADR-0005 on fixed tags (#92)", () => {
     taggedError("ValidationFailure")<{ issues?: [] }>()
     // @ts-expect-error -- `issues` must keep core's "ValidationFailure" type
     taggedError("ValidationFailure")<{ issues: ReadonlyArray<string> }>()
+  })
+
+  test("a factory built with NO props type still demands `issues` (#123)", () => {
+    const Untyped = taggedError("ValidationFailure")()
+    // @ts-expect-error -- the omitted props type is swapped for the required `issues`, so building an issue-less failure is TS2345
+    Untyped({})
+    // An explicit `<{}>` counts as props-less too: the factory still demands `issues`.
+    const Empty = taggedError("ValidationFailure")<{}>()
+    // @ts-expect-error -- `<{}>` is swapped for the required `issues` as well (#123)
+    Empty({})
+  })
+
+  test("a UNION tag that includes a required-props fixed tag still demands `issues` (#123)", () => {
+    const K = taggedError(which)()
+    // @ts-expect-error -- the union's `ValidationFailure` member keeps `issues` required on the factory's props
+    K({})
+    expectTypeOf(K.tag).toEqualTypeOf<"ValidationFailure" | "Unauthenticated">()
+    expectTypeOf(K({ issues: [{ message: "m", path: [] }] }).issues).toEqualTypeOf<
+      ReadonlyArray<{ readonly message: string; readonly path: ReadonlyArray<string | number> }>
+    >()
+  })
+
+  test("an `as const` tag behaves like a literal (#123)", () => {
+    const tag = "ValidationFailure" as const
+    const F = taggedError(tag)()
+    // @ts-expect-error -- a union of one still demands `issues`
+    F({})
+    expectTypeOf(F.tag).toEqualTypeOf<"ValidationFailure">()
+    expectTypeOf(F({ issues: [] })._tag).toEqualTypeOf<"ValidationFailure">()
+  })
+
+  test("generic pass-through wrappers compile (#123)", () => {
+    function wrap<T extends string>(t: T) {
+      return taggedError(t)()
+    }
+    expectTypeOf(wrap("x").tag).toEqualTypeOf<"x">()
+    expectTypeOf(wrap(anyTag).tag).toEqualTypeOf<string>()
+    function wrapDb<T extends `db/${string}`>(t: T) {
+      return taggedError(t)()
+    }
+    expectTypeOf(wrapDb("db/users").tag).toEqualTypeOf<"db/users">()
+    expectTypeOf(wrapDb(anyDbTag).tag).toEqualTypeOf<`db/${string}`>()
+  })
+
+  test("writing the props type keeps ValidationFailure's exact type (schema's call, #123)", () => {
+    expectTypeOf(
+      taggedError("ValidationFailure")<
+        { issues: ReadonlyArray<{ message: string; path: ReadonlyArray<string | number> }> }
+      >()
+    ).toEqualTypeOf<
+      ErrorFactory<
+        "ValidationFailure",
+        { issues: ReadonlyArray<{ message: string; path: ReadonlyArray<string | number> }> }
+      >
+    >()
+  })
+
+  test("fixed tags with no required props still take the call with no props type (#123)", () => {
+    expectTypeOf(taggedError("Unauthenticated")()).toEqualTypeOf<ErrorFactory<"Unauthenticated", {}>>()
+    expectTypeOf(taggedError("DbUnavailable")()).toEqualTypeOf<ErrorFactory<"DbUnavailable", {}>>()
   })
 
   test("app and adapter tags may still require props", () => {

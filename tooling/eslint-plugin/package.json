@@ -1,7 +1,7 @@
 {
   "name": "@friday-friday/eslint-plugin",
   "version": "0.0.0",
-  "description": "Type-aware ESLint rules for the @friday-friday suite: must-use-result, no-try-around-redirect, no-instanceof-tagged-error (ADR-0003). Needs typescript-eslint's parser with type information.",
+  "description": "ESLint rules for the @friday-friday suite: must-use-result, no-try-around-redirect (scope-based), no-instanceof-tagged-error, no-inferred-required-error-props (ADR-0003). The type-aware rules need typescript-eslint's parser with type information.",
   "license": "MIT",
   "repository": {
     "type": "git",

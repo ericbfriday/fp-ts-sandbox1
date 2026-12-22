@@ -17,6 +17,8 @@ import {
 } from "@friday-friday/schema"
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "@standard-schema/spec"
 import { type } from "arktype"
+import { spawnSync } from "node:child_process"
+import { join } from "node:path"
 import * as v from "valibot"
 import { describe, expect, it } from "vitest"
 import { z } from "zod"
@@ -87,6 +89,118 @@ describe("parse", () => {
     expect(() => parse(schema, null)).toThrow(Panic)
     expect(() => parse(schema, null)).toThrow(/parseAsync/)
     expect(thenCalled).toBe(false)
+  })
+
+  // `catch` is `then(undefined, onRejected)` with the promise as receiver, so `instanceof Promise`
+  // alone would run a SUBCLASS's `then` override — the exact call the review of #45 refused. The
+  // guard therefore also requires `Object.getPrototypeOf(result).then === Promise.prototype.then`;
+  // with the guard reduced to `instanceof` only, this test fails (vendorThenCalled becomes true).
+  it("a Promise subclass that overrides then: the vendor's then is never invoked, still a Panic", () => {
+    let vendorThenCalled = false
+    class Vendor extends Promise<number> {
+      // oxlint-disable-next-line unicorn/no-thenable -- a Promise subclass is the fixture under test
+      override then<TResult1 = number, TResult2 = never>(
+        onFulfilled?: ((value: number) => TResult1 | PromiseLike<TResult1>) | null,
+        onRejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null
+      ): Promise<TResult1 | TResult2> {
+        vendorThenCalled = true
+        return super.then(onFulfilled, onRejected)
+      }
+    }
+    const vendor = new Vendor((resolve) => resolve(1)) // resolved: no rejection to keep alive
+    const schema: StandardSchemaV1<unknown, number> = {
+      "~standard": {
+        version: 1,
+        vendor: "fixture",
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a Promise subclass the spec types as Promise
+        validate: () => vendor as unknown as Promise<StandardSchemaV1.Result<number>>
+      }
+    }
+    expect(() => parse(schema, null)).toThrow(Panic)
+    expect(() => parse(schema, null)).toThrow(/parseAsync/)
+    expect(vendorThenCalled).toBe(false)
+  })
+
+  it("a plain Promise subclass (then inherited) still gets its rejection silenced", async () => {
+    class Quiet extends Promise<number> {}
+    const boom = new Error("subclass rejection")
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a Promise subclass the spec types as Promise
+    const rejected = new Quiet((_resolve, reject) => {
+      reject(boom)
+    }) as unknown as Promise<StandardSchemaV1.Result<number>>
+    const schema: StandardSchemaV1<unknown, number> = {
+      "~standard": {
+        version: 1,
+        vendor: "fixture",
+        validate: () => rejected
+      }
+    }
+    // The rejection is handled by parse's own no-op handler, not ours: nothing is captured here
+    // (and Vitest would fail the run on an unhandled rejection besides).
+    const seen: Array<unknown> = []
+    const capture = (reason: unknown): void => {
+      seen.push(reason)
+    }
+    process.on("unhandledRejection", capture)
+    try {
+      expect(() => parse(schema, null)).toThrow(Panic)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    } finally {
+      process.off("unhandledRejection", capture)
+    }
+    expect(seen).toEqual([])
+  })
+
+  // zod 4.6.7 answers a throwing check/transform with a native Promise (its `~standard.validate`
+  // catches the sync throw and re-runs the parse asynchronously), so a sync-looking schema comes
+  // back a rejected promise. `parse` refuses it with the Panic below and — the one thing it does
+  // to a result it refuses — silences that NATIVE Promise's rejection, so the vendor's error
+  // cannot kill the process as an unhandled rejection; it arrives through `parseAsync` as
+  // `Panic(cause)` (decision 2026-12-15). Before this, a plain `node` exited 1 printing
+  // "Error: zod transform exploded" and a Vitest run failed with "Errors 1 error" (measured on
+  // 4.6.7; docs/decisions/2026-12-14-zod-throwing-check.md).
+  it("a zod throwing transform: a fresh node process exits cleanly on the Panic, no unhandled rejection", () => {
+    const script = `
+      const mod = await import(process.argv[1])
+      const { z } = await import("zod")
+      const boom = new Error("zod transform exploded")
+      const Throwing = z.object({ A: z.string().transform(() => { throw boom }) })
+      try {
+        const r = mod.parse(Throwing, { A: "x" })
+        console.log("no throw; ok=" + r.ok)
+      } catch (e) {
+        console.log("parse threw " + e.name + ": " + e.message)
+      }
+      setTimeout(() => console.log("clean exit"), 250)
+    `
+    // The source-condition invocation of `pnpm run smoke:source` (tooling/gates/src/source-smoke.ts):
+    // plain Node 24 type-stripping, package self-reference from the package's own directory, so the
+    // child runs the real `src` — no build needed, and a failure here means the rejection was dropped.
+    const child = spawnSync(
+      process.execPath,
+      ["--conditions=@friday-friday/source", "--input-type=module", "-e", script, "@friday-friday/schema"],
+      { cwd: join(import.meta.dirname, ".."), encoding: "utf8", timeout: 5000 }
+    )
+    // A killed child (the timeout above, say) surfaces here, not in `status`.
+    expect(child.error).toBeUndefined()
+    expect(child.status).toBe(0)
+    expect(child.stdout).toContain(
+      "parse threw Panic: async schema; use parseAsync (a vendor may answer a throwing check with a promise)"
+    )
+    expect(child.stdout).toContain("clean exit")
+    expect(child.stderr).not.toContain("zod transform exploded")
+    expect(child.stderr).not.toContain("UnhandledPromiseRejection")
+  })
+
+  it("a zod throwing transform answers with a promise: Panic naming parseAsync, in-process too", () => {
+    const boom = new Error("zod transform exploded")
+    const Throwing = z.object({
+      A: z.string().transform(() => {
+        throw boom
+      })
+    })
+    expect(() => parse(Throwing, { A: "x" })).toThrow(Panic)
+    expect(() => parse(Throwing, { A: "x" })).toThrow(/parseAsync/)
   })
 
   it("converts through core's one total toPanic: a revoked-Proxy throw is still a Panic, not a TypeError", async () => {

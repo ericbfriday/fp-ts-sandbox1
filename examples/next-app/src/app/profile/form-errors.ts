@@ -11,7 +11,7 @@
 import type { ActionState } from "@friday-friday/next"
 import { toFieldErrors } from "@friday-friday/schema"
 import type { Profile, ProfileError } from "../../lib/profiles"
-import type { Forbidden } from "./actions"
+import type { Forbidden } from "./action-contract"
 
 export type ProfileActionState = ActionState<Profile, Forbidden | ProfileError>
 

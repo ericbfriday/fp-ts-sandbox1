@@ -22,9 +22,9 @@ describe("mapper return types", () => {
     >()
   })
 
-  it("mapPrismaError: Conflict | ForeignKeyViolation | NotFound | DbUnavailable | null", () => {
+  it("mapPrismaError: Conflict | ForeignKeyViolation | NotNullViolation | NotFound | DbUnavailable | null", () => {
     expectTypeOf(mapPrismaError).returns.toEqualTypeOf<
-      Conflict | ForeignKeyViolation | NotFound | DbUnavailable | null
+      Conflict | ForeignKeyViolation | NotNullViolation | NotFound | DbUnavailable | null
     >()
   })
 

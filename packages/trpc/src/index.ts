@@ -42,7 +42,7 @@ import {
   type TaggedError,
   taggedError
 } from "@friday-friday/core"
-import { fromWire, sanitize as project, toDefect, type WireError } from "@friday-friday/core/wire"
+import { fromWire, sanitize as project, toDefect, toProblem, type WireError } from "@friday-friday/core/wire"
 import { type IssueLike, toValidationFailure } from "@friday-friday/schema"
 // Stable root entry point only (#57): every tRPC type here comes from `@trpc/server` and exists
 // there on the oldest peer (11.0.0). Never import `@trpc/server/unstable-core-do-not-import`:
@@ -58,6 +58,14 @@ import { type AnyTRPCMiddlewareFunction, TRPCError } from "@trpc/server"
  */
 type TRPCErrorCode = TRPCError["code"]
 
+/**
+ * The one tag this adapter owns: the failure {@link fromTRPC} returns when a call fails without
+ * a `data.friday_friday` wire error to rebuild — the defect envelope (`InternalDefect`, which is
+ * never part of `E`) or any other error (a dropped connection, an HTTP-level failure) — carrying
+ * tRPC's `code` when the error has one, and its `message`. It is the default error type of
+ * `fromTRPC<T, E>` (`AsyncResult<T, E | TRPCTransportError>`), so a client-side error union that
+ * names nothing else ends with it.
+ */
 export const TRPCTransportError: ErrorFactory<
   "TRPCTransportError",
   { readonly code?: string; readonly message: string }
@@ -88,6 +96,23 @@ export interface ErrorFormatterOptions {
    * for logging / OpenTelemetry (IDEA §4.3). A throwing reporter is swallowed.
    */
   readonly report?: (cause: unknown) => void
+  /**
+   * Opt-in allowlist of prop names that may cross on `data.friday_friday` (RFC-0001 §6, #122),
+   * applied where a tagged-error cause is sanitized: when given, only the named props survive
+   * (`_tag` always; `message` too, except on an infrastructure tag — `NetworkError`,
+   * `DbUnavailable`, `Timeout` — where it must be named as well). The defect envelope (fixed text,
+   * no props) and schema's `ValidationFailure` projection (`message` + `path` only) keep their
+   * fixed shapes. Omitted = the default denylist projection: every JSON-safe prop, `cause` never.
+   * Scope note: this allowlist governs BOTH wire channels — `data.friday_friday` AND tRPC's own
+   * `shape.message`. tRPC derives `shape.message` from the cause (its TRPCError copies
+   * `cause.message`), so an infrastructure tag's message crosses either channel only when the
+   * allowlist names `message`; otherwise `shape.message` becomes the same non-sensitive stand-in
+   * the problem-body channel would carry (the tag in words, e.g. `Db Unavailable`). A domain or
+   * app tag keeps its `message` on both channels either way. One exception, by tRPC's design: in
+   * development mode its own `data.stack` still embeds the raw message line — dev is a trusted
+   * channel (see the RFC-0001 §6 note and docs/decisions/2026-12-12-trpc-shape-message.md).
+   */
+  readonly safeProps?: ReadonlyArray<string>
 }
 
 /** The formatter `errorFormatter()` returns: tRPC's shape plus the `friday_friday` member. */
@@ -103,7 +128,10 @@ export type ErrorFormatter = <TShape extends { message: string; data: object }>(
  *   had no code for): core's `InternalDefect` envelope with the fixed text, and the original
  *   goes to `report`. Outside tRPC's `isDev`, `shape.message` becomes the same fixed text. tRPC
  *   sets `data.stack` only in dev, so a shape without it counts as production (fail-safe);
- * - a tagged-error cause: core `sanitize(e)`;
+ * - a tagged-error cause: core `sanitize(e)` — restricted to `options.safeProps` when the
+ *   allowlist is given (opt-in, RFC-0001 §6, #122) — and `shape.message` follows the same rule:
+ *   an infrastructure tag's message crosses only when the allowlist names `message`, else it is
+ *   the problem-body stand-in (the tag in words); a domain or app tag keeps its message;
  * - Standard Schema issues (input validation, any vendor): schema's `ValidationFailure`, each
  *   issue reduced to `{ message, path }`;
  * - anything else (a deliberate `TRPCError`): `null`, message untouched.
@@ -124,7 +152,22 @@ export function errorFormatter(options: ErrorFormatterOptions = {}): ErrorFormat
       // tRPC wraps a plain-object cause in an Error (`UnknownCauseError`) whose own `message` is
       // non-enumerable, so it is copied back explicitly; an absent message stays absent.
       const { message: own } = e
-      wire = project(Object.hasOwn(e, "message") && typeof own === "string" ? { ...e, message: own } : e)
+      const clean = Object.hasOwn(e, "message") && typeof own === "string" ? { ...e, message: own } : e
+      const wireOpts = options.safeProps === undefined ? undefined : { safeProps: options.safeProps }
+      wire = project(clean, wireOpts)
+      // `shape.message` is the same channel as `friday_friday`'s `message` (RFC-0001 §6): tRPC's
+      // TRPCError copies `cause.message` into its own message and tRPC's default shape forwards
+      // that to the client, so a mapped infrastructure tag's raw text (a DSN, a socket error)
+      // crossed `shape.message` even under `safeProps: []`. Unconditional, like core /wire's
+      // sanitize: the contract is not optional and the leak was on the default path. core
+      // `toProblem` resolves its status from the same default table `sanitize` strips
+      // infrastructure tags by, so `status > 500` is exactly ADR-0005's infrastructure predicate
+      // (it cannot drift), and its `detail`/`title` are the text the problem-body channel carries
+      // for the same error: the message when `safeProps` names it, else the tag in words
+      // (`DbUnavailable` -> `Db Unavailable`), so both channels agree. A domain or app tag
+      // (`status <= 500`) keeps tRPC's derived message — unchanged behavior.
+      const problem = toProblem(clean, undefined, wireOpts)
+      if (problem.status > 500) message = problem.detail ?? problem.title
     } else if (Array.isArray(issues)) {
       // oxlint-disable-next-line no-unsafe-type-assertion -- vendor issues; the projection is total over arrays
       wire = project(toValidationFailure(issues as ReadonlyArray<IssueLike>))
@@ -140,11 +183,21 @@ export interface NextOkOut {
   data: unknown
 }
 
+/**
+ * The other branch of {@link NextOut}: the call resolved as an error marker, carrying the
+ * `TRPCError` thrown downstream — for a Result-returning handler, the one thrown for its `Err`.
+ * `resultMiddleware` returns it untouched.
+ */
 export interface NextErrOut {
   ok: false
   error: TRPCError
 }
 
+/**
+ * What `resultMiddleware` reads from `next()` and returns: the call's output — an `Ok` unwrapped
+ * to its value, or an error marker — in tRPC's own `ok`/`marker` shape. It types the middleware's
+ * signature; user code does not need to name it.
+ */
 export type NextOut = NextOkOut | NextErrOut
 
 /**
@@ -165,6 +218,10 @@ const settle = <T>(r: Result<T, unknown>, map: { readonly [tag: string]: TRPCErr
  * fires retry/boundaries correctly — and `Ok` unwrapped to the value. Only the map's OWN keys
  * count (a tag such as `constructor` is unmapped). An unmapped tag is a defect at the formatter.
  * Non-Result outputs pass through untouched.
+ *
+ * Pair it with this package's `errorFormatter()`: without it tRPC's default error shape forwards
+ * `cause.message`, so a mapped tagged error's raw text — an infrastructure tag's DSN included —
+ * crosses as `error.message`.
  *
  * NOTE: the returned middleware is asserted at the boundary - tRPC brands its middleware
  * marker (`"middlewareMarker" & { __brand }`) so the structural OK shape cannot be

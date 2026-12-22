@@ -3,6 +3,8 @@
  *
  * NOTE on data-first forms: the TS 7.0.2 root-tsc inference quirk documented in result.test.ts
  * applies here too — tests use `pipe` / data-first sparingly and prefer data-last forms.
+ * Re-checked 2026-12-12 (#115): that quirk is control-flow narrowing (err-initialized consts
+ * stay narrowed to Err), identical on 7.0.2, 7.1.0-beta and 7.1.1-rc — not a compiler bug.
  */
 import { andThen, type AsyncResult, err, ok, Panic, pipe, type Result, Timeout, trySync } from "@friday-friday/core"
 import {

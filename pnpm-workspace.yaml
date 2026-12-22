@@ -7,3 +7,7 @@ allowBuilds:
   dprint: true
 overrides:
   minimatch: '>=11.0.1'
+# A dependency version must be 24 h old before pnpm will resolve it — the supply-chain window
+# DEVELOPER.md states. Configured here, it is a gate: pnpm's built-in default of the same 1440
+# minutes is non-strict unless the setting is written down (pnpm's settings page).
+minimumReleaseAge: 1440

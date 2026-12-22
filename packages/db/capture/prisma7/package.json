@@ -1,0 +1,16 @@
+{
+  "name": "@friday-friday/db-capture-prisma7",
+  "private": true,
+  "description": "Standalone Prisma 7 project for the NOT NULL probe's second generated client (7.10.1 + @prisma/adapter-pg 7.10.1, driver adapters). NOT a member of any workspace: own pnpm root, own lockfile, never published; its generated client stays under generated/ (git-ignored).",
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pg": "8.23.1",
+    "prisma": "7.10.1"
+  }
+}

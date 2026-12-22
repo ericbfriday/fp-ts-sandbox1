@@ -113,6 +113,14 @@ describe("next types", () => {
   test("toResponse takes an optional onDefect reporter", () => {
     expectTypeOf(toResponse(missing, undefined, { onDefect: (_c: unknown) => {} })).toEqualTypeOf<Response>()
   })
+
+  test("toResponse's options take safeProps (opt-in allowlist, #122); onDefect still accepted", () => {
+    expectTypeOf(toResponse(missing, undefined, { safeProps: ["id"] })).toEqualTypeOf<Response>()
+    expectTypeOf(toResponse(missing, { NotFound: 404 }, { safeProps: ["id"], onDefect: (_c: unknown) => {} }))
+      .toEqualTypeOf<Response>()
+    // @ts-expect-error -- safeProps is a ReadonlyArray of prop names, not a string
+    toResponse(missing, undefined, { safeProps: "id" })
+  })
 })
 
 describe("/client (#53: client-thrown errors only)", () => {

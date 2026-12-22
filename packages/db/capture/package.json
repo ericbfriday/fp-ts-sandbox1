@@ -1,0 +1,20 @@
+{
+  "name": "@friday-friday/db-capture",
+  "private": true,
+  "description": "Driver-shape capture harness for @friday-friday/db (#120): provokes each scenario against the compose.yaml PostgreSQL 16 and dumps one JSON document. Standalone project - not a workspace package, never published.",
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "capture": "node --conditions=@friday-friday/source capture.mjs"
+  },
+  "devDependencies": {
+    "@prisma/client": "6.19.3",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "postgres": "4.3.0",
+    "prisma": "6.19.3"
+  }
+}

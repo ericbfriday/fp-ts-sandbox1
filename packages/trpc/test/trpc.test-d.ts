@@ -6,6 +6,7 @@
 import { type Conflict, err, NotFound, ok, type Result } from "@friday-friday/core"
 import type { WireError } from "@friday-friday/core/wire"
 import {
+  type ErrorFormatter,
   errorFormatter,
   fromTRPC,
   resultMiddleware,
@@ -64,6 +65,13 @@ describe("errorFormatter shape (data.friday_friday, RFC-0001 §7 naming)", () =>
   it("plugs into initTRPC.create", () => {
     const t = initTRPC.create({ errorFormatter: errorFormatter() })
     expectTypeOf(t.router({})).not.toBeAny()
+  })
+
+  it("options take safeProps (opt-in allowlist, #122) alongside report", () => {
+    expectTypeOf(errorFormatter({ safeProps: ["id"] })).toEqualTypeOf<ErrorFormatter>()
+    expectTypeOf(errorFormatter({ report: () => undefined, safeProps: ["id"] })).toEqualTypeOf<ErrorFormatter>()
+    // @ts-expect-error -- safeProps is a ReadonlyArray of prop names, not a string
+    errorFormatter({ safeProps: "id" })
   })
 })
 

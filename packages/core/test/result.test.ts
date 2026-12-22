@@ -131,6 +131,12 @@ describe("matchTag", () => {
     // calls on tagged Results in test bodies (order-dependent, contradicts vitest's own typecheck —
     // a TS 7.0.2 bug, not a library bug; types.test-d covers data-first typing). Re-check with a
     // newer TS 7 patch and restore direct data-first calls.
+    // Re-checked 2026-12-12 (#115): the failure is control-flow narrowing, not a compiler bug — a
+    // const annotated `Result<number, E>` but initialized with `err(...)` stays narrowed to
+    // `Err<E>`, so a data-first call has no `T` to infer (falls back to `unknown`). Present
+    // identically on 7.0.2, 7.1.0-beta and 7.1.1-rc; `declare const` inputs and casts defeat it.
+    // vitest --typecheck never saw these runtime test files, hence the old "contradiction".
+    // Data-last forms stay: narrowing is specified behavior, so 7.1 stable will not change it.
     expect(pipe(nf, matchTag(handlers))).toBe("nf:user/7")
     expect(pipe(fb, matchTag(handlers))).toBe("fb:nope")
   })

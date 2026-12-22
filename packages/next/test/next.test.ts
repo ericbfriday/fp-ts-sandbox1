@@ -6,10 +6,10 @@
  * `unstable_rethrow` read), never by `message`. The loaders have their own file
  * (loaders.test.ts, including `orForbidden` against the real `forbidden()`).
  */
-import { err, NotFound, ok, type Result } from "@friday-friday/core"
+import { err, NotFound, ok, type Result, Timeout } from "@friday-friday/core"
 import { mapAsync } from "@friday-friday/core/async"
 import { goldenProblems } from "@friday-friday/core/test/wire-golden"
-import { fromWire, PROBLEM_CONTENT_TYPE } from "@friday-friday/core/wire"
+import { fromWire, PROBLEM_CONTENT_TYPE, toDefect } from "@friday-friday/core/wire"
 import { action, nextRethrow, toResponse, tryAsync, trySync } from "@friday-friday/next"
 import type { StandardSchemaV1 } from "@standard-schema/spec"
 import { notFound, redirect, unstable_rethrow } from "next/navigation"
@@ -311,6 +311,125 @@ describe("toResponse (RFC-0001 §6 problem+json via core/wire)", () => {
       status: 409,
       tag: "Conflict",
       field: "email"
+    })
+  })
+})
+
+describe("toResponse safeProps (opt-in allowlist, #122 / RFC-0001 §6)", () => {
+  const Profile = z.object({ name: z.string() })
+  const valid = (): FormData => formData([["name", "eric"]])
+  // A domain-tag error whose props include one a caller may not want on the wire.
+  const apiError = {
+    _tag: "AuthApiError",
+    code: "E_AUTH",
+    uid: "u-1",
+    message: "session expired"
+  } as const
+
+  it("with safeProps only the named props are on the body; without it every JSON-safe prop crosses (default unchanged)", async () => {
+    const allow: unknown = await toResponse(err(apiError), { AuthApiError: 401 }, { safeProps: ["code"] }).json()
+    expect(allow).toEqual({
+      type: "https://friday-friday.dev/errors/auth-api-error",
+      title: "Auth Api Error",
+      status: 401,
+      detail: "session expired",
+      tag: "AuthApiError",
+      code: "E_AUTH"
+    })
+    // Regression: the same error with no options keeps the denylist projection (every JSON-safe prop).
+    const deny: unknown = await toResponse(err(apiError), { AuthApiError: 401 }).json()
+    expect(deny).toEqual({
+      type: "https://friday-friday.dev/errors/auth-api-error",
+      title: "Auth Api Error",
+      status: 401,
+      detail: "session expired",
+      tag: "AuthApiError",
+      code: "E_AUTH",
+      uid: "u-1"
+    })
+  })
+
+  it("cause never appears, at any depth, with or without the allowlist", async () => {
+    const leaky = {
+      _tag: "AuthApiError",
+      message: "session expired",
+      nested: { cause: new Error("inner secret"), ok: 1 },
+      cause: new Error("postgres://admin:hunter2@db")
+    }
+    for (const opts of [{}, { safeProps: ["nested", "message"] }]) {
+      const body: unknown = await toResponse(err(leaky), { AuthApiError: 401 }, opts).json()
+      const text = JSON.stringify(body)
+      expect(text).not.toContain("hunter2")
+      expect(text).not.toContain("inner secret")
+      expect(text).not.toContain("cause")
+      expect(body).toMatchObject({ nested: { ok: 1 } })
+    }
+  })
+
+  it("an infrastructure tag crosses as tag + status; message and props only when the allowlist names them", async () => {
+    const timeout = Timeout({ ms: 500, message: "postgres://admin:hunter2@db:5432" })
+    const deny: unknown = await toResponse(err(timeout)).json()
+    expect(deny).toEqual({
+      type: "https://friday-friday.dev/errors/timeout",
+      title: "Timeout",
+      status: 504,
+      tag: "Timeout"
+    })
+    const msNamed: unknown = await toResponse(err(timeout), undefined, { safeProps: ["ms"] }).json()
+    expect(msNamed).toEqual({
+      type: "https://friday-friday.dev/errors/timeout",
+      title: "Timeout",
+      status: 504,
+      tag: "Timeout",
+      ms: 500
+    })
+    const messageNamed: unknown = await toResponse(err(timeout), undefined, { safeProps: ["ms", "message"] }).json()
+    expect(messageNamed).toEqual({
+      type: "https://friday-friday.dev/errors/timeout",
+      title: "Timeout",
+      status: 504,
+      detail: "postgres://admin:hunter2@db:5432",
+      tag: "Timeout",
+      ms: 500
+    })
+  })
+
+  it("a reserved-member prop is shadowed with or without the allowlist, and dropped when unnamed", async () => {
+    const authError = { _tag: "AuthApiError", status: 401, type: "Bearer" } as const
+    const without: unknown = await toResponse(err(authError), { AuthApiError: 403 }).json()
+    expect(without).toMatchObject({ status: 403, shadowed: { status: 401, type: "Bearer" } })
+    const withAllow: unknown = await toResponse(err(authError), { AuthApiError: 403 }, {
+      safeProps: ["status", "type"]
+    }).json()
+    expect(withAllow).toMatchObject({
+      type: "https://friday-friday.dev/errors/auth-api-error", // the prop never overwrites the member
+      status: 403,
+      shadowed: { status: 401, type: "Bearer" }
+    })
+    const unnamed: unknown = await toResponse(err(authError), { AuthApiError: 403 }, { safeProps: [] }).json()
+    expect(unnamed).not.toHaveProperty("shadowed")
+    expect(fromWire(unnamed)).toEqual({ _tag: "AuthApiError" })
+  })
+
+  it("the safeProps body round-trips JSON and structuredClone (RFC-0001 §5.2 wire contract)", async () => {
+    const body: unknown = await toResponse(err(apiError), { AuthApiError: 401 }, { safeProps: ["code", "uid"] }).json()
+    expect(JSON.parse(JSON.stringify(body))).toEqual(body)
+    expect(structuredClone(body)).toEqual(body)
+  })
+
+  it("action's Err(InternalDefect) path is unaffected: the allowlist cannot add members to the fixed envelope", async () => {
+    const save = action(Profile, async () => {
+      throw new Error("db down")
+    })
+    expect(await save({ ok: null }, valid())).toEqual(err({ _tag: "InternalDefect", message: "Internal server error" }))
+    const defect = toDefect(new Error("db down"))
+    const res: unknown = await toResponse(err(defect), undefined, { safeProps: ["message", "digest"] }).json()
+    expect(res).toEqual({
+      type: "https://friday-friday.dev/errors/internal-defect",
+      title: "Internal Defect",
+      status: 500,
+      detail: "Internal server error",
+      tag: "InternalDefect"
     })
   })
 })

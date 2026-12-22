@@ -4,6 +4,12 @@
 # `next build` of the example; and, as its own job, the publish gate (#65: build -> pack every
 # package -> publint --strict + attw --profile esm-only on each tarball). `pnpm run ci` runs the
 # same gates locally (typecheck on TS 7 only; the peer-floor matrix is CI-only).
+# The runtime-matrix job (#119) additionally runs the dist smokes under Bun and Deno; it is
+# non-blocking (continue-on-error) until stable. So is the `example-app` job (#119), which starts
+# the built example and exercises it over HTTP - the only gate that RUNS the app (on 2026-12-15
+# every submit answered 500 while the build and every other gate were green). A separate
+# non-blocking job tracks hono 5 (pending decision, docs/decisions/2026-12-12-hono-5.md) — a
+# range-widening peer-floor row would violate the one-lower-bound-per-range gate.
 # Publishing is intentionally absent: never publish to npm from CI without Eric.
 name: CI
 
@@ -43,13 +49,17 @@ jobs:
       matrix:
         # Matrix approach: install the frozen lockfile (pins TS 7.0), then swap the root
         # `typescript` devDependency for an npm alias of the target version, e.g.
-        #   pnpm add -D -w typescript@npm:typescript@~6.0.3
+        #   pnpm add -D -w typescript@npm:typescript@6.0.3
         # Everything that runs `tsc` (pnpm run check, vitest --typecheck) then resolves
         # that version. The lockfile change is throwaway and never committed.
         # tooling/eslint-plugin keeps its own pinned typescript ~6.0 and is unaffected.
         # The empty spec means "use the lockfile version" (7.0.x, the repo default).
+        # Specs are exact versions. A range does not fail under minimumReleaseAge
+        # (pnpm-workspace.yaml): pnpm resolves the newest version at least 24 h old, so every
+        # run would move to a newer patch the day after it is published. An exact version
+        # stays where it was pinned (DEVELOPER.md, "Supply-chain policy").
         ts:
-          - { name: "6.0", spec: "~6.0.3" }
+          - { name: "6.0", spec: "6.0.3" }
           - { name: "7.0", spec: "" }
           - { name: "7.1-beta", spec: "7.1.0-beta" }
     steps:
@@ -75,7 +85,11 @@ jobs:
     # pin the package's devDependencies to the peer floor (a throwaway swap, never committed),
     # then typecheck everything and run that package's runtime + type tests. `floor` holds
     # `<peer>@<version>` for every peer (tooling/gates checks each version equals its range's
-    # lower bound) plus any test-only devDependency that must move with it.
+    # lower bound) plus any test-only devDependency that must move with it. Rows whose peer is
+    # also a workspace-root devDependency (hono, @trpc/server - the type-budget fixtures resolve
+    # those through the root, #117) set `root_floor` to the same version so the fixtures compile
+    # at the floor too; without it the fixture program types the adapter against the floor and
+    # the fixture's own vendor import against the root pin, and the mixed versions fail `check`.
     name: peer floor (${{ matrix.pkg }})
     runs-on: ubuntu-latest
     strategy:
@@ -88,6 +102,7 @@ jobs:
             floor: effect@4.0.2
           - pkg: hono
             floor: hono@4.10.0
+            root_floor: hono@4.10.0
           - pkg: next
             floor: next@16.3.0 react@19.2.0 react-dom@19.2.0
           - pkg: otel
@@ -98,6 +113,7 @@ jobs:
             floor: "@tanstack/router-core@1.169.0"
           - pkg: trpc
             floor: "@trpc/server@11.0.0 @trpc/client@11.0.0"
+            root_floor: "@trpc/server@11.0.0"
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -107,8 +123,43 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm add -D --filter "@friday-friday/${{ matrix.pkg }}" ${{ matrix.floor }}
+      - run: pnpm add -D -w ${{ matrix.root_floor }}
+        if: matrix.root_floor != ''
       - run: pnpm run check
       - run: pnpm exec vitest run "packages/${{ matrix.pkg }}"
+
+  # hono 5 is outside the peer range by decision (2026-12-15, docs/decisions/2026-12-12-hono-5.md).
+  # This job is
+  # deliberately separate from `peer-floor` and NOT a matrix row: the peer-floor matrix tests the
+  # range's LOWER bound (hono 4.10.0, docs/decisions/2026-11-19-peer-floors.md), and tooling/gates
+  # fails a peer range with `||` — so hono 5 cannot join the floor without Eric widening the range
+  # and revisiting that gate rule. Until then this job keeps the hono 5 evidence green (or visible
+  # when it breaks) without blocking CI; it runs the full suite for the hono package plus
+  # `pnpm run check` (the typecheck and the type-instantiation budget, measured against hono 5).
+  # Re-pin deliberately, and re-pin BOTH places the job names the version. Pin a release older
+  # than a day (DEVELOPER.md, "Supply-chain policy"): since 2026-12-15 pnpm refuses a younger
+  # one here too, `minimumReleaseAge: 1440` being configured. 5.0.3 was the newest stable 5.x on
+  # 2026-12-15 (5.0.1 when the job was added).
+  hono-5:
+    name: hono 5 (non-blocking)
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm add -D --filter "@friday-friday/hono" hono@5.0.3
+      # hono is a workspace-root devDependency too — the type-budget fixture resolves it through
+      # the root (#117) — so the root pin moves with the package's, as in peer-floor's
+      # `root_floor`: with the package on 5 and the root on 4, the fixture program mixes two hono
+      # versions and `check` fails (tooling/gates pins this step).
+      - run: pnpm add -D -w hono@5.0.3
+      - run: pnpm run check
+      - run: pnpm exec vitest run packages/hono
 
   test:
     name: test
@@ -163,3 +214,60 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
       - run: pnpm run pack:check
+
+  runtime-matrix:
+    # #119 / IDEA §8 runtime matrix: every package's dist smoke under the matrix's other runtimes,
+    # via the same runner as `pnpm run smoke` (tooling/gates). The runner skips
+    # @friday-friday/next (its smoke needs Node's module.registerHooks; next targets Node). Not in
+    # `pnpm run ci` because bun/deno are not installed everywhere; non-blocking until stable.
+    name: runtime matrix (${{ matrix.runtime.name }})
+    runs-on: ubuntu-latest
+    continue-on-error: true # non-blocking until stable (#119)
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime:
+          - { name: "bun", script: "smoke:bun" }
+          - { name: "deno", script: "smoke:deno" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - name: Set up Bun
+        if: matrix.runtime.name == 'bun'
+        uses: oven-sh/setup-bun@v2
+      - name: Set up Deno
+        if: matrix.runtime.name == 'deno'
+        uses: denoland/setup-deno@v2
+      - run: pnpm run ${{ matrix.runtime.script }}
+
+  example-app:
+    # #119: nothing in CI ran the built example app, so a bug where EVERY submit of its profile
+    # form answered 500 was caught only by a hand-run browser while `next build` and every other
+    # gate were green. This job starts the built app and exercises it over HTTP
+    # (`pnpm run smoke:example`, tooling/gates/src/example-smoke.ts), including the form's server
+    # action called the way the browser calls it. Non-blocking until stable, like the runtime
+    # matrix. Bun and Deno serve the same Node-built app with every check passing (measured
+    # 2026-12-15 via the script's --runtime flag), but whether the example app ever runs on
+    # another runtime is the maintainer's call (ADR-0004), so they are not wired in.
+    name: example app (Node)
+    runs-on: ubuntu-latest
+    continue-on-error: true # non-blocking until stable (#119)
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - run: pnpm run build:examples
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+      - run: pnpm run smoke:example

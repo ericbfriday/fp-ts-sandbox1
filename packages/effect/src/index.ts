@@ -34,6 +34,12 @@ export function fromExit<A, E>(exit: Exit.Exit<A, E>): Result<A, E> {
   return settle(exit, (fiberId) => `fiber interrupted: ${String(fiberId ?? "unknown")}`)
 }
 
+/**
+ * Options for {@link runResult}: `signal` is forwarded into the fiber, so underlying work can
+ * observe cancellation (IDEA §4.8, RFC-0001 §4; decision note 2026-11-16-async-signal-handling.md).
+ * An abort that interrupts it is a defect, not an `Err` (IDEA §4.3 — defects are thrown, never
+ * values): the promise rejects with `Panic(signal.reason)`, core `/async`'s user-abort convention.
+ */
 export interface RunResultOptions {
   /** Forwarded into the fiber; an abort surfaces as a thrown `Panic(signal.reason)`. */
   readonly signal?: AbortSignal
@@ -43,6 +49,19 @@ export interface RunResultOptions {
  * Run an Effect (no requirements) as an AsyncResult: failures → `Err(E)`, dies → thrown `Panic`
  * (precedence as in `fromExit`). The `signal` is forwarded into the fiber; an abort that
  * interrupts it (including an already-aborted signal) rejects with `Panic(signal.reason)`.
+ *
+ * @example
+ * ```ts
+ * import { runResult } from "@friday-friday/effect"
+ * import { Effect } from "effect"
+ *
+ * const good = await runResult(Effect.succeed(42))
+ * if (good.ok) good.value // => 42
+ *
+ * const bad = await runResult(Effect.fail("domain-error"))
+ * if (!bad.ok) bad.error // => "domain-error" — an Effect failure is Err data, never a throw
+ * // Effect.die / an abort: the promise REJECTS with Panic (a defect), so E never grows a third member
+ * ```
  */
 export function runResult<A, E>(effect: Effect.Effect<A, E>, opts?: RunResultOptions): AsyncResult<A, E> {
   const signal = opts?.signal

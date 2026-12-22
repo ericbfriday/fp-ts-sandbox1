@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { checkPackage, stripSource } from "../src/publish-gate.ts"
+import { bareImports, checkPackage, stripComments, stripSource } from "../src/publish-gate.ts"
 
 const scratch = mkdtempSync(join(tmpdir(), "publish-gate-test-"))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
@@ -39,16 +39,99 @@ let count = 0
 /** Writes a fixture package (manifest + dist) and returns its directory. */
 const fixture = (
   manifest: { readonly [key: string]: Json },
-  js = `import { x } from "peer-dep"\nexport const a = x\n`
+  js = `import { x } from "peer-dep"\nexport const a = x\n`,
+  dts = "export declare const a: number\n"
 ): string => {
   count += 1
   const dir = join(scratch, `fixture-${count}`)
   mkdirSync(join(dir, "dist"), { recursive: true })
   writeFileSync(join(dir, "package.json"), JSON.stringify(manifest, null, 2))
   writeFileSync(join(dir, "dist", "index.js"), js)
-  writeFileSync(join(dir, "dist", "index.d.ts"), "export declare const a: number\n")
+  writeFileSync(join(dir, "dist", "index.d.ts"), dts)
   return dir
 }
+
+describe("stripComments (declarations)", () => {
+  // A blanked comment becomes spaces; runs of spaces are irrelevant to what these tests assert.
+  const squash = (text: string): string => text.replace(/ +/g, " ")
+  const keepsLength = (text: string, stripped: string): void => expect(stripped.length).toBe(text.length)
+
+  it("blanks line and block comments and keeps newlines", () => {
+    const text = "export declare const a: number // from \"line\"\n/* import \"block\" */\n"
+    const stripped = stripComments(text)
+    keepsLength(text, stripped)
+    expect(squash(stripped)).toBe("export declare const a: number \n \n")
+  })
+
+  it("keeps a comment marker inside a string, an escaped quote included", () => {
+    const text = `declare const s: "http://x/*y*/" | 'a\\' // not a comment'\n`
+    expect(stripComments(text)).toBe(text)
+  })
+
+  it("tracks template literals and nested ${…}: comment markers in template text are text", () => {
+    const text = "type T = `a//b${\"//x\"}${`inner ${U} /* text */`}c\n` // trailing\n"
+    const stripped = stripComments(text)
+    keepsLength(text, stripped)
+    expect(squash(stripped)).toBe("type T = `a//b${\"//x\"}${`inner ${U} /* text */`}c\n` \n")
+  })
+
+  it("with `strings`, blanks what is inside string and template literals as well", () => {
+    const text = "const s = \"a/*b*/c\" + 'd//e' + `f${\"g\"}h\\n\nj`\n"
+    const stripped = stripComments(text, true)
+    keepsLength(text, stripped)
+    // The quotes, the `${` and `}`, the backslash escape's two characters and both newlines are counted:
+    // what goes blank is the literal text only.
+    expect(stripped).toBe("const s = \"       \" + '    ' + ` ${\" \"}   \n `\n")
+    expect(stripComments(text)).toBe(text)
+  })
+
+  it("leaves type-only imports and re-exports", () => {
+    const text = "import type { A } from \"types-only\"\nexport type * from \"type-star\"\n"
+    expect(stripComments(text)).toBe(text)
+  })
+})
+
+describe("bareImports (code only — comments and strings are not imports)", () => {
+  const dir = join(scratch, "imports")
+  const write = (files: Readonly<Record<string, string>>): string => {
+    rmSync(dir, { recursive: true, force: true })
+    mkdirSync(dir, { recursive: true })
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
+    return dir
+  }
+
+  it("reads every import form from JS: static, namespace, dynamic, re-export, import.meta aside", () => {
+    expect(bareImports(write({
+      "a.js": `import "side-effect"\nimport { a as b } from "pkg-a"\nimport * as ns from "pkg-b/sub"\n` +
+        `export const load = () => import("pkg-c")\nexport * from "pkg-d"\nconsole.log(import.meta.url)\n`
+    }))).toEqual(["side-effect", "pkg-a", "pkg-b", "pkg-c", "pkg-d"])
+  })
+
+  it("ignores an import shown in a comment or a string in JS", () => {
+    expect(bareImports(write({
+      "a.js": `/**\n * import { z } from "zod"\n */\n// import "left-pad"\n` +
+        `export const shown = 'import "in-string"'\nconst t = \`from "tpl"\`\n`
+    }))).toEqual([])
+  })
+
+  it("ignores an import shown in a declaration's TSDoc but reads a type re-export", () => {
+    expect(bareImports(write({
+      "index.d.ts": `/**\n * import { z } from "zod"\n * \`\`\`\n */\nexport type { A } from "types-only"\n`
+    }))).toEqual(["types-only"])
+  })
+
+  it("reads a static import from a declaration and skips relative and node: specifiers", () => {
+    expect(bareImports(write({
+      "index.d.ts": `import type { R } from "./internal.js"\nimport { readFileSync } from "node:fs"\n` +
+        `export declare const load: (p: string) => import("undici").Request\n`
+    }))).toEqual(["undici"])
+  })
+
+  it("looks only at JavaScript and declaration files", () => {
+    expect(bareImports(write({ "README.md": "import { x } from \"pkg-a\"\n", "map.js.map": "{\"x\":\"y\"}\n" })))
+      .toEqual([])
+  })
+})
 
 describe("stripSource", () => {
   it("drops the source condition and every entry left with no target", () => {
@@ -99,6 +182,33 @@ describe("checkPackage (packs the directory, checks the tarball)", { timeout: 60
 
   it("fails when packed code imports a package it does not declare", () => {
     const failures = checkPackage(fixture(good, `import { x } from "undeclared-dep/sub"\nexport const a = x\n`))
+    expect(failures.join("\n")).toMatch(/undeclared-dep/)
+  })
+
+  // The build keeps TSDoc in dist; an `@example` may import a devDependency. A comment is not code.
+  it("passes when a doc comment in dist shows an import of an undeclared package", () => {
+    const doc = "/**\n * @example\n * ```ts\n * import { object } from \"zod\"\n * ```\n */\n"
+    expect(
+      checkPackage(
+        fixture(
+          good,
+          `${doc}import { x } from "peer-dep"\nexport const a = x\n`,
+          `${doc}export declare const a: number\n`
+        )
+      )
+    ).toEqual([])
+  })
+
+  it("passes when a string in dist merely mentions an import", () => {
+    expect(
+      checkPackage(
+        fixture(good, `import { x } from "peer-dep"\nexport const shown = 'import "undeclared-dep"'\nexport { x }\n`)
+      )
+    ).toEqual([])
+  })
+
+  it("fails when the declarations re-export a type from an undeclared package", () => {
+    const failures = checkPackage(fixture(good, undefined, "export type { A } from \"undeclared-dep\"\n"))
     expect(failures.join("\n")).toMatch(/undeclared-dep/)
   })
 

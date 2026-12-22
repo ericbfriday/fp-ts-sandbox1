@@ -1,12 +1,34 @@
 {
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
-    // The fixture's exports are deliberately unannotated: the budget measures inference.
+    // The fixtures' exports are deliberately unannotated: the budget measures inference.
     "isolatedDeclarations": false,
     "declaration": false,
+    // This directory has no package.json, so vendor imports (`hono` and its `/client` subpath,
+    // `@trpc/server`, `zod`)
+    // resolve up the tree to the workspace root's node_modules: the root devDependencies pin the
+    // SAME version strings the adapter packages pin (tooling/gates asserts the pins cannot
+    // drift), each reached through the vendor's real `exports` map - not through pnpm's
+    // hidden-store layout, which the peer-floor jobs re-link and a paths map would bypass.
+    // The @friday-friday/* mappings stay paths-substituted on purpose: the budget measures the
+    // packages' SOURCE (the same files the @friday-friday/source condition gives the packages),
+    // with no build step. The measuring configs below extend this one and reset `include`, and
+    // the type-aware linter builds its fixture program from this tsconfig (that is what
+    // `include` is for - a linted file must be in its program).
     "paths": {
-      "@friday-friday/core": ["../../../packages/core/src/index.ts"]
+      "@friday-friday/core": ["../../../packages/core/src/index.ts"],
+      "@friday-friday/core/wire": ["../../../packages/core/src/wire.ts"],
+      "@friday-friday/schema": ["../../../packages/schema/src/index.ts"],
+      "@friday-friday/hono": ["../../../packages/hono/src/index.ts"],
+      "@friday-friday/trpc": ["../../../packages/trpc/src/index.ts"]
     }
   },
-  "files": ["core-stress.ts"]
+  "include": [
+    "core-stress.ts",
+    "core-baseline.ts",
+    "hono-stress.ts",
+    "hono-baseline.ts",
+    "trpc-stress.ts",
+    "trpc-baseline.ts"
+  ]
 }

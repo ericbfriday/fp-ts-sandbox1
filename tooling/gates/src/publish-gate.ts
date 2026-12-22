@@ -7,7 +7,9 @@
  * `publishConfig.exports`), then check the tarball, not the workspace:
  * - the packed manifest has no `@friday-friday/source` condition (src is not in the tarball) and
  *   no `workspace:` range, and has `repository` with `directory` (npm provenance);
- * - every bare import in the packed JS and `.d.ts` is a declared dependency or peer;
+ * - every bare import in the packed JS and `.d.ts` is a declared dependency or peer — code only:
+ *   the build keeps TSDoc in `dist`, and an `@example` may import a devDependency, so comments
+ *   and strings are not read as imports (`bareImports`);
  * - `publint run --strict` and `attw --profile esm-only` pass on the tarball.
  * Exits 1 on any failure. Nothing is published: this only packs into a temp dir.
  *
@@ -17,10 +19,13 @@
  * checks the two stay in step, so a source-only entry (core's `./test/wire-golden`) never ships.
  */
 /* oxlint-disable no-console -- CLI tool: stdout/stderr are the interface */
+import { init, parse } from "es-module-lexer"
 import { spawnSync, type SpawnSyncReturns } from "node:child_process"
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+
+await init
 
 const condition = "@friday-friday/source"
 const root = join(import.meta.dirname, "..", "..", "..")
@@ -93,14 +98,118 @@ const packageOf = (specifier: string): string | undefined => {
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]
 }
 
-const bareImports = (dir: string): ReadonlyArray<string> =>
+const SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/g
+const isJavaScript = (file: string): boolean => /\.(?:m|c)?js$/.test(file)
+const isDeclaration = (file: string): boolean => /\.d\.(?:m|c)?ts$/.test(file)
+
+/**
+ * `text` with every comment replaced by blanks (newlines kept). Tracks `'`, `"` and template
+ * literals — nested `${…}` included — so a `//` or `/*` inside a string stays. Written for
+ * declarations: a `.d.ts` has no regex literal, the one construct a scanner cannot tell from
+ * division. `packages/effect/test/stability.test.ts` uses it on a plain `.ts` as well, and pays
+ * for that limit there with a second reading, by lines.
+ *
+ * With `strings`, what is inside those literals is blanked as well — the quotes and a template's
+ * `${` and `}` stay, and so does every newline — for a scan that must not read a quoted comment
+ * opener or annotation as code. The regex-literal limit then blanks code: an apostrophe inside a
+ * regex reads as the start of a string, and everything to the next `'` goes blank. Without
+ * `strings` it costs less: `//` or `/*` inside a regex literal still blanks what follows, to the
+ * end of the line or of a "comment", and an apostrophe in one leaves the rest unread as comments.
+ */
+export const stripComments = (text: string, strings = false): string => {
+  let out = ""
+  let state: "code" | "single" | "double" | "template" | "line" | "block" = "code"
+  // Per template-literal nesting level, the number of `{` opened inside its `${…}` and not yet closed.
+  const embedded: Array<number> = []
+  for (let i = 0; i < text.length;) {
+    const c = text.charAt(i)
+    const next = text.charAt(i + 1)
+    if (state === "line") {
+      out += c === "\n" ? c : " "
+      if (c === "\n") state = "code"
+      i += 1
+    } else if (state === "block") {
+      if (c === "*" && next === "/") {
+        state = "code"
+        out += "  "
+        i += 2
+      } else {
+        out += c === "\n" ? c : " "
+        i += 1
+      }
+    } else if (state === "single" || state === "double") {
+      const closing = (state === "single" && c === "'") || (state === "double" && c === "\"")
+      out += strings && !closing && c !== "\n" ? " " : c
+      if (c === "\\") {
+        out += strings && next !== "\n" ? " " : next
+        i += 2
+      } else {
+        if (closing) state = "code"
+        i += 1
+      }
+    } else if (state === "template") {
+      if (c === "\\") {
+        out += (strings ? " " : c) + (strings && next !== "\n" ? " " : next)
+        i += 2
+      } else if (c === "`") {
+        out += c
+        state = "code"
+        i += 1
+      } else if (c === "$" && next === "{") {
+        out += c + next
+        embedded.push(0)
+        state = "code"
+        i += 2
+      } else {
+        out += strings && c !== "\n" ? " " : c
+        i += 1
+      }
+    } else if (c === "/" && next === "/") {
+      state = "line"
+      out += "  "
+      i += 2
+    } else if (c === "/" && next === "*") {
+      state = "block"
+      out += "  "
+      i += 2
+    } else {
+      out += c
+      if (c === "'") state = "single"
+      else if (c === "\"") state = "double"
+      else if (c === "`") state = "template"
+      else if (embedded.length > 0 && c === "{") {
+        const top = embedded.length - 1
+        embedded[top] = (embedded[top] ?? 0) + 1
+      } else if (embedded.length > 0 && c === "}" && embedded[embedded.length - 1] === 0) {
+        embedded.pop()
+        state = "template"
+      } else if (embedded.length > 0 && c === "}") {
+        const top = embedded.length - 1
+        embedded[top] = (embedded[top] ?? 1) - 1
+      }
+      i += 1
+    }
+  }
+  return out
+}
+
+/**
+ * Bare package names imported by the packed files under `dir`. Code only: a comment or a string
+ * that merely shows `import "x"` is not an import (TSDoc ships in `dist`, and an `@example` may
+ * name a devDependency). JS is lexed with es-module-lexer, already in the tree as vitest's
+ * dependency; declarations are matched by `SPECIFIER` on a comment-stripped copy, because the
+ * lexer cannot read `export type { A } from "x"` and throws on `import x = require("x")`.
+ */
+export const bareImports = (dir: string): ReadonlyArray<string> =>
   readdirSync(dir, { recursive: true, encoding: "utf8" })
-    .filter((f) => /\.(m?js|d\.m?ts)$/.test(f))
-    .flatMap((f) =>
-      [...readFileSync(join(dir, f), "utf8").matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/g)]
-        .map((m) => packageOf(m[1] ?? ""))
-        .filter((n) => n !== undefined)
-    )
+    .filter((f) => isJavaScript(f) || isDeclaration(f))
+    .flatMap((f) => {
+      const text = readFileSync(join(dir, f), "utf8")
+      const specifiers = isJavaScript(f)
+        ? parse(text)[0].flatMap((entry) => (typeof entry.n === "string" ? [entry.n] : []))
+        : [...stripComments(text).matchAll(SPECIFIER)].map((m) => m[1] ?? "")
+      return specifiers.map(packageOf).filter((n) => n !== undefined)
+    })
 
 const checkManifest = (manifest: Packed, unpacked: string): ReadonlyArray<string> => {
   const failures: Array<string> = []

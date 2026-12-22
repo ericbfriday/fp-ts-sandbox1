@@ -1,0 +1,9 @@
+{
+  "extends": "../../../tsconfig.json",
+  "include": ["."],
+  "compilerOptions": {
+    "paths": {
+      "@friday-friday/core": ["../../../../../packages/core/src/index.ts"]
+    }
+  }
+}

@@ -11,16 +11,30 @@
  */
 import type * as CoreModule from "@friday-friday/core"
 import { isPanic, Panic, toPanic } from "@friday-friday/core"
-import { cpSync, mkdtempSync, rmSync } from "node:fs"
+import { cpSync, mkdtempSync, realpathSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, sep } from "node:path"
 import { pathToFileURL } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 
 type Core = typeof CoreModule
 
-const copyDir = mkdtempSync(join(tmpdir(), "friday-core-copy-"))
-cpSync(join(import.meta.dirname, "..", "src"), copyDir, { recursive: true })
+// Imported by its REAL path: macOS's tmpdir (`/var/folders/…`) sits behind the `/var → /private/var`
+// symlink, and Vitest resolves the copy's internal imports to the real path. Entered by the
+// symlinked path, `internal.ts`'s `./index.ts` resolves to a SECOND instance of the copy, whose
+// top level runs while `internal.ts` is still suspended on that import (`dual is not a function`).
+// Node realpaths module URLs itself, so `test/smoke.mjs` needs no such care.
+const copyDir = realpathSync(mkdtempSync(join(tmpdir(), "friday-core-copy-")))
+// `node_modules` is not copied. The doc-snippets gate writes the modules it typechecks for TSDoc
+// examples into `src/node_modules/.doc-snippets-<pid>` for the length of its run
+// (`tooling/gates/src/doc-snippets.ts`), in the same vitest run as this file: a copy that starts
+// inside that window met a directory the gate had just removed — `ENOENT` at this call, once in a
+// full `pnpm test` on 2026-12-15. Provoked in isolation, Node 24.18.0's `cpSync` aborts the process
+// on the same race. The copy reads no `node_modules`.
+cpSync(join(import.meta.dirname, "..", "src"), copyDir, {
+  recursive: true,
+  filter: (path) => !path.split(sep).includes("node_modules")
+})
 // oxlint-disable-next-line no-unsafe-type-assertion -- the copy is core's own source, so it has core's shape
 const other = (await import(pathToFileURL(join(copyDir, "index.ts")).href)) as Core
 afterAll(() => rmSync(copyDir, { recursive: true, force: true }))
