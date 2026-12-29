@@ -10,3 +10,8 @@ allowBuilds:
   prisma: true
   "@prisma/client": true
   "@prisma/engines": true
+# Security: Prisma 6.19.3 is the last 6.x and pins vulnerable versions of these two exactly.
+# deepmerge-ts 8.0.2 is what @prisma/config 7.10.1 ships. Drop both when Prisma moves off 6.x.
+overrides:
+  "@prisma/config@6.19.3>deepmerge-ts": 8.0.2
+  "@prisma/config@6.19.3>effect": 3.22.6
