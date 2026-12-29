@@ -66,7 +66,7 @@ Core is a peer of every adapter, and schema is a peer of this one (ADR-0006), so
 
 | peer                                            | range         | floor tested by CI                            |
 | ----------------------------------------------- | ------------- | --------------------------------------------- |
-| `next`                                          | `>=16.3 <18`  | 16.3.0 (peer-floor matrix; devDep pin 16.4.6) |
+| `next`                                          | `>=16.3 <18`  | 16.3.0 (peer-floor matrix; devDep pin 16.5.3) |
 | `react`                                         | `>=19.2`      | 19.2.0 (devDep 19.3.1)                        |
 | `@friday-friday/core` / `@friday-friday/schema` | `workspace:^` | workspace                                     |
 
