@@ -6,3 +6,8 @@ allowBuilds:
   prisma: true
   "@prisma/client": true
   "@prisma/engines": true
+# Security: Prisma 7.10.1 is the newest 7.x and pins vulnerable versions of these two exactly.
+# mysql2 3.26.1 is what Prisma 8.0.1 ships. Drop both when Prisma moves off 7.10.1.
+overrides:
+  "@prisma/config@7.10.1>effect": 3.22.6
+  "prisma@7.10.1>mysql2": 3.26.1
